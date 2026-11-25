@@ -1,5 +1,8 @@
 # MecaniCar360 1.0 — Catálogo de casos de uso
 
+> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+
+
 Fecha: 15/10/2026. Referencia: rama `master`, HEAD `4ebf977`, más cambios locales existentes. Catálogo del código inspeccionado, no certificación de una instalación ni acta de aceptación.
 
 ## 1. Criterio de identificación y alcance

@@ -1,6 +1,14 @@
 # MecaniCar360 1.0 — Plan de cierre
 
+> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+
+
 ## Estado vigente
+
+### Aceptación obligatoria de semaforización — 19/11/2026
+
+Se incorpora como bloque independiente obligatorio [SEMAFORIZACIÓN DE ÓRDENES DE TRABAJO — SEM01–SEM11](ACEPTACION-1.0.md#semaforización-de-órdenes-de-trabajo--bloque-obligatorio), complementario a CO01–CO12. Implementación y pruebas automatizadas existentes no sustituyen su aceptación manual: **navegador NO EJECUTADO**. Incluye umbrales, terminales, calendario/tramo continuo, edición/transición, historial insuficiente, seis vistas, permisos y presentación accesible/móvil. Inventario actual de OT pendiente de relevamiento; no se afirman IDs ni colores disponibles. No alterar fechas, reloj ni historial para forzar resultados. Datos adicionales y transiciones requieren autorización; los casos sin datos quedan pendientes, no PASS. Conservar antecedentes y cierres SQL existentes sin repetir campañas.
+
 
 ### Actualización acotada de concurrencia — 04/11/2026
 

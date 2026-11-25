@@ -1,5 +1,8 @@
 # MecaniCar360 1.0 — operación local y aceptación
 
+> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+
+
 Actualización: 15/10/2026. Código de referencia: `4ebf977` más cambios locales de arranque de aceptación. Guía preparada por inspección y pruebas no SQL; no acredita una instalación nueva, restore ni aceptación manual ejecutados.
 
 ## Preparación y configuración
@@ -198,3 +201,59 @@ Un atacante con escritura directa en SQL/configuración no queda contenido por e
 
 Los 11 escenarios SQL ADMINACT están aprobados; ver el [cierre del harness](../tests/MecaniCar360.ConcurrencyTests/README.md#cierre-adminact-20261110). Pendientes: emisión/reemisión local privilegiada, rollback del bootstrap inicial, preservación de administradores por el seed, SMTP real, navegador y login administrativo posterior. No usar este procedimiento
 como permiso para borrar o reinicializar la base de la defensa.
+
+## Recepción con cupos diarios y ausencias automáticas
+
+La versión de turnos requiere la migración `20261116192945_ConfigurarCuposRecepcion`
+(22 migraciones en total). Fue generada, no aplicada. Antes de iniciar esta versión,
+respaldar y verificar la base, revisar el script y autorizar por separado su aplicación.
+No ejecutar seeds ni recalcular la línea base DVH/DVV para incorporar esta configuración.
+La migración crea dos tablas, su configuración inicial y un índice de Turnos; no actualiza
+ni elimina reservas históricas. La configuración queda fuera del registro actual DVH/DVV;
+sus cambios administrativos generan auditorías protegidas por el coordinador existente.
+
+ADMIN efectivo accede a **Cupos de recepción**. Valor inicial: 24 recepciones por día
+(horario corrido 08–18; reservas 08:30–16:45 cada 45 minutos, dos vehículos por horario), tolerancia
+30 minutos y zona `Argentina Standard Time`. Los límites horarios existentes siguen
+vigentes: una reserva debe satisfacer ambos límites. Las excepciones por fecha pueden
+ser cero; eliminarlas restaura el valor diario predeterminado. Una reducción conserva
+las reservas y advierte si exceden el nuevo cupo. Reprogramar dentro de la misma fecha
+no incrementa su ocupación diaria, pero debe satisfacer el límite del horario destino.
+La atención inmediata consume la franja en la que ocurre y debe estar entre la primera y última recepción.
+`ConfiguracionTaller` conserva apertura/cierre y capacidad e incorpora márgenes configurables
+`MargenDespuesAperturaMinutos=30` y `MargenAntesCierreMinutos=60`. La grilla parte de
+08:30 y no supera 17:00, por lo que su última recepción es 16:45. No hay pausa al mediodía.
+La configuración externa puede sobrescribir estos valores: revisarla antes de la aceptación.
+Los cupos visibles son el mínimo entre el remanente horario y el diario; se revalidan al
+guardar bajo la transacción existente. Las reservas históricas fuera de la grilla se
+conservan y se muestran; no se trasladan automáticamente a un horario nuevo.
+
+Las altas quedan Confirmadas. Pendiente, Confirmado y Finalizado consumen cupo;
+Cancelado y ClienteAusente no. Finalizado se presenta como Recepcionado: no implica
+reparación terminada. Se conserva la confirmación de pendientes históricos.
+
+El proceso de ausencias corre cada minuto mientras la aplicación está funcionando y la
+integridad es válida. También se revalida al consultar agenda/turnos, reservar,
+reprogramar y recepcionar. **Estas consultas pueden persistir ausencias vencidas**, incluso
+de turnos históricos. La actualización revalida bajo transacción, registra historial y
+auditoría y no afecta ingresos ya registrados. Reducir la tolerancia afecta a reservas
+existentes. Revisar las fechas antes de habilitar esta versión en la base de aceptación.
+No cambiar el reloj para probarla: utilizar datos nuevos y horarios controlados.
+
+El servidor debe mantener el reloj sincronizado y el desplazamiento de la zona de la
+agenda; una discrepancia detiene el procesamiento en lugar de marcar ausencias con otra
+hora. El proceso periódico omite trabajo con migraciones pendientes; esto no reemplaza
+la aplicación previa de la migración para utilizar los formularios nuevos. Un salto
+incorrecto del reloj del sistema sigue siendo un riesgo operativo.
+
+Los indicadores ADMIN separan trabajo técnico pendiente, reparación finalizada,
+rechazados pendientes y presencia física. No restringen reservas futuras. Una reparación
+finalizada no habilita por sí sola la entrega: se conservan factura, pago y demás controles.
+
+Aceptación pendiente (sin reutilizar datos protegidos): configurar excepción de un cupo,
+reservar como CLIENTE y comprobar Confirmado; intentar otra reserva; cancelar y volver a
+reservar; bloquear una fecha y eliminar su excepción; reducir por debajo de la ocupación
+sin perder reservas; recepcionar dentro de tolerancia como CAJA sin asignar mecánico;
+comprobar ausencia vencida única, historial y auditoría; completar reparación/pago/entrega.
+Verificar rechazo de GET/POST de configuración para CAJA y CLIENTE. La revisión de cupos
+no sustituye la aceptación completa del circuito ni las pruebas SQL de concurrencia.

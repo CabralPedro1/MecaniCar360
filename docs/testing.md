@@ -1,5 +1,8 @@
 # BLOQUE 12 — Tests académicos
 
+> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+
+
 ## Referencia vigente — 27/10/2026
 
 Código inspeccionado: `master`, `8e17456`. Último resultado ejecutado registrado: **248 pruebas no SQL aprobadas, 0 fallos**, build sin errores y 26 CS8618 existentes; incluye 27 casos de `AutorizacionOperacionesP1Tests`. No se ejecutó de nuevo en esta actualización documental. La comparación modelo/snapshot forma parte de la suite; no prueba las migraciones aplicadas ni la integridad de una base.
@@ -412,3 +415,49 @@ preservación de administradores por el seed, SMTP real y navegador.
 B1 permanece abierta (sin observación directa de espera por bloqueos SQL).
 Se conserva el cierre SEC anterior; este resultado no cierra D3/AC14, los 28
 escenarios originales ni la aceptación integral.
+
+## Rediseño de turnos: cupos de recepción (pendiente de aceptación SQL)
+
+`CuposRecepcionTests` verifica reglas de conteo, límites temporales, exclusión de ingresos,
+autorización, traducción relacional sin conexión, coincidencia modelo/snapshot y carácter
+aditivo de la migración `20261116192945_ConfigurarCuposRecepcion`. Se mantienen las pruebas
+previas. Las comprobaciones estructurales no acreditan por sí solas exclusión mutua SQL.
+
+Se agregaron ocho variantes SQL en `SqlConcurrencyTests.CuposRecepcion.cs` utilizando el
+harness existente, **sin ejecutarlas**. Detalle y filtro en el
+[README del harness](../tests/MecaniCar360.ConcurrencyTests/README.md#cupos-de-recepción-casos-pendientes).
+Requieren una base aislada nueva con las 22 migraciones y autorización independiente;
+no reutilizar bases ni claims de campañas cerradas. Los cierres SEC y ADMINACT anteriores
+no acreditan este rediseño. B1 y la aceptación manual permanecen pendientes.
+
+La prueba manual debe seguir las precauciones de la
+[operación local](OPERACION-LOCAL-1.0.md#recepción-con-cupos-diarios-y-ausencias-automáticas),
+en particular la persistencia automática de ausencias y el requisito de migración previa.
+
+El ajuste final agrega `HorariosRecepcionTests`: grilla de doce horarios, márgenes
+configurables, rechazo de horas inválidas desde el servicio sin conexión SQL, cupos
+restantes diarios/horarios y conservación de la representación histórica. El cupo
+inicial de la migración pendiente se ajusta de 40 a 24, sin otra migración ni cambio
+de esquema. La suite existente sigue verificando ausencias y exclusión de recepciones.
+
+
+## Catálogos ADMIN y excepciones de vehículo — validación pendiente de aplicación
+
+Migración preparada: `20261120023415_ExcepcionesVehiculoCompatibilidadRepuestos`, posterior a `20261116192945_ConfigurarCuposRecepcion`. No aplicada por esta intervención. Script de revisión: `scripts/20261120023415_ExcepcionesVehiculoCompatibilidadRepuestos.sql`.
+
+Antes de generarla se ejecutó la comparación modelo/snapshot existente (PASS) y una comparación de operaciones que permitió sólo dos FK nullable en Vehiculos, dos columnas manuales, el CHECK de combinaciones y la tabla/índice de compatibilidad. No hay seed, cargas, reinterpretación de textos ni cambios a la cobertura DVH/DVV. El Up conserva los IDs existentes, agrega campos nullable y la tabla vacía. El Down está bloqueado si existen compatibilidades o referencias manuales: no sustituye NULL por IDs ficticios ni borra información de esta funcionalidad. Un rollback posterior al uso requiere un procedimiento de preservación aprobado.
+
+Pruebas no SQL: `CatalogosExcepcionesTests` (combinaciones, validación del servicio con transporte vacío, metadatos FK/PK, consulta traducible, auditoría real preparada en el contexto y rechazo de actor distinto, permisos, operaciones de migración y conservación de conceptos manuales/mixtos); `CatalogosRazorTests` (formularios reales de alta/edición/portal, prefijos de binding, codificación HTML y presentación/snapshot); `tests/browser/catalogos.test.cjs` (JavaScript en DOM simulado, dependencias, alternativa manual y búsqueda). Se conserva y adapta `StockPresupuestoRegresionTests` a la consulta de compatibilidad. Las comprobaciones estructurales de transacción/stock/factura no son ejecución SQL de esos circuitos.
+
+Pendiente SQL aislado, con autorización separada: aplicar Up sobre una copia controlada y comparar filas históricas; comprobar CHECK/FK/PK con entradas inválidas; altas concurrentes de la misma compatibilidad; retiro/repetición; fallo antes del commit y auditoría sin cambios parciales; verificar DVH/DVV vigente sin recalcularlo; presupuesto manual/mixto, aprobación FIFO y factura desde snapshot. No se ejecutan campañas anteriores como sustituto.
+
+Aceptación manual después de revisar/aplicar la migración y autorizar arranque:
+
+1. ADMIN mantiene marcas, modelos y fichas de repuestos; CAJA/STOCK/MECANICO no acceden a esas mutaciones por GET ni POST. STOCK conserva movimientos, lotes y administración de proveedores; CAJA conserva vehículos/recepción.
+2. En alta/edición interna y alta propia CLIENTE, recorrer catálogo completo, marca de catálogo + otro modelo, y otra marca + otro modelo. Comprobar persistencia, mensajes y que los catálogos no aumentan automáticamente; rechazar mezclas contradictorias.
+3. Consultar vehículo en ficha operativa, portal, turno y recepción; registrar un ingreso autorizado y verificar su descripción snapshot. Revisar órdenes y garantía cuando corresponda al circuito autorizado.
+4. ADMIN abre Stock/Detalle → Compatibilidades, agrega/retira un modelo y verifica auditoría. Sin datos preparados no registrar PASS.
+5. En presupuesto de OT autorizada, buscar por SKU/nombre dentro de compatibles; sin coincidencias o con modelo manual, agregar uno o más conceptos manuales y continuar. Los conceptos sin RepuestoId no mueven inventario. Probar mezcla y conservación de importes/descripciones de la versión aprobada y su factura tras cambiar el catálogo.
+6. Revisar teclado, móvil y mensajes; no afirmar aceptación por el renderizado automatizado. No modificar datos existentes ni aplicar la migración sin autorización independiente.
+
+Validación final de esta intervención: recompilación de aplicación y compilación de los tres auxiliares con **0 errores y 0 advertencias**; **714 pruebas .NET no SQL aprobadas**, más **16 regresiones puras de SnapshotJson aprobadas**; **29 pruebas JavaScript aprobadas**. Sin fallidas ni omitidas. Modelo EF y snapshot coincidentes mediante la prueba automatizada; `git diff --check` sin errores. El scaffolding de EF informa las advertencias preexistentes de precisión decimal implícita (no son advertencias del compilador); no se cambiaron esos contratos. No se ejecutaron SQL, seeds, migraciones ni campañas. La aplicación de la migración y las verificaciones de concurrencia, restricciones y rollback en SQL Server siguen pendientes.

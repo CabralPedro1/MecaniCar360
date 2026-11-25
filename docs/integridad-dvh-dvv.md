@@ -101,3 +101,14 @@ Preservar el incidente; detener el entorno comprometido; seleccionar backup; res
 Ejecución de cierre del 05/10/2026: 65 verificaciones PASS en SQL Server Express 2022, sobre bases aisladas creadas para el bloque, sin adulterar desarrollo. Incluyeron inicialización con backup verificado, representación canónica, alteraciones externas, operaciones EF, rollback y transacciones externas, mutex concurrente/timeout, seed, gate HTTP real, logs privados y restore válido/adulterado. Las regresiones focalizadas de cuentas, PersonaRol, Stock, Factura/Pago y Auditoria también pasaron. `Database.HasPendingModelChanges()` devolvió false.
 
 Mediciones orientativas en esa ejecución: INSERT + UPDATE de Persona, 636 ms; escritura conjunta de 100 auditorías, 125 ms; verificación completa posterior, 49 ms. No equivalen a pruebas de carga productivas ni garantizan esos tiempos con otra cantidad de datos. El timeout del mutex se probó manteniendo otra transacción abierta durante sus 10 segundos de espera. Se eliminaron las bases temporales al finalizar; los verificadores de prueba no forman parte de la aplicación.
+
+
+## Compatibilidad informativa de repuestos — exclusión deliberada
+
+La relación `RepuestoModeloCompatible` queda **fuera de DVH/DVV por decisión explícita del responsable**. No se modifica `RegistroEntidadesProtegidas`, su versión, los doce conjuntos protegidos, los campos históricos de Repuesto ni la línea base. Los textos Marca/Modelo/Compatibilidad de Repuesto se conservan y no se convierten automáticamente en relaciones.
+
+La relación únicamente orienta la selección en presupuesto. No se consulta para aprobar versiones, consumir stock, reparar o facturar. Las mutaciones exigen ADMIN efectivo y STOCK_MODIFICAR en controlador y servicio; usan el wrapper Serializable de Stock, con el bloqueo global existente antes del bloqueo del repuesto. La PK compuesta (RepuestoId, ModeloId) impide duplicados y las dos FK Restrict conservan integridad referencial. No se agregan borrados en cascada.
+
+Altas y bajas efectivas registran COMPATIBILIDAD_REPUESTO_AGREGADA / COMPATIBILIDAD_REPUESTO_RETIRADA mediante AuditoriaService.RegistrarOperacion: actor validado contra la sesión, RepuestoId como EntidadId y ModeloId en la descripción. La relación y la auditoría se guardan y confirman juntas; la auditoría sigue protegida por el coordinador existente. Repetir una solicitud que ya está satisfecha no agrega otra relación ni otro evento de cambio. Una excepción provoca rollback del wrapper.
+
+**Limitación aceptada:** una modificación SQL directa de esta relación NO será detectada por DVH/DVV, ni existe obligación criptográfica entre sus filas y la auditoría. FK/PK, autorización, auditoría y backup no equivalen a esa detección. No recalcular la línea base para incorporar esta tabla. La atomicidad real y las carreras de alta/baja requieren una validación SQL aislada autorizada; las pruebas no SQL no las acreditan.
