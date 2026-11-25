@@ -8,11 +8,13 @@ namespace MecaniCar360.Services
     public class ModeloService
     {
         private readonly MecaniCarContext _context;
+        private readonly AuditoriaService _auditoria;
         private readonly PermisoService _permisos;
 
-        public ModeloService(MecaniCarContext context, PermisoService permisos)
+        public ModeloService(MecaniCarContext context, PermisoService permisos, AuditoriaService auditoria)
         {
             _context = context;
+            _auditoria = auditoria;
             _permisos = permisos;
         }
 
@@ -70,7 +72,7 @@ namespace MecaniCar360.Services
             modelo.Id = 0; modelo.Marca = null!; modelo.Vehiculos = new();
             _context.Modelos.Add(modelo);
 
-            await GuardarCambiosAsync();
+            await _auditoria.GuardarCambioAsync(modelo, "MODELO_CREADO", usuarioSolicitanteId, true);
 
             return ServiceResult.Ok("Modelo creado correctamente.");
         }
@@ -96,7 +98,7 @@ namespace MecaniCar360.Services
             existente.Nombre = modelo.Nombre.Trim();
             existente.MarcaId = modelo.MarcaId;
 
-            await GuardarCambiosAsync();
+            await _auditoria.GuardarCambioAsync(existente, "MODELO_MODIFICADO", usuarioSolicitanteId, false);
 
             return ServiceResult.Ok("Modelo actualizado correctamente.");
         }
@@ -115,7 +117,7 @@ namespace MecaniCar360.Services
 
             modelo.Activo = !modelo.Activo;
 
-            await GuardarCambiosAsync();
+            await _auditoria.GuardarCambioAsync(modelo, modelo.Activo ? "MODELO_ACTIVADO" : "MODELO_DESACTIVADO", usuarioSolicitanteId, false);
 
             return ServiceResult.Ok(
                 modelo.Activo
@@ -154,13 +156,5 @@ namespace MecaniCar360.Services
                 (!excluirId.HasValue || m.Id != excluirId.Value));
         }
 
-        //====================================
-        // OPERACIONES
-        //====================================
-
-        private async Task GuardarCambiosAsync()
-        {
-            await _context.SaveChangesAsync();
-        }
     }
 }

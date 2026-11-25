@@ -937,13 +937,15 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Actor principal:** ADMIN. **Secundarios:** —.
 - **Objetivo:** Examinar eventos de actividad mediante filtros.
 - **Precondiciones:** Patente de auditoría.
-- **Flujo principal:** Abrir consulta; aplicar filtros; revisar resultados.
+- **Flujo principal:** Abrir `/Auditoria/Index`; filtrar por fechas inclusivas, ID de usuario y código exacto de operación; recorrer páginas de 25 eventos ordenados por fecha/ID descendentes; abrir `/Auditoria/Detalle/{id}`.
 - **Alternativas relevantes:** Filtro inválido o sin coincidencias: resultado controlado; no exponer secretos.
 - **Postcondiciones:** Eventos consultados sin alteración del registro.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: AD05.
-- **Implementación:** AuditoriaController.Index; AuditoriaService.
-- **Vistas/interfaz:** Auditoria/Index.
+- **Implementación:** AuditoriaController.Index/Detalle; AuditoriaService.
+- **Vistas/interfaz:** Auditoria/Index y Auditoria/Detalle.
 - **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
+
+Nota de implementación: las fechas conservan la convención histórica local. La consulta y el detalle exigen AUDITORIA_VER en controlador y servicio, no permiten editar/eliminar eventos. La aceptación real en navegador continúa pendiente.
 
 #### CU-061 — Obtener reportes de gestión
 

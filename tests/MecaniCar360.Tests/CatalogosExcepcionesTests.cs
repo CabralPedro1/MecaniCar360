@@ -51,7 +51,7 @@ public class CatalogosExcepcionesTests
     {
         using var conexion = new FormulariosMutacionesTests.SoloLecturaVacia();
         using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(conexion).Options);
-        var servicio = new VehiculoService(db, new PermisoService(db));
+        var servicio = new VehiculoService(db, new PermisoService(db), null!);
         var v = new Vehiculo { Patente = "TEST123", Anio = 2026, MarcaId = marcaCatalogo ? 99 : null, MarcaManual = marcaCatalogo ? null : "  Otra  ", ModeloManual = "  Manual  " };
         var resultado = await (Task<ServiceResult>)typeof(VehiculoService).GetMethod("ValidarVehiculoAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
             .Invoke(servicio, new object?[] { v, null })!;
@@ -174,8 +174,8 @@ public class CatalogosExcepcionesTests
         using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(conexion).Options);
         var p = new PermisoService(db); var stock = new StockService(db, p, null!, null!);
         var r = new Repuesto { SKU = "TEST", Nombre = "Prueba" };
-        var resultados = new[] { await new MarcaService(db, p).CrearAsync(new Marca { Nombre = "Prueba" }, 0),
-            await new ModeloService(db, p).CrearAsync(new Modelo { Nombre = "Prueba" }, 0),
+        var resultados = new[] { await new MarcaService(db, p, null!).CrearAsync(new Marca { Nombre = "Prueba" }, 0),
+            await new ModeloService(db, p, null!).CrearAsync(new Modelo { Nombre = "Prueba" }, 0),
             await stock.CrearRepuestoAsync(r, 0), await stock.EditarRepuestoAsync(r, 0), await stock.CambiarEstadoAsync(1, 0),
             await stock.CambiarCompatibilidadAsync(1, 2, true, 0) };
         Assert.All(resultados, r => Assert.False(r.Exitoso)); Assert.Empty(db.ChangeTracker.Entries());

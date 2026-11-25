@@ -8,13 +8,15 @@ namespace MecaniCar360.Services
     public class VehiculoService
     {
         private readonly MecaniCarContext _context;
+        private readonly AuditoriaService _auditoria;
         private readonly PermisoService _permisoService;
 
         public VehiculoService(
             MecaniCarContext context,
-            PermisoService permisoService)
+            PermisoService permisoService, AuditoriaService auditoria)
         {
             _context = context;
+            _auditoria = auditoria;
             _permisoService = permisoService;
         }
 
@@ -211,11 +213,11 @@ namespace MecaniCar360.Services
                     "No posee permisos para crear vehículos.");
             }
 
-            return await CrearValidadoAsync(vehiculo);
+            return await CrearValidadoAsync(vehiculo, usuarioSolicitanteId);
         }
 
         // Sólo para los casos de uso que ya resolvieron actor, permiso y titular en servidor.
-        internal async Task<ServiceResult> CrearValidadoAsync(Vehiculo vehiculo)
+        internal async Task<ServiceResult> CrearValidadoAsync(Vehiculo vehiculo, int? actor = null)
         {
             var validacion = await ValidarVehiculoAsync(vehiculo);
 
@@ -234,7 +236,8 @@ namespace MecaniCar360.Services
             vehiculo.DominiosVehiculares = new(); vehiculo.Turnos = new(); vehiculo.IngresosVehiculo = new();
             _context.Vehiculos.Add(vehiculo);
 
-            await GuardarCambiosAsync();
+            if (actor.HasValue) await _auditoria.GuardarCambioAsync(vehiculo, "VEHICULO_CREADO", actor.Value, true);
+            else await GuardarCambiosAsync();
 
             return ServiceResult.Ok("Vehículo creado correctamente.");
         }
@@ -280,7 +283,7 @@ namespace MecaniCar360.Services
             existente.Version = vehiculo.Version;
             existente.Kilometraje = vehiculo.Kilometraje;
 
-            await GuardarCambiosAsync();
+            await _auditoria.GuardarCambioAsync(existente, "VEHICULO_MODIFICADO", usuarioSolicitanteId, false);
 
             return ServiceResult.Ok("Vehículo actualizado correctamente.");
         }
@@ -304,7 +307,7 @@ namespace MecaniCar360.Services
 
             vehiculo.Activo = !vehiculo.Activo;
 
-            await GuardarCambiosAsync();
+            await _auditoria.GuardarCambioAsync(vehiculo, vehiculo.Activo ? "VEHICULO_ACTIVADO" : "VEHICULO_DESACTIVADO", usuarioSolicitanteId, false);
 
             return ServiceResult.Ok(
                 vehiculo.Activo

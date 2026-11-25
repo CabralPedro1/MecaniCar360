@@ -187,7 +187,7 @@ Revisión de código y pruebas en memoria. Las familias actuales de CAJA se cons
 
 ## Alcance de Services
 
-Se revisaron todos los archivos de Services. Las operaciones funcionales públicas exigen solicitante y patente/ownership directamente o mediante el helper autorizado que invocan. Las operaciones auxiliares y de cuenta propia quedan detalladas arriba. No se implementaron Singleton de sesión ni AuditoriaService.
+Se revisaron todos los archivos de Services. Las operaciones funcionales públicas exigen solicitante y patente/ownership directamente o mediante el helper autorizado que invocan. Las operaciones auxiliares y de cuenta propia quedan detalladas arriba. No se implementó Singleton de sesión. AuditoriaService sí está implementado; su consulta exige AUDITORIA_VER.
 - AccountService.cs
 - AgendaService.cs
 - CalificacionTrabajoService.cs
@@ -223,3 +223,14 @@ Validación final: `dotnet build MecaniCar360.sln --no-restore -t:Rebuild` termi
 
 Los endpoints propios incorporados en Vehiculo/Turno/OrdenTrabajo y Garantia.Propia devuelven JSON con proyecciones explícitas. No se crearon sus vistas ni formularios. Persisten pantallas faltantes o incompletas de otros módulos; no se declara cerrado el recorrido funcional por UI.
 Para que CLIENTE reciba las nuevas asociaciones, deberá ejecutarse el seed normal al iniciar la aplicación con su esquema actualizado. No se arrancó la aplicación después de estos cambios. Se detuvo la instancia del workspace que bloqueaba el build.
+
+
+## Consulta y trazabilidad de auditoría ? ampliación acotada
+
+`AuditoriaController.Index/Detalle` y `AuditoriaService.ConsultarAsync/DetalleAsync` exigen `AUDITORIA_VER`. La consulta aplica fechas inclusivas, usuario por ID y operación exacta; cuenta y pagina en servidor (25 filas), ordenando por Fecha e Id descendentes. No existen endpoints de edición o eliminación. El detalle expone ?nicamente los campos existentes, con escape Razor. No se agrega un requisito independiente de ADMIN ni se amplían permisos.
+
+Los mantenimientos de Marca, Modelo y Vehiculo incorporan eventos CREADA/CREADO, MODIFICADA/MODIFICADO y ACTIVADA/ACTIVADO o DESACTIVADA/DESACTIVADO. Una edición idéntica no crea un evento. La creación obtiene el ID y registra la auditoría antes de confirmar la misma transacción; si existe una transacción del caso de uso, se conserva su propietario y no se confirma anticipadamente. El alta propia conserva su evento VEHICULO_PROPIO_CREADO sin duplicación. El actor se contrasta con la sesión; los rechazos no generan ?xitos.
+
+Descripción usa una lista explícita: nombre/estado de catálogos, MarcaId del modelo y referencias/Anio/Kilometraje/estado del vehículo. Patente, VIN y textos libres del vehículo se indican sólo como campos modificados, sin copiar valores. No se serializan entidades ni se registran credenciales. No es un historial universal de todas las propiedades.
+
+Se conserva la entidad, el esquema, las fechas locales existentes y la cobertura DVH/DVV sin recalcular líneas base. Los eventos de sesión siguen usando contexto independiente y registran un error seguro si falla su escritura. Las pruebas sin SQL validan filtros, traducción relacional, permisos denegados, proyección, Razor, lista permitida y coordinación de guardados/transacciones con dobles; no acreditan por sí solas rollback ni integridad en SQL Server. Esas comprobaciones y la aceptación en navegador quedan pendientes de ejecución autorizada.

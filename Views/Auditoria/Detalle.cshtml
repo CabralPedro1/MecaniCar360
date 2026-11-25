@@ -1,0 +1,14 @@
+@model MecaniCar360.Models.ViewModels.AuditoriaConsultaViewModel
+@{ ViewData["Title"] = "Detalle de auditoría"; }
+<div class="mc-components">
+<h1>Detalle de auditoría</h1>
+<dl class="row text-break">
+<dt class="col-sm-3">Evento</dt><dd class="col-sm-9">@Model.Id</dd>
+<dt class="col-sm-3">Fecha/hora registrada</dt><dd class="col-sm-9">@Model.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</dd>
+<dt class="col-sm-3">Usuario</dt><dd class="col-sm-9">@(Model.Actor ?? "Sin actor registrado") @Model.UsuarioId</dd>
+<dt class="col-sm-3">Operación</dt><dd class="col-sm-9">@Model.Accion</dd>
+<dt class="col-sm-3">Entidad</dt><dd class="col-sm-9">@Model.Entidad #@Model.EntidadId</dd>
+<dt class="col-sm-3">Descripción</dt><dd class="col-sm-9">@(Model.Descripcion ?? "Sin descripción")</dd>
+</dl>
+<a asp-action="Index">Volver a auditoría</a>
+</div>

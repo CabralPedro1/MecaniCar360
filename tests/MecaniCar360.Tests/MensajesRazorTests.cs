@@ -17,6 +17,10 @@ namespace MecaniCar360.Tests;
 public class MensajesRazorTests
 {
     [Theory]
+    [InlineData("Auditoria", false)]
+    [InlineData("Auditoria", true)]
+    [InlineData("AuditoriaDetalle", false)]
+    [InlineData("AuditoriaDetalle", true)]
     [InlineData("ConfiguracionAgenda", false)]
     [InlineData("ConfiguracionAgenda", true)]
     [InlineData("SeguridadCliente", false)]
@@ -34,11 +38,12 @@ public class MensajesRazorTests
         var route = new RouteData(); route.Values["controller"] = controller; route.Values["action"] = "Index";
         route.Routers.Add(new TestRouter());
         var action = new ActionContext(http, route, new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor());
-        var path = controller == "PortalCliente" ? "/Views/PortalCliente/_Mensajes.cshtml" :
+        var path = controller == "Auditoria" ? "/Views/Auditoria/Index.cshtml" : controller == "AuditoriaDetalle" ? "/Views/Auditoria/Detalle.cshtml" : controller == "PortalCliente" ? "/Views/PortalCliente/_Mensajes.cshtml" :
             controller == "ConfiguracionAgenda" ? "/Views/ConfiguracionAgenda/Index.cshtml" : "/Views/SeguridadCliente/Cuenta.cshtml";
         var view = scope.ServiceProvider.GetRequiredService<ICompositeViewEngine>().GetView(null, path, false);
         Assert.True(view.Success, string.Join(",", view.SearchedLocations ?? Array.Empty<string>()));
-        object model = controller == "ConfiguracionAgenda" ? new ConfiguracionAgendaViewModel() : new PresentacionCuenta("Prueba", true, false, false, true, true);
+        object model = controller == "Auditoria" ? new AuditoriaPaginaViewModel { Total=mensajes?26:0, Registros=mensajes ? new() { new AuditoriaConsultaViewModel { Id=42, Accion="<script>prueba</script>" } } : new() } :
+            controller == "AuditoriaDetalle" ? new AuditoriaConsultaViewModel { Id=42,Descripcion="<script>prueba</script>" } : controller == "ConfiguracionAgenda" ? new ConfiguracionAgendaViewModel() : new PresentacionCuenta("Prueba", true, false, false, true, true);
         var data = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { Model = model };
         var temp = new TempDataDictionary(http, new MemoryTempData());
         if (mensajes) { temp["Ok"] = "OK <script>prueba</script>"; temp["Error"] = "ERROR <script>prueba</script>"; }
@@ -46,6 +51,14 @@ public class MensajesRazorTests
         // Renderizar el cuerpo real sin _ViewStart: el layout tiene servicios que consultan SQL.
         await view.View.RenderAsync(new ViewContext(action, view.View, data, temp, writer, new HtmlHelperOptions()));
         var html = writer.ToString();
+        if (controller.StartsWith("Auditoria"))
+        {
+            Assert.DoesNotContain("<script>",html);
+            if (controller == "AuditoriaDetalle" || mensajes) Assert.Contains("&lt;script&gt;",html);
+            if (controller == "Auditoria" && !mensajes) Assert.Contains("No hay registros",html);
+            if (controller == "Auditoria" && mensajes) { Assert.Contains("Páginas de auditoría", System.Net.WebUtility.HtmlDecode(html)); Assert.Contains("Ver detalle",html); }
+            return;
+        }
         if (mensajes) {
             Assert.Contains("role=\"status\"", html); Assert.Contains("role=\"alert\"", html);
             Assert.Contains("&lt;script&gt;", html); Assert.DoesNotContain("<script>", html);

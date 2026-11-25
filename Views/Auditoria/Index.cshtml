@@ -1,14 +1,28 @@
-@model List<MecaniCar360.Models.ViewModels.AuditoriaConsultaViewModel>
+@model MecaniCar360.Models.ViewModels.AuditoriaPaginaViewModel
 @{ ViewData["Title"] = "Auditoría"; }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Auditoría</h1></header>
-@if (Model.Count == 0) { <p>No hay registros.</p> }
-else {
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table">
-<thead class="mc-table-heading"><tr><th scope="col">Fecha/hora</th><th scope="col">Actor</th><th scope="col">Acción</th><th scope="col">Entidad</th><th scope="col">ID</th><th scope="col">Descripción</th></tr></thead>
-<tbody>@foreach (var r in Model) {
-<tr><td>@r.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@(r.Actor ?? "Sin actor registrado")</td><td>@r.Accion</td><td>@r.Entidad</td><td>@r.EntidadId</td><td class="text-break">@r.Descripcion</td></tr>
+<form method="get" asp-action="Index" class="row g-3 mb-3">
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <div class="col-sm-6 col-lg-3"><label for="Desde" class="form-label">Desde</label><input id="Desde" name="Desde" type="date" value="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-sm-6 col-lg-3"><label for="Hasta" class="form-label">Hasta (inclusive)</label><input id="Hasta" name="Hasta" type="date" value="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div class="col-sm-6 col-lg-3"><label for="UsuarioId" class="form-label">ID de usuario</label><input id="UsuarioId" name="UsuarioId" type="number" min="1" value="@Model.Filtro.UsuarioId" class="form-control" /></div>
+    <div class="col-sm-6 col-lg-3"><label for="Accion" class="form-label">Operación (código exacto)</label><input id="Accion" name="Accion" maxlength="100" value="@Model.Filtro.Accion" class="form-control" placeholder="TURNO_CREADO" /></div>
+    <div class="col-12"><button type="submit" class="btn btn-primary">Filtrar</button> <a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtros</a></div>
+</form>
+<p>Fechas según el registro histórico local. @Model.Total eventos encontrados.</p>
+@if (ViewData.ModelState.IsValid && Model.Registros.Count == 0) { <p>No hay registros para los filtros seleccionados.</p> }
+@if (Model.Registros.Count > 0) {
+<div class="table-responsive" role="region" aria-label="Eventos de auditoría" tabindex="0"><table class="table mc-table">
+<thead><tr><th scope="col">Fecha/hora</th><th scope="col">Usuario</th><th scope="col">Operación</th><th scope="col">Entidad</th><th scope="col">Consulta</th></tr></thead>
+<tbody>@foreach (var r in Model.Registros) {
+<tr><td>@r.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@(r.Actor ?? "Sin actor registrado") @if(r.UsuarioId.HasValue) { <span>(#@r.UsuarioId)</span> }</td><td>@r.Accion</td><td>@r.Entidad #@r.EntidadId</td><td><a asp-action="Detalle" asp-route-id="@r.Id" aria-label="Ver detalle del evento @r.Id">Ver detalle</a></td></tr>
 }</tbody></table></div>
+<nav aria-label="Páginas de auditoría">
+    @if (Model.Filtro.Pagina > 1) { <a asp-action="Index" asp-route-Pagina="@(Model.Filtro.Pagina - 1)" asp-route-Desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" asp-route-UsuarioId="@Model.Filtro.UsuarioId" asp-route-Accion="@Model.Filtro.Accion">Anterior</a> }
+    <span>Página @Model.Filtro.Pagina de @Model.Paginas</span>
+    @if (Model.Filtro.Pagina < Model.Paginas) { <a asp-action="Index" asp-route-Pagina="@(Model.Filtro.Pagina + 1)" asp-route-Desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" asp-route-UsuarioId="@Model.Filtro.UsuarioId" asp-route-Accion="@Model.Filtro.Accion">Siguiente</a> }
+</nav>
 }
 <a asp-controller="Account" asp-action="Inicio">Volver al inicio</a>
 </div>

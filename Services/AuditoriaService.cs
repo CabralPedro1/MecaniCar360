@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using MecaniCar360.Data;
 using MecaniCar360.Models;
 using Microsoft.EntityFrameworkCore;
@@ -81,18 +81,91 @@ namespace MecaniCar360.Services
             _context.Auditorias.Add(Crear(accion, entidad, entidadId, actor, null));
         }
 
-        public async Task<Models.DTOs.ServiceResult<List<Models.ViewModels.AuditoriaConsultaViewModel>>> ConsultarAsync(int usuarioId)
+        public async Task<Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaPaginaViewModel>> ConsultarAsync(
+            int usuarioId, Models.ViewModels.AuditoriaFiltroViewModel filtro)
         {
             if (!await _permisos.TienePermisoAsync(usuarioId, "AUDITORIA_VER"))
-                return Models.DTOs.ServiceResult<List<Models.ViewModels.AuditoriaConsultaViewModel>>.Error("Acceso denegado.");
-            var registros = await _context.Auditorias.AsNoTracking()
-                .OrderByDescending(a => a.Fecha).ThenByDescending(a => a.Id)
-                .Select(a => new Models.ViewModels.AuditoriaConsultaViewModel
-                {
-                    Fecha = a.Fecha, Actor = a.Usuario == null ? null : a.Usuario.Username,
-                    Accion = a.Accion, Entidad = a.Entidad, EntidadId = a.EntidadId, Descripcion = a.Descripcion
-                }).ToListAsync();
-            return Models.DTOs.ServiceResult<List<Models.ViewModels.AuditoriaConsultaViewModel>>.Ok(registros);
+                return Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaPaginaViewModel>.Error("Acceso denegado.");
+            var errores = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+            if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(filtro,
+                new System.ComponentModel.DataAnnotations.ValidationContext(filtro), errores, true))
+                return Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaPaginaViewModel>.Error("Filtros inválidos.");
+            var query = Filtrar(_context.Auditorias.AsNoTracking(), filtro);
+            var total = await query.CountAsync();
+            var paginas = Math.Max(1, (int)Math.Ceiling(total / 25d));
+            filtro.Pagina = Math.Clamp(filtro.Pagina, 1, paginas);
+            var registros = await Proyectar(Paginar(query, filtro.Pagina)).ToListAsync();
+            return Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaPaginaViewModel>.Ok(
+                new() { Filtro = filtro, Total = total, Registros = registros });
+        }
+
+        internal static IQueryable<Auditoria> Filtrar(IQueryable<Auditoria> query, Models.ViewModels.AuditoriaFiltroViewModel filtro)
+        {
+            if (filtro.Desde.HasValue) { var desde = filtro.Desde.Value.Date; query = query.Where(a => a.Fecha >= desde); }
+            if (filtro.Hasta.HasValue && filtro.Hasta.Value.Date < DateTime.MaxValue.Date)
+            { var fin = filtro.Hasta.Value.Date.AddDays(1); query = query.Where(a => a.Fecha < fin); }
+            if (filtro.UsuarioId.HasValue) query = query.Where(a => a.UsuarioId == filtro.UsuarioId);
+            if (!string.IsNullOrWhiteSpace(filtro.Accion))
+            { var accion = filtro.Accion.Trim(); query = query.Where(a => a.Accion == accion); }
+            return query;
+        }
+
+        internal static IQueryable<Auditoria> Paginar(IQueryable<Auditoria> query, int pagina) =>
+            query.OrderByDescending(a => a.Fecha).ThenByDescending(a => a.Id)
+                .Skip((pagina - 1) * Models.ViewModels.AuditoriaPaginaViewModel.TamanoPagina)
+                .Take(Models.ViewModels.AuditoriaPaginaViewModel.TamanoPagina);
+
+        private static IQueryable<Models.ViewModels.AuditoriaConsultaViewModel> Proyectar(IQueryable<Auditoria> query) =>
+            query.Select(a => new Models.ViewModels.AuditoriaConsultaViewModel
+            {
+                Id = a.Id, UsuarioId = a.UsuarioId, Fecha = a.Fecha,
+                Actor = a.Usuario == null ? null : a.Usuario.Username,
+                Accion = a.Accion, Entidad = a.Entidad, EntidadId = a.EntidadId, Descripcion = a.Descripcion
+            });
+
+        public async Task<Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaConsultaViewModel>> DetalleAsync(int usuarioId, int id)
+        {
+            if (!await _permisos.TienePermisoAsync(usuarioId, "AUDITORIA_VER"))
+                return Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaConsultaViewModel>.Error("Acceso denegado.");
+            return new Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaConsultaViewModel>
+            { Exitoso = true, Data = await Proyectar(_context.Auditorias.AsNoTracking().Where(a => a.Id == id)).SingleOrDefaultAsync() };
+        }
+
+        // Campos explícitos: nunca serializar una entidad ni incluir identificadores personales del vehículo.
+        internal string? DescribirCambios(object entidad)
+        {
+            var permitidos = entidad switch
+            {
+                Marca => new[] { "Nombre", "Activo" },
+                Modelo => new[] { "Nombre", "MarcaId", "Activo" },
+                Vehiculo => new[] { "MarcaId", "ModeloId", "Anio", "Kilometraje", "Activo" },
+                _ => throw new ArgumentException("Entidad no admitida.")
+            };
+            _context.ChangeTracker.DetectChanges();
+            var entry = _context.Entry(entidad);
+            var cambios = permitidos.Select(n => entry.Property(n)).Where(p => p.IsModified)
+                .Select(p => $"{p.Metadata.Name}: {p.OriginalValue} -> {p.CurrentValue}.").ToList();
+            // Para textos libres e identificadores del vehículo, sólo registrar el nombre del campo.
+            if (entidad is Vehiculo)
+                cambios.AddRange(new[] { "Patente", "Vin", "MarcaManual", "ModeloManual", "Color", "Motor", "Version" }
+                    .Where(n => entry.Property(n).IsModified).Select(n => $"{n}: modificado."));
+            return cambios.Count == 0 ? null : string.Join(" ", cambios);
+        }
+
+        internal async Task GuardarCambioAsync(object entidad, string accion, int actor, bool nueva)
+        {
+            if (ObtenerActor() != actor || actor <= 0)
+                throw new UnauthorizedAccessException("La identidad de auditoría no coincide con el solicitante.");
+            var descripcion = nueva ? null : DescribirCambios(entidad);
+            if (!nueva && descripcion == null) return;
+            // Reutilizar una transacción del caller; si no existe, proteger ambos SaveChanges.
+            await using var tx = _context.Database.CurrentTransaction == null
+                ? await _context.Database.BeginTransactionAsync() : null;
+            if (nueva) await _context.SaveChangesAsync(); // Obtiene el ID sin confirmar la transacción.
+            var id = (int)_context.Entry(entidad).Property("Id").CurrentValue!;
+            RegistrarOperacion(accion, entidad.GetType().Name, id, actor, descripcion);
+            await _context.SaveChangesAsync();
+            if (tx != null) await tx.CommitAsync();
         }
 
         private async Task RegistrarSesionAsync(string accion, int? actor)

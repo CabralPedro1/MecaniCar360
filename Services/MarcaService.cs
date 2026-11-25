@@ -8,11 +8,13 @@ namespace MecaniCar360.Services
     public class MarcaService
     {
         private readonly MecaniCarContext _context;
+        private readonly AuditoriaService _auditoria;
         private readonly PermisoService _permisos;
 
-        public MarcaService(MecaniCarContext context, PermisoService permisos)
+        public MarcaService(MecaniCarContext context, PermisoService permisos, AuditoriaService auditoria)
         {
             _context = context;
+            _auditoria = auditoria;
             _permisos = permisos;
         }
 
@@ -65,7 +67,7 @@ namespace MecaniCar360.Services
             marca.Id = 0; marca.Modelos = new();
             _context.Marcas.Add(marca);
 
-            await GuardarCambiosAsync();
+            await _auditoria.GuardarCambioAsync(marca, "MARCA_CREADA", usuarioSolicitanteId, true);
 
             return ServiceResult.Ok("Marca creada correctamente.");
         }
@@ -87,7 +89,7 @@ namespace MecaniCar360.Services
 
             existente.Nombre = marca.Nombre.Trim();
 
-            await GuardarCambiosAsync();
+            await _auditoria.GuardarCambioAsync(existente, "MARCA_MODIFICADA", usuarioSolicitanteId, false);
 
             return ServiceResult.Ok("Marca actualizada correctamente.");
         }
@@ -106,7 +108,7 @@ namespace MecaniCar360.Services
 
             marca.Activo = !marca.Activo;
 
-            await GuardarCambiosAsync();
+            await _auditoria.GuardarCambioAsync(marca, marca.Activo ? "MARCA_ACTIVADA" : "MARCA_DESACTIVADA", usuarioSolicitanteId, false);
 
             return ServiceResult.Ok(
                 marca.Activo
@@ -134,13 +136,5 @@ namespace MecaniCar360.Services
                 (!excluirId.HasValue || m.Id != excluirId.Value));
         }
 
-        //====================================
-        // OPERACIONES
-        //====================================
-
-        private async Task GuardarCambiosAsync()
-        {
-            await _context.SaveChangesAsync();
-        }
     }
 }

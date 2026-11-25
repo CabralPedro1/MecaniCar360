@@ -88,7 +88,7 @@ En las matrices, **L** significa recorrido previsto de consulta; **W** implica e
 | AD02 / W | Usuario/Administracion → Personal/Clientes → búsqueda → PersonaCuenta → NuevoPersonal/primer ingreso | Secciones separadas, búsqueda tolera null; cuenta interna y rol coherentes; errores visibles, sin duplicar Personas | S / M |
 | AD03 / W | Persona/AdministrarRoles → Rol/Index → Seguridad/Index, Rol, Familia | CLIENTE no administrable genéricamente; protecciones ADMIN conservadas; revocación efectiva en nueva petición; acceso UI no sustituye validación servidor | S / M |
 | AD04 / L; altas W | Marca/Index → Detalle → Modelo/Index → Detalle → retorno; edición/estado con permiso | Modelo muestra marca, estado, fecha y retorno; VEHICULO_VER para consulta y VEHICULO_MODIFICAR para acciones. No ViewNotFound ni botones indebidos | S / M |
-| AD05 / L | Auditoria/Index y Reportes/Index → filtros → resultado/PDF → retorno | Filtros válidos, resultado vacío útil, PDF legible; sin secretos, enlaces autorizados y sin obligación de DASHBOARD_VER en retorno general | S / M |
+| AD05 / L | Auditoria/Index: fechas, ID usuario y operación; páginas de 25; Detalle. Reportes/Index: resultado/PDF | Auditoría: rango inclusivo, rechazo de rango inválido, orden fecha/ID descendente, filtros conservados al paginar, vacío útil y detalle escapado. AUDITORIA_VER también por URL directa; sin edición/eliminación. Reportes: PDF legible. Sin secretos ni obligación de DASHBOARD_VER en retorno general. Navegador pendiente | S / M |
 
 ### CAJA, MECANICO y STOCK: CORE aprobado y rechazado
 
