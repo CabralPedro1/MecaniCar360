@@ -8,6 +8,8 @@ namespace MecaniCar360.Models.ViewModels
         // FECHA MOSTRADA
         // =====================================
 
+        public int CupoDiario { get; set; }
+        public int OcupadosDia { get; set; }
         public DateTime Fecha { get; set; }
 
 

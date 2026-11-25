@@ -137,7 +137,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult> CrearRepuestoAsync(Repuesto repuesto, int usuarioSolicitanteId)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_CREAR")) return ServiceResult.Error("Acceso denegado.");
+            if (!await _permisos.EsAdministradorAsync(usuarioSolicitanteId) || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_CREAR")) return ServiceResult.Error("Acceso denegado.");
             if (repuesto == null || repuesto.StockActual != 0) return ServiceResult.Error("El repuesto debe comenzar con stock cero. Registre un ingreso para incorporar existencias.");
             return await EjecutarStockAsync(async () =>
             {
@@ -158,7 +158,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult> EditarRepuestoAsync(Repuesto repuesto, int usuarioSolicitanteId)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
+            if (!await _permisos.EsAdministradorAsync(usuarioSolicitanteId) || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
             if (repuesto == null) return ServiceResult.Error("Datos de repuesto inválidos.");
             return await EjecutarStockAsync(async () =>
             {
@@ -178,7 +178,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult> CambiarEstadoAsync(int id, int usuarioSolicitanteId)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
+            if (!await _permisos.EsAdministradorAsync(usuarioSolicitanteId) || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
             return await EjecutarStockAsync(async () =>
             {
                 var estado = await BloquearInventarioAsync(id, false);

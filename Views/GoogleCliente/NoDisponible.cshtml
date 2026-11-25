@@ -1,6 +1,7 @@
 @{ ViewData["Title"] = "Acceso no disponible"; }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Acceso no disponible</h1></header>
-<p>@MecaniCar360.Services.GoogleClienteService.ErrorPublico</p>
+<p>Utilice su usuario o correo y contraseña. Si necesita establecer una contraseña, solicite un enlace de recuperación.</p>
 <a asp-controller="Account" asp-action="Login" class="btn btn-primary">Volver al acceso</a>
+<a asp-controller="SeguridadCliente" asp-action="Recuperar" class="btn btn-secondary">Recuperar contraseña</a>
 </div>

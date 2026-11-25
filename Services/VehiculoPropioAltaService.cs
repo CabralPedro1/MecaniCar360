@@ -27,7 +27,13 @@ public sealed class VehiculoPropioAltaService(MecaniCarContext db, PermisoServic
             return ServiceResult<List<CatalogoModelo>>.Error("Acceso denegado.");
         return ServiceResult<List<CatalogoModelo>>.Ok(await db.Modelos.AsNoTracking()
             .Where(m => m.Activo && m.Marca.Activo).OrderBy(m => m.Marca.Nombre).ThenBy(m => m.Nombre)
-            .Select(m => new CatalogoModelo(m.Id, m.Marca.Nombre + " - " + m.Nombre)).ToListAsync());
+            .Select(m => new CatalogoModelo(m.Id, m.Nombre, m.MarcaId)).ToListAsync());
+    }
+
+    public async Task<ServiceResult<List<Marca>>> MarcasAsync(int actor)
+    {
+        if (!(await PersonaAsync(actor)).HasValue) return ServiceResult<List<Marca>>.Error("Acceso denegado.");
+        return ServiceResult<List<Marca>>.Ok(await db.Marcas.AsNoTracking().Where(m => m.Activo).OrderBy(m => m.Nombre).ToListAsync());
     }
 
     public async Task<ServiceResult> CrearAsync(VehiculoPropioNuevoViewModel model, int actor)
@@ -41,10 +47,8 @@ public sealed class VehiculoPropioAltaService(MecaniCarContext db, PermisoServic
         {
             var persona = await PersonaAsync(actor);
             if (!persona.HasValue) return ServiceResult.Error("Acceso denegado.");
-            var modelo = await db.Modelos.AsNoTracking().SingleOrDefaultAsync(m => m.Id == model.ModeloId);
-            if (modelo == null) return ServiceResult.Error("Modelo no disponible.");
-            var vehiculo = new Vehiculo { Patente = model.Patente, Vin = model.Vin, MarcaId = modelo.MarcaId,
-                ModeloId = modelo.Id, Anio = model.Anio, Color = model.Color, Kilometraje = model.Kilometraje };
+            var vehiculo = new Vehiculo { Patente = model.Patente, Vin = model.Vin, MarcaId = model.MarcaId,
+                ModeloId = model.ModeloId, MarcaManual = model.MarcaManual, ModeloManual = model.ModeloManual, Anio = model.Anio, Color = model.Color, Kilometraje = model.Kilometraje };
             var r = await vehiculos.CrearValidadoAsync(vehiculo);
             if (!r.Exitoso) return r;
             db.DominiosVehiculares.Add(new DominioVehicular { PersonaId = persona.Value, VehiculoId = vehiculo.Id,
@@ -63,4 +67,4 @@ public sealed class VehiculoPropioAltaService(MecaniCarContext db, PermisoServic
     }
 }
 
-public sealed record CatalogoModelo(int Id, string Nombre);
+public sealed record CatalogoModelo(int Id, string Nombre, int MarcaId);

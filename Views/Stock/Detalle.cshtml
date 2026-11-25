@@ -1,4 +1,4 @@
-﻿@model MecaniCar360.Models.Repuesto
+@model MecaniCar360.Models.Repuesto
 
 @{
     ViewData["Title"] = "Detalle del Repuesto";
@@ -437,12 +437,16 @@ else
 
     @if (ViewData["PuedeModificar"] is true)
     {
+    <a asp-action="Compatibilidades" asp-route-id="@Model.Id" class="btn btn-secondary">Compatibilidades</a>
     <a asp-action="Editar"
        asp-route-id="@Model.Id"
        class="btn btn-warning">
         Editar
     </a>
 
+    }
+    @if (ViewData["PuedeAdministrarProveedores"] is true)
+    {
     <a asp-action="AdministrarProveedores"
        asp-route-id="@Model.Id"
        class="btn btn-primary">

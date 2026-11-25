@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using MecaniCar360.Attributes;
 using MecaniCar360.Models;
 using MecaniCar360.Models.ViewModels;
@@ -48,10 +48,10 @@ namespace MecaniCar360.Controllers
 
             if (personaId.HasValue)
             {
-                var persona = await _personaService.ObtenerPorIdAsync(personaId.Value, usuarioId.Value);
+                var persona = await _personaService.ObtenerClienteOperativoAsync(personaId.Value, usuarioId.Value);
                 if (!persona.Exitoso || persona.Data == null)
                     return NotFound();
-                if (!persona.Data.Activo)
+                if (!persona.Data.Cliente.Activo)
                     return BadRequest("La persona indicada está inactiva.");
             }
 
@@ -98,6 +98,8 @@ namespace MecaniCar360.Controllers
         [Permiso("VEHICULO_CREAR")]
         public async Task<IActionResult> Crear(int personaId, string? returnUrl = null)
         {
+            var actor = ObtenerUsuarioActualId();
+            if (!actor.HasValue || !await _dominioVehicularService.PuedeRegistrarVehiculoAsync(personaId, actor.Value)) return Forbid();
             ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
             if (personaId <= 0)
                 return BadRequest("Seleccione una persona para registrar su vehículo.");
@@ -115,6 +117,8 @@ namespace MecaniCar360.Controllers
         [Permiso("VEHICULO_CREAR")]
         public async Task<IActionResult> Crear(VehiculoViewModel model, string? returnUrl = null)
         {
+            var actor = ObtenerUsuarioActualId();
+            if (!actor.HasValue || !await _dominioVehicularService.PuedeRegistrarVehiculoAsync(model.PersonaId, actor.Value)) return Forbid();
             ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
             PrepararValidacionFormulario();
             if (model.PersonaId <= 0)
@@ -156,7 +160,7 @@ namespace MecaniCar360.Controllers
             if (Url.IsLocalUrl(returnUrl)) return LocalRedirect(returnUrl!);
 
             return RedirectToAction(
-                "Detalle",
+                "Cliente",
                 "Persona",
                 new { id = model.PersonaId });
         }
@@ -332,7 +336,7 @@ namespace MecaniCar360.Controllers
         {
             var resultado = await _vehiculoService.ObtenerVehiculosPropiosAsync(ObtenerUsuarioActualId() ?? 0);
             if (!resultado.Exitoso) return Forbid();
-            return Json(resultado.Data!.Select(v => new { v.Id, v.Patente, v.Anio, Marca = v.Marca.Nombre, Modelo = v.Modelo.Nombre }));
+            return Json(resultado.Data!.Select(v => new { v.Id, v.Patente, v.Anio, Marca = v.MarcaVisible, Modelo = v.ModeloVisible }));
         }
 
         [HttpGet, Permiso("CLIENTE_VEHICULO_VER")]
@@ -341,7 +345,7 @@ namespace MecaniCar360.Controllers
             var resultado = await _vehiculoService.ObtenerVehiculoPropioAsync(ObtenerUsuarioActualId() ?? 0, id);
             if (!resultado.Exitoso) return NotFound();
             var v = resultado.Data!;
-            return Json(new { v.Id, v.Patente, v.Anio, v.Color, Marca = v.Marca.Nombre, Modelo = v.Modelo.Nombre });
+            return Json(new { v.Id, v.Patente, v.Anio, v.Color, Marca = v.MarcaVisible, Modelo = v.ModeloVisible });
         }
 
         private int? ObtenerUsuarioActualId()

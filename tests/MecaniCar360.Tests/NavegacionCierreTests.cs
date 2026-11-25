@@ -175,7 +175,9 @@ public class NavegacionCierreTests
         var layout = Fuente("Views/Shared/_Layout.cshtml");
         Assert.Contains("@if (cuentaVisible.EsClienteHabilitado &&", layout);
         var portal = Fuente("Views/PortalCliente/Index.cshtml");
-        Assert.True(portal.IndexOf("@if (cuenta.EsClienteHabilitado)") < portal.IndexOf("asp-action=\"MisDatos\""));
+        Assert.DoesNotContain("asp-action=\"MisDatos\"", portal);
+        Assert.Contains("model=\"cuentaVisible.EsClienteHabilitado\"", layout);
+        Assert.Contains("|| Model)", Fuente("Views/Shared/_AccesosInicio.cshtml"));
         Assert.DoesNotContain("SolicitarEnlace", portal);
         Assert.Single(Regex.Matches(layout, "asp-action=\"SolicitarEnlace\""));
         var cuenta = Fuente("Services/PresentacionCuentaService.cs");

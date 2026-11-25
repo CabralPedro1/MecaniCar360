@@ -4,6 +4,7 @@
 <div class="mc-components">
 <header class="mc-page-header"><h1>Solicitar turno</h1></header>
 <p>Seleccione uno de sus vehículos y un horario disponible.</p>
+<p>La reserva se confirma automáticamente. Este horario corresponde a la recepción del vehículo, no al inicio de la reparación.</p>
 <form asp-action="NuevoTurno" method="post" class="mc-form-panel">
 @Html.AntiForgeryToken()
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>

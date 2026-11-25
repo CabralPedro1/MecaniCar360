@@ -17,6 +17,6 @@ public sealed class PresentacionCuentaService(MecaniCarContext db, IdentidadClie
         var password = ClienteHabilitadoService.CredencialEstablecida(u.PasswordHash);
         var cliente = await identidad.ExclusivamenteClienteAsync(u.PersonaId) && await habilitado.EstaHabilitadoAsync(u.PersonaId);
         return new(nombre.Length == 0 ? "Mi cuenta" : nombre, password,
-            password && !u.Google && cliente, u.PasswordHash == null && u.Google && cliente, cliente, cliente);
+            false, u.PasswordHash == null && u.Google && cliente, cliente, cliente);
     }
 }

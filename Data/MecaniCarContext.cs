@@ -86,6 +86,8 @@ namespace MecaniCar360.Data
         // TURNOS Y AGENDA
         // =============================
 
+        public DbSet<ConfiguracionRecepcion> ConfiguracionRecepcion { get; set; }
+        public DbSet<CupoRecepcionFecha> CuposRecepcionFecha { get; set; }
         public DbSet<Turno> Turnos { get; set; }
         public DbSet<TurnoEstadoHistorial> TurnoEstados { get; set; }
 
@@ -131,6 +133,7 @@ namespace MecaniCar360.Data
         // =============================
 
         public DbSet<Repuesto> Repuestos { get; set; }
+        public DbSet<RepuestoModeloCompatible> RepuestoModelosCompatibles { get; set; }
         public DbSet<Proveedor> Proveedores { get; set; }
         public DbSet<ProveedorRepuesto> ProveedorRepuestos { get; set; }
         public DbSet<MovimientoStock> MovimientosStock { get; set; }
@@ -414,6 +417,25 @@ namespace MecaniCar360.Data
             // TURNO
             // =============================
 
+            modelBuilder.Entity<ConfiguracionRecepcion>(e =>
+            {
+                e.ToTable("ConfiguracionRecepcion", t => {
+                    t.HasCheckConstraint("CK_ConfiguracionRecepcion_Unica", "[Id] = 1");
+                    t.HasCheckConstraint("CK_ConfiguracionRecepcion_Cupo", "[CupoDiario] >= 0");
+                    t.HasCheckConstraint("CK_ConfiguracionRecepcion_Tolerancia", "[ToleranciaMinutos] BETWEEN 0 AND 1440");
+                });
+                e.Property(x => x.Id).ValueGeneratedNever();
+                e.Property(x => x.ZonaHoraria).HasMaxLength(100).IsRequired();
+                e.HasData(new ConfiguracionRecepcion { Id = 1, CupoDiario = 24, ToleranciaMinutos = 30,
+                    ZonaHoraria = "Argentina Standard Time" });
+            });
+            modelBuilder.Entity<CupoRecepcionFecha>(e =>
+            {
+                e.ToTable("CuposRecepcionFecha", t => t.HasCheckConstraint("CK_CuposRecepcionFecha_Cupo", "[Cupo] >= 0"));
+                e.HasKey(x => x.Fecha);
+                e.Property(x => x.Fecha).HasColumnType("date");
+            });
+            modelBuilder.Entity<Turno>().HasIndex(t => new { t.FechaInicio, t.Estado });
             modelBuilder.Entity<Turno>()
                 .HasOne(t => t.Vehiculo)
                 .WithMany(v => v.Turnos)
@@ -696,6 +718,21 @@ namespace MecaniCar360.Data
             modelBuilder.Entity<Repuesto>()
                 .HasIndex(r => r.SKU)
                 .IsUnique();
+
+            modelBuilder.Entity<Vehiculo>().ToTable("Vehiculos", t => t.HasCheckConstraint("CK_Vehiculos_ReferenciaCatalogoManual",
+                "([MarcaId] IS NOT NULL AND [MarcaManual] IS NULL AND (([ModeloId] IS NOT NULL AND [ModeloManual] IS NULL) OR ([ModeloId] IS NULL AND [ModeloManual] IS NOT NULL AND LEN(LTRIM(RTRIM([ModeloManual]))) > 0))) OR " +
+                "([MarcaId] IS NULL AND [ModeloId] IS NULL AND [MarcaManual] IS NOT NULL AND LEN(LTRIM(RTRIM([MarcaManual]))) > 0 AND [ModeloManual] IS NOT NULL AND LEN(LTRIM(RTRIM([ModeloManual]))) > 0)"));
+            modelBuilder.Entity<RepuestoModeloCompatible>(e =>
+            {
+                e.ToTable("RepuestoModeloCompatible");
+                e.HasKey(x => new { x.RepuestoId, x.ModeloId });
+                e.HasOne(x => x.Repuesto).WithMany().HasForeignKey(x => x.RepuestoId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Modelo).WithMany().HasForeignKey(x => x.ModeloId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<Proveedor>().Property(p => p.Apellido).IsRequired();
+            modelBuilder.Entity<Proveedor>().Property(p => p.Telefono).IsRequired();
+            modelBuilder.Entity<Proveedor>().Property(p => p.Email).IsRequired();
 
             modelBuilder.Entity<Proveedor>()
                 .Property(p => p.FechaCreacion)

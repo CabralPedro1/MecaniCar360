@@ -7,7 +7,7 @@ namespace MecaniCar360.Models
         public int Id { get; set; }
 
         public int RepuestoId { get; set; }
-        public Repuesto Repuesto { get; set; }
+        public Repuesto Repuesto { get; set; } = null!;
 
         // Solo se utiliza en ingresos de mercadería
         public int? ProveedorRepuestoId { get; set; }
@@ -21,7 +21,7 @@ namespace MecaniCar360.Models
         public TipoMovimientoStock Tipo { get; set; }
 
         public int RealizadoPorUsuarioId { get; set; }
-        public Usuario RealizadoPorUsuario { get; set; }
+        public Usuario RealizadoPorUsuario { get; set; } = null!;
 
         public int? OrdenTrabajoId { get; set; }
         public OrdenTrabajo? OrdenTrabajo { get; set; }

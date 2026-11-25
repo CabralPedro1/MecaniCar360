@@ -1,0 +1,29 @@
+@model MecaniCar360.Models.ViewModels.CompatibilidadesRepuestoViewModel
+@{ ViewData["Title"] = "Compatibilidades"; }
+<div class="mc-components">
+<header class="mc-page-header"><h1>Compatibilidades de @Model.Nombre</h1></header>
+<partial name="_Mensajes" />
+<p>Referencias informativas por modelo. No modifican stock, presupuestos aprobados ni facturación.</p>
+<form asp-action="CambiarCompatibilidad" method="post" class="mc-form-panel">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="repuestoId" value="@Model.RepuestoId" />
+    <input type="hidden" name="agregar" value="true" />
+    <label for="compatibilidad-modelo" class="form-label">Marca y modelo compatibles</label>
+    <select id="compatibilidad-modelo" name="modeloId" asp-items="Model.Modelos" class="form-select" required><option value="">Seleccione</option></select>
+    <button class="btn btn-primary mt-2">Agregar compatibilidad</button>
+</form>
+@if (Model.Compatibilidades.Count == 0) { <p>No hay compatibilidades registradas.</p> }
+<ul class="list-group my-3">
+@foreach (var c in Model.Compatibilidades) {
+    <li class="list-group-item">@c.Nombre
+    <form asp-action="CambiarCompatibilidad" method="post" class="d-inline">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="repuestoId" value="@Model.RepuestoId" />
+        <input type="hidden" name="modeloId" value="@c.ModeloId" />
+        <input type="hidden" name="agregar" value="false" />
+        <button class="btn btn-sm btn-outline-danger" aria-label="Retirar compatibilidad con @c.Nombre">Retirar</button>
+    </form></li>
+}
+</ul>
+<a asp-action="Detalle" asp-route-id="@Model.RepuestoId" class="btn btn-secondary">Volver al repuesto</a>
+</div>

@@ -4,6 +4,8 @@ namespace MecaniCar360.Models.ViewModels
 {
     public class CalendarioViewModel
     {
+        public int CupoDiario { get; set; }
+        public int OcupadosDia { get; set; }
         public DateTime Fecha { get; set; }
 
         public List<HorarioItem> Horarios { get; set; } = new();
@@ -16,6 +18,7 @@ namespace MecaniCar360.Models.ViewModels
         public int Ocupados { get; set; }
 
         public int CapacidadTotal { get; set; }
+        public int CuposRestantes { get; set; }
 
         public List<Turno> Turnos { get; set; } = new();
 

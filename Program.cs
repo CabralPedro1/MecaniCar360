@@ -1,4 +1,4 @@
-using MecaniCar360.Data;
+﻿using MecaniCar360.Data;
 using MecaniCar360.Patterns.Facade;
 using MecaniCar360.Helpers;
 using MecaniCar360.Patterns.Observer;
@@ -25,6 +25,12 @@ namespace MecaniCar360
                 Environment.ExitCode = BootstrapAdminLocal.EjecutarAsync(args).GetAwaiter().GetResult();
                 return;
             }
+            CrearAplicacion(args).Run();
+        }
+
+        // Composition hook for a separate test executable; normal startup is unchanged.
+        public static WebApplication CrearAplicacion(string[] args, Action<WebApplicationBuilder>? configurar = null)
+        {
             var builder = WebApplication.CreateBuilder(args);
             builder.Services.AddSingleton(sp => new EstadoIntegridad(
                 Path.GetFullPath(Path.Combine(builder.Environment.ContentRootPath,
@@ -156,7 +162,7 @@ namespace MecaniCar360
             // AUTHORIZATION
             // =====================================
 
-            builder.Services.AgregarGoogleCliente(builder.Configuration);
+            // OAuth Google temporalmente deshabilitado; autenticación local solamente.
             builder.Services.AddAuthorization();
 
 
@@ -191,7 +197,7 @@ namespace MecaniCar360
             builder.Services.AddScoped<AltaClienteService>();
             builder.Services.AddScoped<IdentidadClienteService>();
             builder.Services.AddScoped<RegistroClienteService>();
-            builder.Services.AddScoped<GoogleClienteService>();
+
             builder.Services.AddScoped<VehiculoPropioAltaService>();
             builder.Services.AddScoped<DatosClienteService>();
             builder.Services.AddScoped<RegistroCompletoClienteService>();
@@ -201,6 +207,8 @@ namespace MecaniCar360
             builder.Services.AddScoped<ClienteHabilitadoService>();
             builder.Services.AddScoped<InvitacionClienteService>();
             builder.Services.AddScoped<AgendaService>();
+            builder.Services.AddScoped<RecepcionAgendaService>();
+            builder.Services.AddHostedService<AusenciasTurnosWorker>();
             builder.Services.AddScoped<AuditoriaService>();
             builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
             builder.Services.AddScoped<SeguridadService>();
@@ -264,6 +272,7 @@ namespace MecaniCar360
 
             builder.Services.AddScoped<
                 NotificacionService>();
+            builder.Services.AddScoped<INotificacionesInicio, NotificacionesInicio>();
 
             builder.Services.AddScoped<
                 DiagnosticoService>();
@@ -299,6 +308,7 @@ namespace MecaniCar360
             // BUILD
             // =====================================
 
+            configurar?.Invoke(builder);
             var app = builder.Build();
 
 
@@ -383,7 +393,7 @@ namespace MecaniCar360
             // EJECUTAR
             // =====================================
 
-            app.Run();
+            return app;
         }
     }
 }

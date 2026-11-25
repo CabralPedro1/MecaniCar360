@@ -21,6 +21,8 @@ public sealed class PermisosVista(
         }
     }
 
+    public async Task<bool> EsAdministradorAsync(int usuarioId) => (await ObtenerAsync(usuarioId)).Administrador;
+
     public async Task<bool> TienePermisoAsync(int usuarioId, string patente)
     {
         var permisos = await ObtenerAsync(usuarioId);

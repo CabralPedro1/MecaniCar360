@@ -46,7 +46,8 @@ public class TurnoAltaAtomicidadTests
         var pasos = new[] {
             "await using var transaction = await _context.Database.BeginTransactionAsync();",
             "var tieneTurnoActivo =", "if (tieneTurnoActivo)",
-            "if (!atencionInmediata)", "_agendaService.ValidarDisponibilidadAsync(fechaEfectiva)",
+            "var disponibilidad = atencionInmediata", "_agendaService.ValidarAtencionInmediataAsync(fechaEfectiva)",
+            "_agendaService.ValidarDisponibilidadAsync(fechaEfectiva)",
             "if (!disponibilidad.Exitoso) return disponibilidad;", "_context.Turnos.Add(turno);",
             "await _context.SaveChangesAsync();", "_context.TurnoEstados.Add(",
             "_auditoria.RegistrarOperacion(\"TURNO_CREADO\"", "await _context.SaveChangesAsync();",

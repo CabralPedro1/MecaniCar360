@@ -131,7 +131,7 @@ namespace MecaniCar360.Services
             return await EjecutarAsync(async () =>
             {
                 if (await ExisteProveedorAsync(proveedor.Nombre)) return ServiceResult.Error("Ya existe un proveedor con ese nombre.");
-                var nuevo = new Proveedor { Activo = true, FechaCreacion = DateTime.UtcNow };
+                var nuevo = new Proveedor { Nombre = proveedor.Nombre.Trim(), Activo = true, FechaCreacion = DateTime.UtcNow };
                 CopiarDatos(proveedor, nuevo);
                 _context.Proveedores.Add(nuevo);
                 await _context.SaveChangesAsync();

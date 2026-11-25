@@ -9,6 +9,8 @@
 </header>
 
 <partial name="_Mensajes" />
+<p>Recepciones reservadas del día: @Model.OcupadosDia / @Model.CupoDiario. Incluye turnos ya recepcionados.</p>
+@if (Model.OcupadosDia > Model.CupoDiario) { <p class="alert alert-warning">Reservas por encima del cupo; se mantienen las existentes.</p> }
 <form asp-action="Index" method="get" class="mc-toolbar mb-3">
     <label for="fecha" class="form-label">Fecha</label>
     <input id="fecha" name="fecha" class="form-control mc-filter-field" type="date" value="@Model.Fecha.ToString("yyyy-MM-dd")" required />
@@ -55,7 +57,7 @@
                                     👤 @t.Cliente.Nombre<br />
                                     ⏰ @t.FechaInicio.ToString("HH:mm")
 
-                                    <div><span class="mc-state">@t.Estado</span></div>
+                                    <div><span class="mc-state">@MecaniCar360.Helpers.PresentacionTurno.Estado(t.Estado)</span></div>
                                     <div class="mt-2 mc-actions">
                                         <a asp-action="Detalle" asp-route-id="@t.Id" class="btn btn-sm btn-outline-primary">Detalle</a>
 
@@ -104,6 +106,7 @@
                         : "bg-success";
                     }
 
+                    <p>@h.CuposRestantes cupo(s) disponible(s)</p>
                     <div class="progress">
                         <div class="progress-bar @color"
                              style="width:@porcentaje%">

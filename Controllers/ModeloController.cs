@@ -59,7 +59,7 @@ namespace MecaniCar360.Controllers
         // CREAR
         //====================================
 
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> Crear()
         {
             await CargarMarcasAsync();
@@ -69,7 +69,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> Crear([Bind("Id,Nombre,MarcaId")] Modelo modelo)
         {
             // El formulario envía la FK; el service valida que la marca exista y esté activa.
@@ -98,7 +98,7 @@ namespace MecaniCar360.Controllers
         // EDITAR
         //====================================
 
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> Editar(int id)
         {
             var resultado = await _service.ObtenerPorIdAsync(id, SolicitanteId());
@@ -113,7 +113,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> Editar([Bind("Id,Nombre,MarcaId")] Modelo modelo)
         {
             ModelState.Remove(nameof(Modelo.Marca));
@@ -143,7 +143,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> CambiarEstado(int id)
         {
             var resultado = await _service.CambiarEstadoAsync(id, SolicitanteId());

@@ -70,6 +70,7 @@ namespace MecaniCar360.Controllers
         // =====================================
 
         [Permiso("PERSONA_VER")]
+        [AdminEfectivo]
         public async Task<IActionResult> Index()
         {
             var usuarioId = ObtenerUsuarioActualId();
@@ -93,6 +94,7 @@ namespace MecaniCar360.Controllers
         // =====================================
 
         [Permiso("PERSONA_VER")]
+        [AdminEfectivo]
         public async Task<IActionResult> Detalle(
             int id)
         {
@@ -118,6 +120,7 @@ namespace MecaniCar360.Controllers
         // =====================================
 
         [Permiso("PERSONA_CREAR")]
+        [AdminEfectivo]
         public IActionResult Crear()
         {
             return View(
@@ -128,6 +131,7 @@ namespace MecaniCar360.Controllers
         [Permiso("PERSONA_CREAR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         public async Task<IActionResult> Crear(
             PersonaFormViewModel vm)
         {
@@ -177,6 +181,7 @@ namespace MecaniCar360.Controllers
         // =====================================
 
         [Permiso("PERSONA_MODIFICAR")]
+        [AdminEfectivo]
         public async Task<IActionResult> Editar(
             int id)
         {
@@ -216,6 +221,7 @@ namespace MecaniCar360.Controllers
         [Permiso("PERSONA_MODIFICAR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         public async Task<IActionResult> Editar(
             PersonaFormViewModel vm)
         {
@@ -267,6 +273,7 @@ namespace MecaniCar360.Controllers
         [Permiso("PERSONA_DESACTIVAR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         public async Task<IActionResult> Activar(
             int id)
         {
@@ -299,6 +306,7 @@ namespace MecaniCar360.Controllers
         [Permiso("PERSONA_DESACTIVAR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         public async Task<IActionResult> Desactivar(
             int id)
         {
@@ -330,6 +338,7 @@ namespace MecaniCar360.Controllers
 
         [Permiso("PERSONA_VER")]
         [Permiso("ROL_VER")]
+        [AdminEfectivo]
         public async Task<IActionResult> AdministrarRoles(
             int id)
         {
@@ -353,6 +362,7 @@ namespace MecaniCar360.Controllers
         [Permiso("ROL_MODIFICAR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         public async Task<IActionResult> AsignarRol(
             int personaId,
             int rolId)
@@ -388,6 +398,7 @@ namespace MecaniCar360.Controllers
         [Permiso("ROL_MODIFICAR")]
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         public async Task<IActionResult> QuitarRol(
             int personaId,
             int rolId)

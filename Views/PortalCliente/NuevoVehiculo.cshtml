@@ -7,7 +7,8 @@
     @Html.AntiForgeryToken()
     @if (!ViewData.ModelState.IsValid) { <div asp-validation-summary="All" class="text-danger"></div> }
     <div class="mb-3"><label asp-for="Patente" class="form-label"></label><input asp-for="Patente" class="form-control" /><span asp-validation-for="Patente" class="text-danger"></span></div>
-    <div class="mb-3"><label asp-for="ModeloId" class="form-label">Marca y modelo</label><select asp-for="ModeloId" asp-items="ViewBag.Modelos" class="form-select"><option value="">Seleccione</option></select><span asp-validation-for="ModeloId" class="text-danger"></span></div>
+    @{ ViewData["ModelosUrl"] = Url.Action("ModelosVehiculo", "PortalCliente"); }
+    <partial name="_ReferenciaVehiculo" model="@(new MecaniCar360.Models.Vehiculo { MarcaId = Model.MarcaId, ModeloId = Model.ModeloId, MarcaManual = Model.MarcaManual, ModeloManual = Model.ModeloManual })" />
     <div class="mb-3"><label asp-for="Anio" class="form-label">Año</label><input asp-for="Anio" class="form-control" /><span asp-validation-for="Anio" class="text-danger"></span></div>
     <div class="mb-3"><label asp-for="Vin" class="form-label">VIN (opcional)</label><input asp-for="Vin" class="form-control" /><span asp-validation-for="Vin" class="text-danger"></span></div>
     <div class="mb-3"><label asp-for="Color" class="form-label">Color (opcional)</label><input asp-for="Color" class="form-control" /><span asp-validation-for="Color" class="text-danger"></span></div>
@@ -16,3 +17,8 @@
     <a asp-action="MisVehiculos" class="btn btn-secondary">Volver</a>
 </form>
 </div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/referencia-vehiculo.js" asp-append-version="true" defer></script>
+}

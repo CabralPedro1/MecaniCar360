@@ -45,6 +45,9 @@ public class EnlaceSeguroPresentacionTests
         Assert.Contains("@Html.AntiForgeryToken()", vista);
         Assert.Contains("<input asp-for=\"Token\" type=\"hidden\"", vista);
         Assert.Contains("if (!ViewData.ModelState.IsValid)", vista);
-        Assert.Contains("asp-validation-summary=\"All\" role=\"alert\"", vista);
+        Assert.Contains("asp-validation-summary=\"ModelOnly\" role=\"alert\"", vista);
+        Assert.DoesNotContain("asp-validation-summary=\"All\"", vista);
+        foreach (var campo in new[] { "Password", "ConfirmarPassword", "Token" })
+            Assert.Contains($"asp-validation-for=\"{campo}\"", vista);
     }
 }

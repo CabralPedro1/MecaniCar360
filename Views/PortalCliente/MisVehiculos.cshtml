@@ -10,7 +10,7 @@ else
     <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-striped mc-table">
     <thead class="mc-table-heading"><tr><th scope="col">Patente</th><th scope="col">Marca</th><th scope="col">Modelo</th><th scope="col">Año</th><th scope="col"></th></tr></thead>
     <tbody>@foreach (var v in Model) {
-        <tr><td>@v.Patente</td><td>@v.Marca.Nombre</td><td>@v.Modelo.Nombre</td><td>@v.Anio</td>
+        <tr><td>@v.Patente</td><td>@v.MarcaVisible</td><td>@v.ModeloVisible</td><td>@v.Anio</td>
         <td><a asp-action="Vehiculo" asp-route-id="@v.Id" class="btn btn-outline-primary btn-sm">Ver detalle</a></td></tr>
     }</tbody></table></div>
 }

@@ -26,12 +26,15 @@ namespace MecaniCar360.Controllers
             if (!UsuarioId(out var usuario)) return Forbid();
             var resultado = await _service.ObtenerAsync(ordenTrabajoId, usuario);
             if (!resultado.Exitoso) return ErrorOperacion(resultado.Mensaje);
-            var repuestos = await _stock.ObtenerRepuestosTecnicosAsync(usuario);
+            var modeloId = resultado.Data!.OrdenTrabajo.IngresoVehiculo.Vehiculo.ModeloId;
+            var repuestos = await _stock.ObtenerRepuestosCompatiblesAsync(usuario, modeloId);
+            if (repuestos.Exitoso && !repuestos.Data!.Any())
+                ViewData["AvisoCompatibilidad"] = modeloId.HasValue ? "No hay repuestos con compatibilidad registrada. Puede continuar con ítems manuales." : "El vehículo utiliza un modelo manual. Puede continuar con ítems manuales.";
             if (!repuestos.Exitoso)
                 ViewData["ErrorRepuestos"] = "No se pudieron cargar los repuestos. Intente nuevamente antes de agregar un ítem con repuesto.";
             ViewData["Repuestos"] = repuestos.Data?.Select(r => new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem
             {
-                Value = r.Id.ToString(), Text = r.Nombre
+                Value = r.Id.ToString(), Text = r.SKU + " — " + r.Nombre
             }).ToList() ?? new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>();
             return View(resultado.Data);
         }

@@ -272,6 +272,8 @@ namespace MecaniCar360.Services
 
             existente.MarcaId = vehiculo.MarcaId;
             existente.ModeloId = vehiculo.ModeloId;
+            existente.MarcaManual = vehiculo.MarcaManual;
+            existente.ModeloManual = vehiculo.ModeloManual;
             existente.Anio = vehiculo.Anio;
             existente.Color = vehiculo.Color;
             existente.Motor = vehiculo.Motor;
@@ -374,22 +376,14 @@ namespace MecaniCar360.Services
             if (await ExisteVinAsync(vehiculo.Vin, excluirId))
                 return ServiceResult.Error("Ya existe un vehículo con ese VIN.");
 
-            var marca = await _context.Marcas
-                .FirstOrDefaultAsync(m => m.Id == vehiculo.MarcaId && m.Activo);
-
-            if (marca == null)
-                return ServiceResult.Error("La marca seleccionada no existe.");
-
-            var modelo = await _context.Modelos
-                .FirstOrDefaultAsync(m =>
-                    m.Id == vehiculo.ModeloId &&
-                    m.Activo);
-
-            if (modelo == null)
-                return ServiceResult.Error("El modelo seleccionado no existe.");
-
-            if (modelo.MarcaId != vehiculo.MarcaId)
-                return ServiceResult.Error("El modelo no pertenece a la marca seleccionada.");
+            if (!MecaniCar360.Helpers.ReferenciaVehiculo.EsValida(vehiculo.MarcaId, vehiculo.ModeloId, vehiculo.MarcaManual, vehiculo.ModeloManual))
+                return ServiceResult.Error("La combinación de marca y modelo no es válida.");
+            if (vehiculo.MarcaId.HasValue && !await _context.Marcas.AnyAsync(m => m.Id == vehiculo.MarcaId && m.Activo))
+                return ServiceResult.Error("La marca seleccionada no existe o está inactiva.");
+            if (vehiculo.ModeloId.HasValue && !await _context.Modelos.AnyAsync(m => m.Id == vehiculo.ModeloId && m.Activo && m.MarcaId == vehiculo.MarcaId))
+                return ServiceResult.Error("El modelo no pertenece a la marca seleccionada o está inactivo.");
+            vehiculo.MarcaManual = string.IsNullOrWhiteSpace(vehiculo.MarcaManual) ? null : vehiculo.MarcaManual.Trim();
+            vehiculo.ModeloManual = string.IsNullOrWhiteSpace(vehiculo.ModeloManual) ? null : vehiculo.ModeloManual.Trim();
 
             return ServiceResult.Ok();
         }

@@ -21,6 +21,9 @@ namespace MecaniCar360.Services
         // CONSULTAS
         // =====================================
 
+        private static IQueryable<Notificacion> Propias(IQueryable<Notificacion> origen, int personaId) =>
+            origen.Where(n => n.PersonaId == personaId);
+
         public async Task<ServiceResult<List<Notificacion>>>
             ObtenerPorPersonaAsync(
                 int usuarioSolicitanteId)
@@ -42,10 +45,7 @@ namespace MecaniCar360.Services
             }
 
             var notificaciones =
-                await _context.Notificaciones
-
-                    .Where(n =>
-                        n.PersonaId == personaId)
+                await Propias(_context.Notificaciones, personaId.Value)
 
                     .OrderByDescending(n => n.Fecha).ThenByDescending(n => n.Id)
 

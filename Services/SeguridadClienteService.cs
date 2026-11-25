@@ -74,11 +74,7 @@ public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClient
     {
         var u = await VerificarAsync(codigo, "orientacion");
         if (u == null) return null;
-        var google = await db.IdentidadesExternas.AnyAsync(i => i.UsuarioId == u.Id &&
-            i.Proveedor == Models.Enums.ProveedorIdentidadExterna.Google);
-        return google
-            ? "Su cuenta ya existe. Inicie sesión mediante Google. Desde el portal puede administrar su contraseña local."
-            : "Su cuenta ya existe. Inicie sesión con su correo y contraseña. Esta solicitud no cambia sus credenciales.";
+        return "Su cuenta ya existe. Inicie sesión con su correo y contraseña. Si necesita establecer o recuperar su contraseña, utilice la recuperación desde el inicio de sesión. Esta solicitud no cambia sus credenciales.";
     }
 
     public const string RespuestaNeutra = "Si la cuenta corresponde y el envío puede completarse, recibirá un enlace en su correo. Revise su bandeja y correo no deseado.";

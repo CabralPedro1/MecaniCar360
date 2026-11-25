@@ -51,7 +51,7 @@ namespace MecaniCar360.Controllers
         // CREAR
         // =====================================
 
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public IActionResult Crear()
         {
             return View();
@@ -59,7 +59,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> Crear([Bind("Id,Nombre")] Marca marca)
         {
             if (!ModelState.IsValid)
@@ -82,7 +82,7 @@ namespace MecaniCar360.Controllers
         // EDITAR
         // =====================================
 
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> Editar(int id)
         {
             var resultado = await _service.ObtenerPorIdAsync(id, SolicitanteId());
@@ -95,7 +95,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> Editar([Bind("Id,Nombre")] Marca marca)
         {
             if (!ModelState.IsValid)
@@ -120,7 +120,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("VEHICULO_MODIFICAR")]
+        [AdminEfectivo, Permiso("VEHICULO_MODIFICAR")]
         public async Task<IActionResult> CambiarEstado(int id)
         {
             var resultado = await _service.CambiarEstadoAsync(id, SolicitanteId());

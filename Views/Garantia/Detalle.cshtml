@@ -11,7 +11,7 @@
 <header class="mc-page-header"><h1>Garantía #@g.Id</h1></header>
 <partial name="_Mensajes" />
 <p><strong>Orden:</strong> #@g.OrdenTrabajoId</p>
-<p><strong>Vehículo:</strong> @v.Patente — @v.Marca.Nombre @v.Modelo.Nombre</p>
+<p><strong>Vehículo:</strong> @v.Patente — @v.MarcaVisible @v.ModeloVisible</p>
 @if (!propia) { <p><strong>Cliente:</strong> @ingreso.Turno.Cliente.Nombre @ingreso.Turno.Cliente.Apellido</p> }
 <p><strong>Inicio:</strong> @g.FechaInicio.ToString("dd/MM/yyyy HH:mm") · <strong>Fin:</strong> @g.FechaFin.ToString("dd/MM/yyyy HH:mm")</p>
 <p class="alert alert-info">@Model.Estado</p>

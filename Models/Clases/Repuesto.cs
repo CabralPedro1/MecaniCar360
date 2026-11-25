@@ -8,11 +8,11 @@ namespace MecaniCar360.Models
 
         [Required]
         [MaxLength(30)]
-        public string SKU { get; set; }
+        public required string SKU { get; set; }
 
         [Required]
         [MaxLength(150)]
-        public string Nombre { get; set; }
+        public required string Nombre { get; set; }
 
         [MaxLength(100)]
         public string? Marca { get; set; }
@@ -46,13 +46,13 @@ namespace MecaniCar360.Models
     {
         public int Id { get; set; }
 
-        public string Nombre { get; set; }
+        public required string Nombre { get; set; }
 
-        public string Apellido { get; set; }
+        public string? Apellido { get; set; }
 
-        public string Telefono { get; set; }
+        public string? Telefono { get; set; }
 
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         public DateTime FechaCreacion { get; set; }
 
@@ -67,11 +67,11 @@ namespace MecaniCar360.Models
 
         [Required]
         public int ProveedorId { get; set; }
-        public Proveedor Proveedor { get; set; }
+        public Proveedor Proveedor { get; set; } = null!;
 
         [Required]
         public int RepuestoId { get; set; }
-        public Repuesto Repuesto { get; set; }
+        public Repuesto Repuesto { get; set; } = null!;
 
         [Required]
         public decimal PrecioCompraActual { get; set; }

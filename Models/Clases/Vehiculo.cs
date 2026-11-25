@@ -1,8 +1,8 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace MecaniCar360.Models
 {
-    public class Vehiculo
+    public class Vehiculo : IValidatableObject
     {
         public int Id { get; set; }
 
@@ -14,12 +14,27 @@ namespace MecaniCar360.Models
         public string? Vin { get; set; }
 
         // Marca
-        public int MarcaId { get; set; }
-        public Marca Marca { get; set; } = null!;
+        public int? MarcaId { get; set; }
+        public Marca? Marca { get; set; }
 
         // Modelo
-        public int ModeloId { get; set; }
-        public Modelo Modelo { get; set; } = null!;
+        public int? ModeloId { get; set; }
+        public Modelo? Modelo { get; set; }
+
+        [StringLength(100)]
+        public string? MarcaManual { get; set; }
+        [StringLength(100)]
+        public string? ModeloManual { get; set; }
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public string MarcaVisible => MarcaId.HasValue ? Marca?.Nombre ?? "" : MarcaManual ?? "";
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public string ModeloVisible => ModeloId.HasValue ? Modelo?.Nombre ?? "" : ModeloManual ?? "";
+
+        public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        {
+            if (!MecaniCar360.Helpers.ReferenciaVehiculo.EsValida(MarcaId, ModeloId, MarcaManual, ModeloManual))
+                yield return new ValidationResult("Seleccione marca y modelo del catálogo, marca del catálogo y otro modelo, o indique otra marca y otro modelo.", new[] { nameof(MarcaId), nameof(ModeloId), nameof(MarcaManual), nameof(ModeloManual) });
+        }
 
         [Range(1900, 2100)]
         public int Anio { get; set; }

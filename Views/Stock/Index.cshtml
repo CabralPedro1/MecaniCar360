@@ -1,12 +1,12 @@
-﻿@model IEnumerable<MecaniCar360.Models.Repuesto>
+@model IEnumerable<MecaniCar360.Models.Repuesto>
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisosVista Permisos
 
 @{
     int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
-    var puedeCrear = await Permisos.TienePermisoAsync(actor, "STOCK_CREAR");
-    var puedeEditar = await Permisos.TienePermisoAsync(actor, "STOCK_MODIFICAR");
-    var puedeCambiarEstado = await Permisos.TienePermisoAsync(actor, "STOCK_MODIFICAR");
+    var puedeCrear = await Permisos.EsAdministradorAsync(actor) && await Permisos.TienePermisoAsync(actor, "STOCK_CREAR");
+    var puedeEditar = await Permisos.EsAdministradorAsync(actor) && await Permisos.TienePermisoAsync(actor, "STOCK_MODIFICAR");
+    var puedeCambiarEstado = await Permisos.EsAdministradorAsync(actor) && await Permisos.TienePermisoAsync(actor, "STOCK_MODIFICAR");
     ViewData["Title"] = "Stock";
 }
 

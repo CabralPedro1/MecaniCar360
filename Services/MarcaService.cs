@@ -50,7 +50,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult> CrearAsync(Marca marca, int usuarioSolicitanteId)
         {
-            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "VEHICULO_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
+            if (!await _permisos.EsAdministradorAsync(usuarioSolicitanteId) || !await _permisos.TienePermisoAsync(usuarioSolicitanteId, "VEHICULO_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
 
             if (string.IsNullOrWhiteSpace(marca.Nombre))
                 return ServiceResult.Error("Debe ingresar el nombre.");
@@ -72,7 +72,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult> EditarAsync(Marca marca, int usuarioSolicitanteId)
         {
-            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "VEHICULO_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
+            if (!await _permisos.EsAdministradorAsync(usuarioSolicitanteId) || !await _permisos.TienePermisoAsync(usuarioSolicitanteId, "VEHICULO_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
 
             var existente = await ObtenerMarcaAsync(marca.Id);
 
@@ -94,7 +94,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult> CambiarEstadoAsync(int id, int usuarioSolicitanteId)
         {
-            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "VEHICULO_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
+            if (!await _permisos.EsAdministradorAsync(usuarioSolicitanteId) || !await _permisos.TienePermisoAsync(usuarioSolicitanteId, "VEHICULO_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
 
             var marca = await ObtenerMarcaAsync(id);
 

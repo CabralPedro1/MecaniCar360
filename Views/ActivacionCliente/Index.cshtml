@@ -10,16 +10,16 @@
     @Html.AntiForgeryToken()
     @if (!ViewData.ModelState.IsValid)
     {
-        <div asp-validation-summary="All" role="alert"></div>
+        <div asp-validation-summary="ModelOnly" role="alert"></div>
     }
     <div><label asp-for="Nombre"></label><input class="form-control" asp-for="Nombre" required /><span asp-validation-for="Nombre"></span></div>
     <div><label asp-for="Apellido"></label><input class="form-control" asp-for="Apellido" required /><span asp-validation-for="Apellido"></span></div>
     <div><label asp-for="Dni"></label><input class="form-control" asp-for="Dni" required /><span asp-validation-for="Dni"></span></div>
     <div><label asp-for="Telefono"></label><input class="form-control" asp-for="Telefono" required /><span asp-validation-for="Telefono"></span></div>
-    <input asp-for="Token" type="hidden" />
+    <input asp-for="Token" type="hidden" /><span asp-validation-for="Token" class="text-danger"></span>
     <div><label asp-for="Username">Usuario</label><input class="form-control" asp-for="Username" autocomplete="username" maxlength="50" required /><span asp-validation-for="Username"></span></div>
-    <div><label asp-for="Password">Contrasena</label><input class="form-control" asp-for="Password" autocomplete="new-password" required /><span asp-validation-for="Password"></span></div>
-    <div><label asp-for="ConfirmarPassword">Confirmar contrasena</label><input class="form-control" asp-for="ConfirmarPassword" autocomplete="new-password" required /><span asp-validation-for="ConfirmarPassword"></span></div>
+    <div><label asp-for="Password">Contraseña</label><input class="form-control" asp-for="Password" autocomplete="new-password" required /><span asp-validation-for="Password"></span></div>
+    <div><label asp-for="ConfirmarPassword">Confirmar contraseña</label><input class="form-control" asp-for="ConfirmarPassword" autocomplete="new-password" required /><span asp-validation-for="ConfirmarPassword"></span></div>
     <p>Use al menos 8 caracteres, mayusculas, minusculas, numeros y un simbolo.</p>
     <button type="submit" class="btn btn-primary w-100">Activar cuenta</button>
 </form></main></body></html>

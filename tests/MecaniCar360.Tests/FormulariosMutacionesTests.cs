@@ -277,8 +277,28 @@ public class FormulariosMutacionesTests
         Assert.Contains("relacionPrecioRechazada.HasValue", proveedores);
     }
 
+    [Fact]
+    public async Task PersonasYVehiculos_ActorNoHabilitado_NoExponeDatosNiEscribe()
+    {
+        using var connection = new SoloLecturaVacia();
+        using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(connection).Options);
+        var permisos = new PermisoService(db);
+        var personas = new PersonaService(db, permisos, null!);
+        Assert.False((await personas.ObtenerTodasAsync(7)).Exitoso);
+        Assert.False((await personas.ObtenerPorIdAsync(9, 7)).Exitoso);
+        Assert.False((await personas.ObtenerClientesOperativosAsync(7, null)).Exitoso);
+        Assert.False((await personas.ObtenerClienteOperativoAsync(9, 7)).Exitoso);
+        var dominio = new DominioVehicularService(db, null!, permisos, null!);
+        var controller = new VehiculoController(null!, dominio, null!, personas);
+        Identidad(controller);
+        Assert.IsType<ForbidResult>(await controller.Crear(9));
+        Assert.IsType<ForbidResult>(await controller.Crear(new VehiculoViewModel { PersonaId = 9 }));
+        Assert.False((await dominio.CrearVehiculoAsync(9, new MecaniCar360.Models.Vehiculo(), 7)).Exitoso);
+        Assert.True(connection.Reads > 0);
+    }
+
     // In-memory ADO.NET double: every read finds no user. No network and every write/transaction fails.
-    private sealed class SoloLecturaVacia : DbConnection
+    internal sealed class SoloLecturaVacia : DbConnection
     {
         private ConnectionState state;
         public int Reads { get; private set; }
@@ -309,7 +329,18 @@ public class FormulariosMutacionesTests
             public override int ExecuteNonQuery() => throw new NotSupportedException("No se permiten escrituras.");
             public override object ExecuteScalar() => throw new NotSupportedException();
             protected override DbDataReader ExecuteDbDataReader(CommandBehavior behavior)
-            { connection.Reads++; return new DataTable().CreateDataReader(); }
+            {
+                connection.Reads++;
+                var tabla = new DataTable();
+                // Any sobre un conjunto vacio devuelve una fila escalar false.
+                if (CommandText.TrimStart().StartsWith("SELECT CASE", StringComparison.OrdinalIgnoreCase) &&
+                    CommandText.Contains("EXISTS", StringComparison.OrdinalIgnoreCase))
+                {
+                    tabla.Columns.Add("Existe", typeof(bool));
+                    tabla.Rows.Add(false);
+                }
+                return tabla.CreateDataReader();
+            }
         }
     }
 }

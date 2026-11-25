@@ -4,19 +4,28 @@ using MecaniCar360.Models;
 using MecaniCar360.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication.Google;
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace MecaniCar360.Controllers;
 
+[NonController] // Implementación histórica: no se publica ninguna acción MVC.
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class GoogleClienteController(IConfiguration config, GoogleClienteService google, SessionManager sesion,
     AuditoriaService auditoria, AccountService account, PresentacionCuentaService presentacion) : Controller
 {
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(Program.LoginRateLimitPolicy)]
     public IActionResult Ingresar() => Iniciar(false);
+
+    [Authorize, HttpGet]
+    public async Task<IActionResult> Seguridad()
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor)) return Forbid();
+        var cuenta = await presentacion.ObtenerAsync(actor);
+        return cuenta.EsClienteHabilitado ? View(cuenta) : Forbid();
+    }
 
     [Authorize, HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(Program.LoginRateLimitPolicy)]
     public async Task<IActionResult> Vincular(string password)
@@ -45,7 +54,7 @@ public sealed class GoogleClienteController(IConfiguration config, GoogleCliente
             properties.Items["stamp"] = User.FindFirstValue(Usuario.SecurityStampClaim);
             properties.Items["verificada"] = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
-        return Challenge(properties, GoogleDefaults.AuthenticationScheme);
+        return Challenge(properties, "Google");
     }
 
     [AllowAnonymous, HttpGet]

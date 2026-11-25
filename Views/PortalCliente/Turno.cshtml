@@ -7,9 +7,9 @@
 <header class="mc-page-header"><h1>Turno #@Model.Id</h1></header>
 <partial name="_Mensajes" />
 <p><strong>Fecha:</strong> @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm")</p>
-<p><strong>Estado:</strong> @(Model.Estado == EstadoTurno.ClienteAusente ? "Cliente ausente" : Model.Estado.ToString())</p>
+<p><strong>Estado:</strong> @MecaniCar360.Helpers.PresentacionTurno.Estado(Model.Estado)</p>
 <p><strong>Tipo:</strong> @Model.Tipo</p>
-<p><strong>Vehículo previsto:</strong> @(Model.Vehiculo == null ? "Sin especificar" : $"{Model.Vehiculo.Patente} — {Model.Vehiculo.Marca.Nombre} {Model.Vehiculo.Modelo.Nombre}")</p>
+<p><strong>Vehículo previsto:</strong> @(Model.Vehiculo == null ? "Sin especificar" : $"{Model.Vehiculo.Patente} — {Model.Vehiculo.MarcaVisible} {Model.Vehiculo.ModeloVisible}")</p>
 <p><strong>Motivo:</strong> @Model.Motivo</p>
 <a asp-action="MisTurnos" class="btn btn-secondary mb-3">Volver</a>
 @if (Model.IngresoVehiculo?.OrdenTrabajo is {} orden && await Permisos.TienePermisoAsync(actor, "CLIENTE_ORDEN_VER")) {

@@ -25,12 +25,12 @@
     }
     @if (verPersona)
     {
-        <a asp-controller="Persona" asp-action="Detalle" asp-route-id="@personaId" class="btn btn-secondary mb-3">Volver a Persona</a>
+        <a asp-controller="Persona" asp-action="Cliente" asp-route-id="@personaId" class="btn btn-secondary mb-3">Volver al cliente</a>
     }
 }
 else if (crear && verPersona)
 {
-    <a asp-controller="Persona" asp-action="Index" class="btn btn-primary mb-3">Seleccionar persona para agregar vehículo</a>
+    <a asp-controller="Persona" asp-action="Clientes" class="btn btn-primary mb-3">Seleccionar cliente para agregar vehículo</a>
 }
 @if (!Model.Any() && ViewData["Error"] == null)
 {
@@ -45,7 +45,7 @@ else if (Model.Any())
             @foreach (var v in Model)
             {
                 <tr>
-                    <td>@v.Patente</td><td>@v.Marca?.Nombre</td><td>@v.Modelo?.Nombre</td><td>@v.Anio</td>
+                    <td>@v.Patente</td><td>@v.MarcaVisible</td><td>@v.ModeloVisible</td><td>@v.Anio</td>
                     <td>@(v.Activo ? "Activo" : "Inactivo")</td>
                     <td>
                         @foreach (var d in v.DominiosVehiculares.Where(d => d.FechaHasta == null))

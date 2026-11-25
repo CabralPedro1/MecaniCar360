@@ -5,9 +5,9 @@
         public int Id { get; set; }
 
         public int OrdenTrabajoId { get; set; }
-        public OrdenTrabajo OrdenTrabajo { get; set; }
+        public OrdenTrabajo OrdenTrabajo { get; set; } = null!;
 
-        public string DescripcionActual { get; set; }
+        public required string DescripcionActual { get; set; }
 
         public DateTime FechaUltimaModificacion { get; set; }
 
@@ -19,9 +19,9 @@
         public int Id { get; set; }
 
         public int DiagnosticoId { get; set; }
-        public Diagnostico Diagnostico { get; set; }
+        public Diagnostico Diagnostico { get; set; } = null!;
 
-        public string Descripcion { get; set; }
+        public required string Descripcion { get; set; }
         public DateTime Fecha { get; set; }
 
         public int? MecanicoId { get; set; }

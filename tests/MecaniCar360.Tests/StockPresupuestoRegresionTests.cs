@@ -29,9 +29,9 @@ public class StockPresupuestoRegresionTests
     {
         var fuente = Fuente("Controllers/PresupuestoController.cs");
         var detalle = fuente[fuente.IndexOf("public async Task<IActionResult> Detalle")..fuente.IndexOf("public async Task<IActionResult> Obtener")];
-        Assert.Contains("_stock.ObtenerRepuestosTecnicosAsync(usuario)", detalle);
+        Assert.Contains("_stock.ObtenerRepuestosCompatiblesAsync(usuario, modeloId)", detalle);
         Assert.DoesNotContain("_stock.ObtenerRepuestosAsync", detalle);
-        Assert.True(detalle.IndexOf("if (!resultado.Exitoso)") < detalle.IndexOf("_stock.ObtenerRepuestosTecnicosAsync"));
+        Assert.True(detalle.IndexOf("if (!resultado.Exitoso)") < detalle.IndexOf("_stock.ObtenerRepuestosCompatiblesAsync"));
         Assert.Contains("if (!repuestos.Exitoso)", detalle);
         Assert.Contains("ViewData[\"ErrorRepuestos\"]", Fuente("Views/Presupuesto/Detalle.cshtml"));
         var tecnico = Fuente("Services/StockService.ConsultasTecnicas.cs");
@@ -66,7 +66,7 @@ public class StockPresupuestoRegresionTests
     [InlineData(true, true)]
     public async Task Stock_RechazoConservaModeloYExponeError(bool editar, bool modelStateInvalido)
     {
-        using var conexion = new ConexionLectura(new DataTable());
+        using var conexion = new ConexionLectura(new DataTable(), new DataTable());
         using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(conexion).Options);
         var permisos = new PermisoService(db);
         var stock = new StockService(db, permisos, null!, null!);

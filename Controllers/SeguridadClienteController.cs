@@ -23,6 +23,13 @@ public sealed class SeguridadClienteController(SeguridadClienteService seguridad
         base.OnActionExecuting(context);
     }
 
+    [Authorize, HttpGet]
+    public async Task<IActionResult> Cuenta([FromServices] PresentacionCuentaService presentacion)
+    {
+        var cuenta = await presentacion.ObtenerAsync(Actor);
+        return cuenta.EsClienteHabilitado ? View(cuenta) : Forbid();
+    }
+
     [Authorize, HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(MecaniCar360.Helpers.EmisionCorreoCuenta.PoliticaHttp)]
     public async Task<IActionResult> SolicitarEnlace()
     {

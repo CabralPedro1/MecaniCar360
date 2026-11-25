@@ -364,3 +364,236 @@ privilegiada; los casos de ADMIN existente prueban rechazo de activación, no el
 **B1 sigue abierta:** no se observó directamente la espera por bloqueos SQL.
 Este cierre no amplía el cierre SEC previo, no cierra D3/AC14 ni los 28 escenarios
 originales y no acredita la aceptación funcional integral.
+
+## Cupos de recepción: casos pendientes
+
+`SqlConcurrencyTests.CuposRecepcion.cs` agrega ocho variantes, **compiladas pero no
+ ejecutadas**, con `Category=SqlConcurrency` y `Security=CUPOS`:
+
+- Último cupo diario entre dos reservas de distintas franjas (1).
+- Bloqueo de fecha concurrente con una reserva (1).
+- Ausencia concurrente de Confirmado/Pendiente: una transición, historial y auditoría (2).
+- Recepción dentro de tolerancia contra revisión de ausencias, en ambos órdenes (2).
+- Reducción de cupo, conservación/reprogramación, cancelación o eliminación de excepción (2).
+
+Se consultan resultados desde otro contexto y se verifica integridad sin recalcularla.
+Se conserva el mecanismo Race existente: no acredita observación directa de la espera por
+bloqueos (B1). Los fixtures de recepción manual se ubican cinco minutos antes del reloj
+actual, dentro de la tolerancia; los casos de vencimiento preparan explícitamente 35 minutos.
+La ejecución supone reloj/zona de la agenda correctos y duración menor a la tolerancia
+para esos fixtures. No se modificaron controles de identidad, privilegios ni claim.
+
+Filtro exclusivo propuesto: `Category=SqlConcurrency&Security=CUPOS` (8 variantes).
+No ejecutar todavía: requiere preparación autorizada de una base aislada nueva con las
+**22 migraciones**, incluyendo `20261116192945_ConfigurarCuposRecepcion`, y los controles
+previos habituales. No reutilizar campañas, binarios desplegados ni claims anteriores.
+No se preparó ninguna base ni se desplegaron binarios en esta implementación.
+
+
+## Catálogos y excepciones de vehículo — campaña preparada, NO ejecutada
+
+Esta sección no modifica ni reabre los cierres SEC, ADMINACT o CUPOS. La migración
+objetivo es `20261120023415_ExcepcionesVehiculoCompatibilidadRepuestos`; el esquema
+anterior termina en `20261116192945_ConfigurarCuposRecepcion` (22 migraciones).
+No se crean bases al compilar. **Todos los comandos SQL siguientes requieren
+una autorización posterior; no se ejecutaron durante esta implementación.**
+
+### Destinos e identidades
+
+Instancia única: `BOOK-JKTL5UI49E\CABRALPEDRO`.
+
+| Finalidad | Base propuesta, todavía no creada |
+|---|---|
+| Migración y campaña funcional | `MecaniCar360_Concurrency_c968d4d8ac84438f8a6ce0f5db746d51` |
+| Reversión independiente | `MecaniCar360_Concurrency_f496d76a68ba42c3ba6c37c285cb7265` |
+
+El segundo identificador no reemplaza al primero. Ambos deben seguir inexistentes
+al comenzar; el preparador aborta si existen, sin reintentar ni borrar restos.
+Preparación/reversión: consola real de `BOOK-JKTL5UI49E\cabra`, con autorización SQL
+para CREATE DATABASE y DDL/DML/backup exclusivamente en los destinos nuevos. La
+identidad SQL efectiva puede ser la cuenta Microsoft vinculada. Ejecución funcional:
+consola real de `BOOK-JKTL5UI49E\MC360Runner`, distinta de la preparadora, sin acceso
+a MecaniCar360 ni privilegios administrativos. No se utiliza DefaultConnection,
+User Secrets, el host web, SMTP ni datos copiados de la base principal.
+
+### Modos explícitos y operaciones previstas
+
+El comando histórico `prepare --confirm-create-isolated` conserva su comportamiento.
+Se agregan solamente estos modos explícitos, que exigen los dos opt-ins en `0`:
+
+- `prepare-catalogos --confirm-create-isolated`: crea una base nueva; migra hasta
+  el esquema anterior; inserta una marca, un modelo, un vehículo y un repuesto
+  ficticios antes de la actualización. Esos INSERT de preparación usan ADO porque
+  el modelo EF actual contiene columnas que aún no existen. El repuesto se crea
+  antes de la primera inicialización de integridad; no se modifica una línea base.
+  Genera FULL COPY_ONLY/CHECKSUM/VERIFYONLY del esquema anterior y sus fixtures;
+  inicializa DVH/DVV **una sola vez**. Captura todas las columnas originales y sus
+  filas, incluidos IDs, relaciones, DVH/DVV, excluyendo sólo __EFMigrationsHistory.
+  Aplica únicamente la migración objetivo; exige digest idéntico de esas columnas,
+  IDs exactos de migraciones, CHECK/FK/índices activos y confiables, e integridad.
+  Después ejecuta el seed ficticio habitual del harness, verifica bootstrap
+  pendiente y establece las marcas habituales más `MC360_Concurrency_Purpose=CATALOGOS`.
+  Crea el claim vacío; no lo consume.
+- `rollback-catalogos --confirm-create-isolated`: utiliza OTRA base nueva y repite
+  la preparación anterior. Sin compatibilidades ni textos manuales, ejecuta Down
+  hasta la migración anterior, comprueba datos e integridad y reaplica Up.
+  Prepara un repuesto y una compatibilidad ficticios y exige que Down falle con
+  SQL 51000 y el mensaje específico, manteniendo todas las filas, esquema e historia.
+  **Elimina exclusivamente esa relación de fixture mediante EF** (operación
+  prevista para independizar los casos, registrada en `fixture-removal.json`);
+  conserva el repuesto. Agrega un vehículo manual y prueba el rechazo separado.
+  No borra bases ni limpia el resto de los datos. Devuelve `ROLLBACK_VALIDATED`;
+  no instala marcas/claim de runner y no debe concederse acceso a MC360Runner.
+
+Los datos iniciales usan etiqueta `TEST_MIGRATION_<GUID>`, patentes `ZZ999ZZ` y,
+para rollback, `ZZ998ZZ`, exclusivas dentro de cada base nueva. El repuesto anterior
+usa SKU `LEGACY-MIGRATION`. Las pruebas funcionales reutilizan los fixtures
+`TEST_CONCURRENCY_<GUID aleatorio>`, cuentas example.invalid, lotes y OT independientes.
+La conservación de datos anteriores se verifica antes del seed: éste puede agregar
+catálogos ficticios adicionales, pero no forma parte del digest de la migración.
+
+### Comandos de preparación propuestos (identidad preparadora)
+
+Primero compilar y revisar los binarios, sin SQL:
+
+```powershell
+Set-Location -LiteralPath (Read-Host 'Ruta local del repositorio MecaniCar360')
+$env:MC360_CONCURRENCY_EXECUTE = '0'
+$env:MC360_INTEGRATION_12C1 = '0'
+dotnet build tests/MecaniCar360.ConcurrencySetup/MecaniCar360.ConcurrencySetup.csproj -c CierreB -p:UseAppHost=false --no-restore
+if ($LASTEXITCODE -ne 0) { throw 'Build preparador fallido' }
+dotnet build tests/MecaniCar360.ConcurrencyTests/MecaniCar360.ConcurrencyTests.csproj -c CierreB -p:UseAppHost=false --no-restore
+if ($LASTEXITCODE -ne 0) { throw 'Build pruebas fallido' }
+```
+
+Después de autorizar expresamente la creación, ejecutar una sola vez cada bloque,
+revisando el resultado del primero antes del segundo. No usar un bucle de reintentos.
+
+```powershell
+# Preparadora; creación de la base funcional.
+if ([Security.Principal.WindowsIdentity]::GetCurrent().Name -ine 'BOOK-JKTL5UI49E\cabra') { throw 'Identidad preparadora inesperada' }
+$env:MC360_CONCURRENCY_RUN_ID = 'c968d4d8ac84438f8a6ce0f5db746d51'
+$base = 'MecaniCar360_Concurrency_' + $env:MC360_CONCURRENCY_RUN_ID
+$env:MC360_CONCURRENCY_CONNECTION = "Server=BOOK-JKTL5UI49E\CABRALPEDRO;Database=$base;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Enlist=False;MultipleActiveResultSets=False"
+$env:MC360_CONCURRENCY_EXECUTE = '0'
+$env:MC360_INTEGRATION_12C1 = '0'
+dotnet tests/MecaniCar360.ConcurrencySetup/bin/CierreB/net8.0/MecaniCar360.ConcurrencySetup.dll prepare-catalogos --confirm-create-isolated
+$codigoPreparacion = $LASTEXITCODE
+if ($codigoPreparacion -ne 0) { throw "Preparación fallida ($codigoPreparacion). No repetir." }
+# Exigir PREPARED, evidencia upgrade PASS, 23 IDs de migración y claim 0.
+```
+
+```powershell
+# Preparadora; base separada para reversión, NO usar el GUID funcional.
+if ([Security.Principal.WindowsIdentity]::GetCurrent().Name -ine 'BOOK-JKTL5UI49E\cabra') { throw 'Identidad preparadora inesperada' }
+$env:MC360_CONCURRENCY_RUN_ID = 'f496d76a68ba42c3ba6c37c285cb7265'
+$base = 'MecaniCar360_Concurrency_' + $env:MC360_CONCURRENCY_RUN_ID
+$env:MC360_CONCURRENCY_CONNECTION = "Server=BOOK-JKTL5UI49E\CABRALPEDRO;Database=$base;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Enlist=False;MultipleActiveResultSets=False"
+$env:MC360_CONCURRENCY_EXECUTE = '0'
+$env:MC360_INTEGRATION_12C1 = '0'
+dotnet tests/MecaniCar360.ConcurrencySetup/bin/CierreB/net8.0/MecaniCar360.ConcurrencySetup.dll rollback-catalogos --confirm-create-isolated
+$codigoRollback = $LASTEXITCODE
+if ($codigoRollback -ne 0) { throw "Validación de reversión fallida ($codigoRollback). No repetir." }
+# Exigir ROLLBACK_VALIDATED y los tres registros rollback-*.json PASS.
+```
+
+### Permisos y despliegue, posteriores a la preparación y con autorización
+
+Login Windows existente; usuario únicamente en la base funcional. Permisos:
+`CONNECT`, `VIEW DEFINITION`, `SELECT, INSERT, UPDATE, DELETE ON SCHEMA::dbo`.
+Sin roles administrativos, ALTER/CONTROL/CREATE TABLE/BACKUP ni grants de servidor.
+No conceder permisos en la base de rollback ni en MecaniCar360. Revisar herencia y
+verificar desde MC360Runner el servidor/base, ausencia de privilegios y
+HAS_DBACCESS('MecaniCar360')=0. El guard no reemplaza esa revisión efectiva.
+
+Desplegar el contenido completo de
+`tests/MecaniCar360.ConcurrencyTests/bin/CierreB/net8.0` en
+`C:\ProgramData\MecaniCar360-Pruebas\c968d4d8ac84438f8a6ce0f5db746d51\bin`.
+No se desplegó ni se cambiaron ACL en esta intervención. Antes de autorizar ejecución,
+comparar rutas relativas, tamaños y SHA-256; MC360Runner debe tener lectura/ejecución
+en bin y escritura sólo en resultados y su TEMP. Conservar inventario de fuentes,
+HEAD y estado Git: los cambios locales forman parte del paquete, no sólo HEAD.
+
+### Escenarios preparados, todos pendientes SQL
+
+Filtro exclusivo `Category=SqlConcurrency&Security=CATALOGOS`: **24 variantes**.
+
+| Método (prefijo Catalogos_) | Casos | Aserciones principales |
+|---|---:|---|
+| VehiculoTresCombinaciones | 3 | Servicio real, persistencia independiente, sin altas de catálogo |
+| CheckRechazaSQL | 6 | Se omite validación MVC deliberadamente; SQL 547 y CHECK exacto; snapshot sin cambios |
+| CompatibilidadRestriccionesSQL | 3 | PK duplicada 2627; FK de repuesto/modelo 547; snapshot sin cambios |
+| CompatibilidadConcurrente | 2 | Alta/alta y baja/baja; ambos resultados válidos, una mutación y una auditoría |
+| CompatibilidadAuditoriaRollback | 2 | Alta/baja, fallo inyectado precommit, DML observado, rollback de filas y auditoría |
+| CompatibilidadExigeAdminEfectivo | 4 | MECANICO, CLIENTE, STOCK y ADMIN inactivo rechazados; compatibilidad y mantenimiento de catálogos sin cambios |
+| VehiculoAnteriorConservado | 1 | Vehículo anterior e IDs relacionados, marca/modelo y valores conservados |
+| SeleccionInformativaExacta | 1 | Modelo exacto, otro modelo y manual sin resultados; consulta técnica autorizada |
+| PresupuestoManualMixtoStockFactura | 2 | Agregado sin stock; envío/decisión cliente; consumo FIFO sólo con repuesto; reparación y factura desde versión aprobada, no desde precio actual |
+
+Todos verifican DVH/DVV y FK desde SQL. Los casos invalidantes exigen el error
+específico; timeouts/deadlocks/errores de conexión no son PASS. La comparación
+funcional usa contextos independientes. La marca de propósito se verifica antes
+del claim, sin cambiar los guards previos ni el comportamiento de campañas antiguas.
+Las carreras conservan B1: llamadas coordinadas no prueban observación directa
+de espera SQL. No se afirma cobertura universal de carga/deadlocks.
+
+### Comando funcional propuesto (MC360Runner, sólo tras autorización y preflight)
+
+Una invocación VSTest, sin /Parallel, sin reintentos. Rutas futuras de despliegue:
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$env:MC360_CONCURRENCY_EXECUTE = '0'
+$env:MC360_INTEGRATION_12C1 = '0'
+if ([Security.Principal.WindowsIdentity]::GetCurrent().Name -ine 'BOOK-JKTL5UI49E\MC360Runner') { throw 'Ejecutor incorrecto' }
+$env:MC360_CONCURRENCY_RUN_ID = 'c968d4d8ac84438f8a6ce0f5db746d51'
+$env:MC360_CONCURRENCY_CONNECTION = 'Server=BOOK-JKTL5UI49E\CABRALPEDRO;Database=MecaniCar360_Concurrency_c968d4d8ac84438f8a6ce0f5db746d51;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Enlist=False;MultipleActiveResultSets=False'
+$raiz = 'C:\ProgramData\MecaniCar360-Pruebas\c968d4d8ac84438f8a6ce0f5db746d51'
+$dll = Join-Path $raiz 'bin\MecaniCar360.ConcurrencyTests.dll'
+$resultados = Join-Path $raiz 'resultados'
+$trx = 'CATALOGOS-c968d4d8ac84438f8a6ce0f5db746d51.trx'
+if (!(Test-Path -LiteralPath $dll -PathType Leaf) -or !(Test-Path -LiteralPath $resultados -PathType Container)) { throw 'Despliegue incompleto' }
+if (Test-Path -LiteralPath (Join-Path $resultados $trx)) { throw 'TRX existente; no sobrescribir ni repetir' }
+$codigo = $null
+try {
+    $env:MC360_CONCURRENCY_EXECUTE = '1'
+    dotnet vstest $dll '/TestCaseFilter:Category=SqlConcurrency&Security=CATALOGOS' "/ResultsDirectory:$resultados" "/Logger:trx;LogFileName=$trx"
+    $codigo = $LASTEXITCODE
+} finally {
+    $env:MC360_CONCURRENCY_EXECUTE = '0'
+    Write-Host "Código original VSTest: $codigo; no repetir esta campaña."
+}
+# Conservar código aunque falle la escritura posterior de evidencias.
+if ($null -eq $codigo) { throw 'No se obtuvo código VSTest; inspeccionar antes de cualquier otra acción' }
+try {
+    $estado = Join-Path $resultados 'estado-catalogos.json'
+    $archivo = [IO.File]::Open($estado,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+    try {
+        $bytes = [Text.Encoding]::UTF8.GetBytes((@{ CodigoVSTest=$codigo; RunId=$env:MC360_CONCURRENCY_RUN_ID; Execute=$env:MC360_CONCURRENCY_EXECUTE } | ConvertTo-Json))
+        $archivo.Write($bytes,0,$bytes.Length)
+    } finally { $archivo.Dispose() }
+} catch { Write-Warning "Error conservando estado; código VSTest original: $codigo. Conservar salida de consola." }
+if ($codigo -ne 0) { throw "Campaña fallida ($codigo); no repetir" }
+```
+
+### Evidencias y límites
+
+Preparador: conservar salida/código, ruta del backup, y
+`%TEMP%\<base>\migration-evidence\` (archivos CreateNew, no reemplazados).
+Los snapshots de datos sólo se procesan en memoria, sin volcar filas o secretos.
+Runner: conservar TRX, estado, inventario/hashes, `%TEMP%\<base>\manifests`,
+incidentes de integridad y cualquier marca ABORTED. Copiar a la carpeta permanente
+privada con comparación de tamaños/SHA-256 sin eliminar originales. Preservar
+ambas bases y sus backups. No se incluye limpieza automática ni restauración.
+
+La prueba de rollback elimina únicamente una relación ficticia de la base independiente
+para aislar el siguiente caso; está explicitada arriba y requiere autorización junto
+con esa fase. Una excepción no esperada detiene el preparador y deja los restos para
+inspección. No ejecutar reparaciones ni recalcular baseline. El backup inicial es
+anterior a la migración y a la inicialización DVH/DVV; no presentarlo como respaldo
+final de la campaña. Navegador y aceptación funcional siguen separados.
+
+Validación SIN SQL de esta preparación: builds de ambos proyectos con 0 errores y
+0 advertencias; 714 pruebas del proyecto principal y 31 pruebas puras del harness
+(15 de metadatos/aislamiento y 16 SnapshotJson), todas aprobadas, sin omitidas.
+Los 24 escenarios SQL y los modos de migración/reversión están **NO EJECUTADOS**.

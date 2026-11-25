@@ -122,7 +122,7 @@ public class EmisionCorreoCuentaTests
         Assert.True(limite.IntentarReservar(1, ahora));
         var enviar = typeof(SeguridadClienteService).GetMethod("EnviarAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var resultado = await (Task<bool>)enviar.Invoke(seguridad,
-            new object[] { new Usuario { Id = 1, EmailLogin = "destino@example.invalid", SecurityStamp = "fixture" }, "orientacion" })!;
+            new object[] { new Usuario { Id = 1, Username = "destinatario", EmailLogin = "destino@example.invalid", SecurityStamp = "fixture" }, "orientacion" })!;
         Assert.Equal(!fallar, resultado);
         Assert.Equal(1, correo.Intentos);
         Assert.False(limite.IntentarReservar(1, ahora.AddSeconds(59)));

@@ -6,7 +6,7 @@ else {
 <tbody>
 @foreach (var t in Model) {
 <tr><td>@t.FechaInicio.ToString("dd/MM/yyyy")</td><td>@t.FechaInicio.ToString("HH:mm")</td>
-<td>@t.Cliente.Apellido, @t.Cliente.Nombre</td><td>@(t.Vehiculo?.Patente ?? "No especificado")</td><td><span class="mc-state">@t.Estado</span></td><td>@t.Motivo</td>
+<td>@t.Cliente.Apellido, @t.Cliente.Nombre</td><td>@(t.Vehiculo?.Patente ?? "No especificado")</td><td><span class="mc-state">@MecaniCar360.Helpers.PresentacionTurno.Estado(t.Estado)</span></td><td>@t.Motivo</td>
 <td><a asp-action="Detalle" asp-route-id="@t.Id" class="btn btn-sm btn-info">Detalle</a></td></tr>
 }
 </tbody></table></div>

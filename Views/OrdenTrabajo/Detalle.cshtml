@@ -1,4 +1,4 @@
-﻿@model MecaniCar360.Models.OrdenTrabajo
+@model MecaniCar360.Models.OrdenTrabajo
 @using System.Security.Claims
 <partial name="_Evidencias" model="Model.Id" />
 @using MecaniCar360.Models.Enums
@@ -79,8 +79,8 @@
                     <p>
                         <strong>Vehículo:</strong><br />
 
-                        @Model.IngresoVehiculo.Vehiculo.Marca.Nombre
-                        @Model.IngresoVehiculo.Vehiculo.Modelo.Nombre
+                        @Model.IngresoVehiculo.Vehiculo.MarcaVisible
+                        @Model.IngresoVehiculo.Vehiculo.ModeloVisible
                     </p>
 
                     <p>
@@ -115,6 +115,7 @@
                         <span class="badge bg-primary">
                             @Model.EstadoActual
                         </span>
+                        <partial name="_SemaforoOrden" model="Model" />
                     </p>
 
                     <p>

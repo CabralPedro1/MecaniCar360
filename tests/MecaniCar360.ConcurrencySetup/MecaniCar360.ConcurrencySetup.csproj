@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../MecaniCar360.csproj" />
+    <ProjectReference Include="../MecaniCar360.E2EHost/MecaniCar360.E2EHost.csproj" />
     <Compile Include="../MecaniCar360.ConcurrencyTests/IsolatedDatabaseGuard.cs" Link="IsolatedDatabaseGuard.cs" />
+    <Compile Include="../MecaniCar360.ConcurrencyTests/SnapshotJson.cs" Link="SnapshotJson.cs" />
   </ItemGroup>
 </Project>

@@ -85,11 +85,19 @@ public class DominioVehicularService
 
     // ABM
 
+    public async Task<bool> PuedeRegistrarVehiculoAsync(int personaId, int actorId) =>
+        (await _permisoService.EsAdministradorAsync(actorId) || await _permisoService.EsCajaAsync(actorId)) &&
+        await _permisoService.TienePermisoAsync(actorId, "VEHICULO_CREAR") &&
+        await _context.Personas.AsNoTracking().AnyAsync(p => p.Id == personaId && p.Activo &&
+            p.Roles.Any(r => r.FechaBaja == null && r.Rol.Activo && r.Rol.Nombre == RolesSistema.CLIENTE));
+
     public async Task<ServiceResult> CrearVehiculoAsync(
         int personaId,
         Vehiculo vehiculo,
         int usuarioSolicitanteId)
     {
+        if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) && !await _permisoService.EsCajaAsync(usuarioSolicitanteId))
+            return ServiceResult.Error("Acceso denegado.");
         if (!await _permisoService.TienePermisoAsync(
             usuarioSolicitanteId,
             "VEHICULO_CREAR"))

@@ -1,0 +1,14 @@
+@model MecaniCar360.Services.PresentacionCuenta
+@{ ViewData["Title"] = "Seguridad de mi cuenta"; }
+<div class="mc-components">
+<header class="mc-page-header"><h1>Seguridad de mi cuenta</h1></header>
+<partial name="_Mensajes" />
+@if (Model.PuedeGestionarPassword)
+{
+    <form asp-controller="SeguridadCliente" asp-action="SolicitarEnlace" method="post" class="mc-form-panel mb-3">
+        @Html.AntiForgeryToken()
+        <button class="btn btn-outline-primary" type="submit">@(Model.PasswordLocal ? "Cambiar contraseña" : "Agregar contraseña")</button>
+    </form>
+}
+<a class="btn btn-secondary" asp-controller="PortalCliente" asp-action="Index">Volver al portal</a>
+</div>

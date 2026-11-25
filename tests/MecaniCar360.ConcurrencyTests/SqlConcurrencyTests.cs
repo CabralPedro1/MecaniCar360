@@ -81,7 +81,7 @@ public sealed partial class SqlConcurrencyTests
             var (a,b)=await Race(env,f.Admin,f.Admin,"Turnos",
                 async s=>Outcome.From(await s.Turnos.CrearAsync(f.Client,f.Vehicles[0],TipoTurno.Diagnostico,f.Slot,f.Label,f.Admin)),
                 async s=>Outcome.From(await s.Turnos.CrearAsync(f.Client,f.Vehicles[mismoVehiculo?0:1],TipoTurno.Diagnostico,
-                    mismoVehiculo?f.Slot.AddMinutes(30):f.Slot,f.Label,f.Admin)));
+                    mismoVehiculo?f.Slot.AddMinutes(45):f.Slot,f.Label,f.Admin)));
             Assert.True(a.Success,a.Message); Assert.False(b.Success);
             Assert.Equal(mismoVehiculo?"El vehículo ya posee un turno activo.":"No hay disponibilidad para ese horario.",b.Message);
             await using var read=await env.OpenAsync();

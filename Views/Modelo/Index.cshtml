@@ -3,7 +3,7 @@
 @inject MecaniCar360.Services.PermisoService Permisos
 @{
     int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId);
-    var modificar = await Permisos.TienePermisoAsync(usuarioId, "VEHICULO_MODIFICAR");
+    var modificar = await Permisos.EsAdministradorAsync(usuarioId) && await Permisos.TienePermisoAsync(usuarioId, "VEHICULO_MODIFICAR");
 }
 @{ ViewData["Title"] = "Modelos"; }
 <div class="mc-components">

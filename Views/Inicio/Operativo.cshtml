@@ -2,30 +2,17 @@
 @{ ViewData["Title"] = Model.Titulo; }
 <div class="mc-components">
 <header class="mc-page-header"><h1>@Model.Titulo</h1></header>
-<p class="text-muted">Actividad y accesos disponibles según sus permisos.</p>
-<nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Tareas operativas">
-@foreach (var a in Model.Accesos) { <a class="btn btn-outline-primary" asp-controller="@a.Controller" asp-action="@a.Action">@a.Texto</a> }
-</nav>
-@if (Model.VerTurnos) {
-<h2>Turnos de hoy</h2>
-@if (Model.Turnos.Count == 0) { <p class="alert alert-info">No hay turnos para hoy.</p> }
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Hora</th><th scope="col">Cliente</th><th scope="col">Estado</th><th scope="col">Recepción</th></tr></thead><tbody>
-@foreach (var t in Model.Turnos) { <tr><td>@t.FechaInicio.ToString("HH:mm")</td><td>@t.Cliente.Nombre @t.Cliente.Apellido</td><td>@t.Estado</td><td><a asp-controller="Turno" asp-action="Detalle" asp-route-id="@t.Id">Consultar turno</a></td></tr> }
-</tbody></table></div>
+<partial name="_Mensajes" />
+@if (Model.VerTurnos || Model.VerOrdenes || Model.VerExistencias) {
+<section aria-labelledby="resumen-actividad">
+<h2 id="resumen-actividad" class="h5">Actividad</h2>
+<dl class="row mb-0">
+@if (Model.VerTurnos) { <dt class="col-8 col-md-6">Turnos de hoy</dt><dd class="col-4 col-md-6">@Model.Turnos.Count</dd> }
+@if (Model.VerOrdenes) { <dt class="col-8 col-md-6">@(Model.EsCaja ? "Órdenes finalizadas o rechazadas por revisar" : "Órdenes para atender")</dt><dd class="col-4 col-md-6">@Model.Ordenes.Count</dd> }
+@if (Model.VerExistencias) { <dt class="col-8 col-md-6">Repuestos en mínimo o por debajo</dt><dd class="col-4 col-md-6">@Model.Existencias.Count(r => r.Actual <= r.Minimo)</dd> }
+</dl>
+@if (Model.EsCaja && Model.VerOrdenes) { <p class="small text-muted">Una orden finalizada o rechazada requiere revisar facturación, pago y condiciones de entrega.</p> }
+</section>
 }
-@if (Model.VerOrdenes) {
-<h2>Órdenes para atender</h2>
-<p>Abra el detalle para consultar las acciones disponibles: diagnóstico, presupuesto, reparación, evidencias, finalización o entrega, según corresponda.</p>
-@if (Model.Ordenes.Count == 0) { <p class="alert alert-info">No hay órdenes pendientes de atención en esta sección.</p> }
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Orden</th><th scope="col">Vehículo</th><th scope="col">Estado</th><th scope="col">Acceso</th></tr></thead><tbody>
-@foreach (var o in Model.Ordenes) { <tr><td>#@o.Id</td><td>@o.IngresoVehiculo.Vehiculo.Marca.Nombre @o.IngresoVehiculo.Vehiculo.Modelo.Nombre — @o.IngresoVehiculo.Vehiculo.Patente</td><td>@o.EstadoActual</td><td>@if (Model.VerDetalleOrden) { <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@o.Id">Abrir orden</a> }</td></tr> }
-</tbody></table></div>
-}
-@if (Model.VerExistencias) {
-<h2>Existencias</h2><p>Alertas: @Model.Existencias.Count(r => r.Actual <= r.Minimo) repuestos en mínimo o por debajo.</p>
-@if (Model.Existencias.Count == 0) { <p class="alert alert-info">No hay repuestos activos.</p> }
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Repuesto</th><th scope="col">Stock actual</th><th scope="col">Mínimo</th><th scope="col">Estado</th><th scope="col">Lotes y movimientos</th></tr></thead><tbody>
-@foreach (var r in Model.Existencias) { <tr><td>@r.Nombre</td><td>@r.Actual</td><td>@r.Minimo</td><td>@(r.Actual <= r.Minimo ? "Reponer" : "Disponible")</td><td><a asp-controller="Stock" asp-action="Detalle" asp-route-id="@r.Id">Consultar</a></td></tr> }
-</tbody></table></div>
-}
+@await Component.InvokeAsync("NotificacionesInicio")
 </div>

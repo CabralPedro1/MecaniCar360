@@ -7,10 +7,10 @@ namespace MecaniCar360.Models
         public int Id { get; set; }
 
         [Required, MaxLength(50)]
-        public string Username { get; set; }
+        public required string Username { get; set; }
 
         [Required, MaxLength(100)]
-        public string EmailLogin { get; set; }
+        public required string EmailLogin { get; set; }
 
         [MaxLength(200)]
         public string? PasswordHash { get; set; }

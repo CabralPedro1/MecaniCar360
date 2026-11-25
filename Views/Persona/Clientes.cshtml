@@ -12,7 +12,7 @@
     <a asp-action="NuevoCliente" class="btn btn-primary mb-3">Nuevo cliente</a>
 }
 <form asp-controller="Persona" asp-action="Clientes" method="get" class="mc-toolbar mb-3">
-    <label for="busqueda" class="form-label">Buscar por nombre, apellido, DNI, email o teléfono</label>
+    <label for="busqueda" class="form-label">Buscar por nombre, apellido o DNI</label>
     <div class="input-group">
         <input id="busqueda" name="busqueda" value="@Model.Busqueda" class="form-control" type="search" />
         <button type="submit" class="btn btn-primary">Buscar</button>
@@ -27,14 +27,14 @@ else
 {
     <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0">
         <table class="table table-striped mc-table">
-            <thead class="mc-table-heading"><tr><th scope="col">Nombre</th><th scope="col">Apellido</th><th scope="col">DNI</th><th scope="col">Teléfono</th><th scope="col">Email</th><th scope="col">Estado</th><th scope="col">Ficha</th></tr></thead>
+            <thead class="mc-table-heading"><tr><th scope="col">Nombre</th><th scope="col">Apellido</th><th scope="col">DNI</th><th scope="col">Estado</th><th scope="col">Ficha</th></tr></thead>
             <tbody>
             @foreach (var cliente in Model.Clientes)
             {
                 <tr>
                     <td>@(cliente.Nombre ?? "Sin informar")</td><td>@(cliente.Apellido ?? "Sin informar")</td>
-                    <td>@(cliente.Dni ?? "Sin informar")</td><td>@(cliente.Telefono ?? "Sin informar")</td>
-                    <td>@(cliente.Email ?? "Sin informar")</td><td>@(cliente.Activo ? "Activo" : "Inactivo")</td>
+                    <td>@(cliente.Dni ?? "Sin informar")</td>
+                    <td>@(cliente.Activo ? "Activo" : "Inactivo")</td>
                     <td><a asp-action="Cliente" asp-route-id="@cliente.Id">Ver ficha</a></td>
                 </tr>
             }

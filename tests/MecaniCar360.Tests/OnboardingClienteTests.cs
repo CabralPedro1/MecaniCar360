@@ -5,7 +5,7 @@ using MecaniCar360.Helpers;
 using MecaniCar360.Models;
 using MecaniCar360.Models.ViewModels;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Authentication.Google;
+
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,8 +37,8 @@ public class OnboardingClienteTests
     [InlineData(null, null, false)]
     [InlineData("id-ficticio", "", false)]
     [InlineData("", "secreto-ficticio", false)]
-    [InlineData("id-ficticio", "secreto-ficticio", true)]
-    public void Google_SoloDisponibleConAmbosValores(string? id, string? secret, bool esperado)
+    [InlineData("id-ficticio", "secreto-ficticio", false)]
+    public void Google_DeshabilitadoInclusoConCredenciales(string? id, string? secret, bool esperado)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
             ["Authentication:Google:ClientId"] = id, ["Authentication:Google:ClientSecret"] = secret }).Build();
@@ -120,20 +120,16 @@ public class OnboardingClienteTests
     }
 
     [Fact]
-    public void Google_ConfiguraSubjectVerificado_SinGuardarTokens()
+    public async Task Google_ConConfiguracion_NoRegistraProveedorNiCookieTemporal()
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
             ["Authentication:Google:ClientId"] = "ficticio", ["Authentication:Google:ClientSecret"] = "ficticio" }).Build();
         var services = new ServiceCollection().AddLogging();
+        services.AddAuthentication();
         services.AgregarGoogleCliente(config);
         using var provider = services.BuildServiceProvider();
-        var options = provider.GetRequiredService<IOptionsMonitor<GoogleOptions>>().Get("Google");
-        Assert.False(options.SaveTokens);
-        Assert.Equal(GoogleClienteConfiguracion.Externa, options.SignInScheme);
-        Assert.Equal("/signin-google", options.CallbackPath.Value);
-        var claims = new ClaimsIdentity("Google");
-        using var json = System.Text.Json.JsonDocument.Parse("{\"sub\":\"stable-sub\",\"email\":\"cliente@example.invalid\",\"email_verified\":true}");
-        foreach (var action in options.ClaimActions) action.Run(json.RootElement, claims, "Google");
-        Assert.Equal("stable-sub", IdentidadGoogleVerificada.Leer(new ClaimsPrincipal(claims))!.Subject);
+        var schemes = provider.GetRequiredService<IAuthenticationSchemeProvider>();
+        Assert.Null(await schemes.GetSchemeAsync("Google"));
+        Assert.Null(await schemes.GetSchemeAsync(GoogleClienteConfiguracion.Externa));
     }
 }

@@ -8,8 +8,8 @@
 <h1>Establecer contraseña</h1>
 <form asp-controller="SeguridadCliente" asp-action="Restablecer" method="post">
     @Html.AntiForgeryToken()
-    @if (!ViewData.ModelState.IsValid) { <div asp-validation-summary="All" role="alert"></div> }
-    <input asp-for="Token" type="hidden" />
+    @if (!ViewData.ModelState.IsValid) { <div asp-validation-summary="ModelOnly" role="alert"></div> }
+    <input asp-for="Token" type="hidden" /><span asp-validation-for="Token" class="text-danger"></span>
     <label asp-for="Password">Nueva contraseña</label><input class="form-control" asp-for="Password" autocomplete="new-password" required /><span asp-validation-for="Password"></span>
     <label asp-for="ConfirmarPassword">Confirmar contraseña</label><input class="form-control" asp-for="ConfirmarPassword" autocomplete="new-password" required /><span asp-validation-for="ConfirmarPassword"></span>
     <p>Al menos 8 caracteres: mayúscula, minúscula, número y símbolo.</p>

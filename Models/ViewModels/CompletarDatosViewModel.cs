@@ -24,14 +24,16 @@ namespace MecaniCar360.Models.ViewModels
         public string? Telefono { get; set; }
 
         // ===== Password =====
-        [Required]
+        [Display(Name = "Contraseña")]
+        [Required(ErrorMessage = "Ingrese la contraseña.")]
         [RegularExpression(
     @"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^a-zA-Z0-9]).{8,}$",
     ErrorMessage = "La contraseña debe tener al menos 8 caracteres, una mayúscula, una minúscula, un número y un símbolo"
 )]
         public string Password { get; set; } = string.Empty;
 
-        [Compare("Password", ErrorMessage = "Las contraseñas no coinciden")]
+        [Display(Name = "Confirmar contraseña")]
+        [Compare("Password", ErrorMessage = "Las contraseñas ingresadas no coinciden")]
         public string ConfirmarPassword { get; set; } = string.Empty;
 
     }

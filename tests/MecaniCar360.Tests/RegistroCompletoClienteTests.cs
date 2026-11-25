@@ -58,7 +58,7 @@ public class RegistroCompletoClienteTests
     [Fact]
     public void AplicarDatosNoCambiaIdentidadCorreoRolNiCuenta()
     {
-        var usuario = new Usuario { Id = 11, PersonaId = 7 };
+        var usuario = new Usuario { Id = 11, PersonaId = 7, Username = "cliente-registro", EmailLogin = "verificado@example.invalid" };
         var p = new Persona { Id = 7, Email = "verificado@example.invalid", Usuario = usuario };
         var rol = new PersonaRol { PersonaId = 7, RolId = 3 }; p.Roles.Add(rol);
         var vm = Completo(); vm.Email = "manipulado@example.invalid";

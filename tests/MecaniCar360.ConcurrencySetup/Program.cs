@@ -5,8 +5,20 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 
+// E2E is an explicit opt-in; all historical modes retain their defaults.
+if (args.FirstOrDefault() == "prepare-e2e") return await E2EPreparation.RunAsync(args);
+
 // No web host, configuration files, user secrets or DefaultConnection.
-if (!args.SequenceEqual(new[] { "prepare", "--confirm-create-isolated" }))
+var catalogos = args.SequenceEqual(new[] { "prepare-catalogos", "--confirm-create-isolated" });
+var rollbackCatalogos = args.SequenceEqual(new[] { "rollback-catalogos", "--confirm-create-isolated" });
+if ((catalogos || rollbackCatalogos) &&
+    (Environment.GetEnvironmentVariable("MC360_CONCURRENCY_EXECUTE") != "0" ||
+     Environment.GetEnvironmentVariable("MC360_INTEGRATION_12C1") != "0"))
+{
+    Console.Error.WriteLine("Both execution opt-ins must explicitly remain zero during preparation.");
+    return 2;
+}
+if (!catalogos && !rollbackCatalogos && !args.SequenceEqual(new[] { "prepare", "--confirm-create-isolated" }))
 {
     Console.Error.WriteLine("Required: prepare --confirm-create-isolated. This command CREATES an isolated database.");
     return 2;
@@ -33,26 +45,20 @@ try
     {
         await db.Database.OpenConnectionAsync();
         await guard.CheckEffectiveAsync((SqlConnection)db.Database.GetDbConnection());
-        await db.Database.MigrateAsync();
+        if (catalogos || rollbackCatalogos) await CatalogosMigrationProbe.PreparePreviousAsync(db, guard);
+        else await db.Database.MigrateAsync();
     }
     string backup;
     await using (var sql = new SqlConnection(guard.ConnectionString))
     {
         await sql.OpenAsync();
         await guard.CheckEffectiveAsync(sql);
-        using var path = sql.CreateCommand();
-        path.CommandText = "SELECT CONVERT(nvarchar(4000),SERVERPROPERTY('InstanceDefaultBackupPath'))";
-        var directory = Convert.ToString(await path.ExecuteScalarAsync());
-        if (string.IsNullOrWhiteSpace(directory)) throw new InvalidOperationException("SQL backup directory unavailable.");
-        backup = Path.Combine(directory, guard.Database + "_" + Guid.NewGuid().ToString("N") + ".bak");
-        using var command = sql.CreateCommand();
-        command.CommandTimeout = 1800;
-        command.CommandText = $"BACKUP DATABASE [{guard.Database}] TO DISK=@path WITH COPY_ONLY,CHECKSUM,STOP_ON_ERROR; RESTORE VERIFYONLY FROM DISK=@path WITH CHECKSUM,STOP_ON_ERROR;";
-        command.Parameters.AddWithValue("@path", backup);
-        await command.ExecuteNonQueryAsync();
+        backup = await PreparationBackup.CreateVerifiedAsync(sql, guard.Database);
     }
     await using (var db = new MecaniCarContext(options))
         await new IntegridadService(db).InicializarAsync(backup, true, true);
+    if (catalogos || rollbackCatalogos)
+        await CatalogosMigrationProbe.UpgradeAsync(options, guard);
     var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
         ["BootstrapAdmin:Email"] = "bootstrap-" + guard.RunId + "@example.invalid"
     }).Build();
@@ -83,12 +89,19 @@ try
             !(await new IntegridadService(verify).VerificarAsync()).EsValida)
             throw new InvalidOperationException("Pending bootstrap persistence verification failed.");
     }
+    if (rollbackCatalogos)
+    {
+        await CatalogosMigrationProbe.RollbackAsync(options, guard);
+        Console.WriteLine($"ROLLBACK_VALIDATED {guard.Database}. Backup: {backup}. Not a runner campaign; preserve this database.");
+        return 0;
+    }
     await using (var sql = new SqlConnection(guard.ConnectionString))
     {
         await sql.OpenAsync();
         await guard.CheckEffectiveAsync(sql);
         using var cmd = sql.CreateCommand();
         cmd.CommandText = "CREATE TABLE dbo.MC360ConcurrencyExecution (RunId varchar(32) NOT NULL PRIMARY KEY, StartedUtc datetime2 NOT NULL); EXEC sys.sp_addextendedproperty @name=N'MC360_Concurrency_Run',@value=@run; DECLARE @actor nvarchar(128)=ORIGINAL_LOGIN(); EXEC sys.sp_addextendedproperty @name=N'MC360_Concurrency_PreparedBy',@value=@actor;";
+        if (catalogos) cmd.CommandText += " EXEC sys.sp_addextendedproperty @name=N'MC360_Concurrency_Purpose',@value=N'CATALOGOS';";
         cmd.Parameters.AddWithValue("@run", guard.RunId);
         await cmd.ExecuteNonQueryAsync();
     }

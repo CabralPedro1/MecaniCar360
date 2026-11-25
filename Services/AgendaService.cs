@@ -26,63 +26,9 @@ namespace MecaniCar360.Services
         // CONFIGURACIÓN
         // =====================================
 
-        private int ObtenerTurnosPorFranja()
-        {
-            return _configuration
-                .GetValue<int?>(
-                    "ConfiguracionTaller:TurnosPorFranja")
-                ?? 2;
-        }
-
-
-        private int ObtenerDuracionFranjaMinutos()
-        {
-            return _configuration
-                .GetValue<int?>(
-                    "ConfiguracionTaller:DuracionFranjaTurnoMinutos")
-                ?? 30;
-        }
-
-
-        private TimeSpan ObtenerHoraApertura()
-        {
-            var valor =
-                _configuration[
-                    "ConfiguracionTaller:HoraApertura"];
-
-            if (TimeSpan.TryParse(
-                    valor,
-                    out var hora))
-            {
-                return hora;
-            }
-
-            return new TimeSpan(
-                8,
-                0,
-                0);
-        }
-
-
-        private TimeSpan ObtenerHoraCierre()
-        {
-            var valor =
-                _configuration[
-                    "ConfiguracionTaller:HoraCierre"];
-
-            if (TimeSpan.TryParse(
-                    valor,
-                    out var hora))
-            {
-                return hora;
-            }
-
-            return new TimeSpan(
-                18,
-                0,
-                0);
-        }
-
+        internal Task<int> ActualizarAusenciasAsync() => new RecepcionAgendaService(_context, _permisos).ActualizarAusenciasAsync();
+        internal Task<(int Cupo, int Ocupados)> DiaAsync(DateTime fecha) => new RecepcionAgendaService(_context, _permisos).DiaAsync(fecha);
+        internal Task<ServiceResult> ValidarAtencionInmediataAsync(DateTime fecha) => ValidarDisponibilidadAsync(fecha, null, true);
 
         // =====================================
         // TURNOS DEL PERÍODO
@@ -101,6 +47,7 @@ namespace MecaniCar360.Services
                     "La fecha de inicio debe ser anterior a la fecha de fin.");
             }
 
+            await ActualizarAusenciasAsync();
             var turnos = await _context.Turnos
                 .Include(t => t.Vehiculo)
                 .Include(t => t.Cliente)
@@ -145,102 +92,37 @@ namespace MecaniCar360.Services
         private async Task<ServiceResult>
             ValidarDisponibilidadAsync(
                 DateTime fechaInicio,
-                int? turnoIdExcluir)
+                int? turnoIdExcluir, bool inmediata = false)
         {
             // ---------------------------------
             // FECHA FUTURA
             // ---------------------------------
 
-            if (fechaInicio <= DateTime.Now)
+            if (!inmediata && fechaInicio <= DateTime.Now)
             {
                 return ServiceResult.Error(
                     "El turno debe corresponder a una fecha futura.");
             }
 
 
-            // ---------------------------------
-            // CONFIGURACIÓN
-            // ---------------------------------
+            var lectura = HorarioRecepcion.Leer(_configuration);
+            if (!lectura.Exitoso) return ServiceResult.Error(lectura.Mensaje);
+            var horario = lectura.Data!;
+            if (!horario.Admite(fechaInicio, inmediata))
+                return ServiceResult.Error($"Seleccione una recepción entre {horario.Primera:hh\\:mm} y {horario.Ultima:hh\\:mm}, cada {horario.Intervalo} minutos.");
 
-            var turnosPorFranja =
-                ObtenerTurnosPorFranja();
-
-            var duracionFranja =
-                ObtenerDuracionFranjaMinutos();
-
-            var horaApertura =
-                ObtenerHoraApertura();
-
-            var horaCierre =
-                ObtenerHoraCierre();
-
-            if (turnosPorFranja <= 0)
-            {
-                return ServiceResult.Error(
-                    "La cantidad de turnos por franja no está configurada correctamente.");
-            }
-
-            if (duracionFranja <= 0)
-            {
-                return ServiceResult.Error(
-                    "La duración de la franja de turnos no está configurada correctamente.");
-            }
-
-            if (horaApertura >= horaCierre)
-            {
-                return ServiceResult.Error(
-                    "El horario del taller no está configurado correctamente.");
-            }
-
-
-            // ---------------------------------
-            // HORARIO DEL TALLER
-            // ---------------------------------
-
-            var apertura =
-                fechaInicio.Date.Add(
-                    horaApertura);
-
-            var cierre =
-                fechaInicio.Date.Add(
-                    horaCierre);
-
-            if (fechaInicio < apertura ||
-                fechaInicio >= cierre)
-            {
-                return ServiceResult.Error(
-                    $"El horario del taller es de " +
-                    $"{apertura:HH:mm} a " +
-                    $"{cierre:HH:mm}.");
-            }
-
-
-            // ---------------------------------
-            // VALIDAR QUE RESPETE LA FRANJA
-            // ---------------------------------
-
-            var minutosDesdeApertura =
-                (fechaInicio - apertura)
-                .TotalMinutes;
-
-            if (minutosDesdeApertura %
-                duracionFranja != 0)
-            {
-                return ServiceResult.Error(
-                    $"Los turnos deben asignarse cada " +
-                    $"{duracionFranja} minutos.");
-            }
-
-
-            // ---------------------------------
-            // CONTAR TURNOS DE ESA FRANJA
-            // ---------------------------------
-
+            await ActualizarAusenciasAsync();
+            var diario = await new RecepcionAgendaService(_context, _permisos).DiaAsync(fechaInicio, turnoIdExcluir);
+            var mismoDia = turnoIdExcluir.HasValue && await _context.Turnos.AsNoTracking()
+                .AnyAsync(t => t.Id == turnoIdExcluir.Value && t.FechaInicio >= fechaInicio.Date && t.FechaInicio < fechaInicio.Date.AddDays(1));
+            if (!mismoDia && diario.Ocupados >= diario.Cupo)
+                return ServiceResult.Error("No hay cupo de recepción para esa fecha.");
+            var inicioFranja = horario.InicioFranja(fechaInicio);
+            var finFranja = inicioFranja.AddMinutes(horario.Intervalo);
             var query =
                 _context.Turnos
                     .Where(t =>
-                        t.FechaInicio ==
-                            fechaInicio &&
+                        t.FechaInicio >= inicioFranja && t.FechaInicio < finFranja &&
                         t.Estado !=
                             EstadoTurno.Cancelado &&
                         t.Estado !=
@@ -257,7 +139,7 @@ namespace MecaniCar360.Services
                 await query.CountAsync();
 
             if (cantidadTurnos >=
-                turnosPorFranja)
+                horario.Capacidad)
             {
                 return ServiceResult.Error(
                     "No hay disponibilidad para ese horario.");
@@ -272,110 +154,30 @@ namespace MecaniCar360.Services
         // HORARIOS DISPONIBLES
         // =====================================
 
-        public async Task<ServiceResult<List<DateTime>>>
-            ObtenerHorariosDisponiblesAsync(
-                DateTime fecha, int usuarioSolicitanteId)
+        public async Task<ServiceResult<List<DateTime>>> ObtenerHorariosDisponiblesAsync(DateTime fecha, int usuarioSolicitanteId)
         {
-            if (!await _permisos.TieneAlgunoAsync(usuarioSolicitanteId, "TURNO_VER", "TURNO_CREAR", "TURNO_MODIFICAR", "CLIENTE_TURNO_CREAR")) return ServiceResult<List<DateTime>>.Error("Acceso denegado.");
-
-            var turnosPorFranja =
-                ObtenerTurnosPorFranja();
-
-            var duracionFranja =
-                ObtenerDuracionFranjaMinutos();
-
-            var horaApertura =
-                ObtenerHoraApertura();
-
-            var horaCierre =
-                ObtenerHoraCierre();
-
-            if (turnosPorFranja <= 0)
-            {
-                return ServiceResult<List<DateTime>>
-                    .Error(
-                        "La cantidad de turnos por franja no está configurada correctamente.");
-            }
-
-            if (duracionFranja <= 0)
-            {
-                return ServiceResult<List<DateTime>>
-                    .Error(
-                        "La duración de la franja no está configurada correctamente.");
-            }
-
-            if (horaApertura >= horaCierre)
-            {
-                return ServiceResult<List<DateTime>>
-                    .Error(
-                        "El horario del taller no está configurado correctamente.");
-            }
-
-
-            var apertura =
-                fecha.Date.Add(
-                    horaApertura);
-
-            var cierre =
-                fecha.Date.Add(
-                    horaCierre);
-
-
-            // ---------------------------------
-            // TURNOS DEL DÍA
-            // ---------------------------------
-
-            var turnos = await _context.Turnos
-                .Where(t =>
-                    t.FechaInicio >= apertura &&
-                    t.FechaInicio < cierre &&
-                    t.Estado !=
-                        EstadoTurno.Cancelado &&
-                    t.Estado !=
-                        EstadoTurno.ClienteAusente)
-                .ToListAsync();
-
-
-            // ---------------------------------
-            // GENERAR FRANJAS
-            // ---------------------------------
-
-            var horarios =
-                new List<DateTime>();
-
-            for (
-                var horario = apertura;
-                horario < cierre;
-                horario =
-                    horario.AddMinutes(
-                        duracionFranja))
-            {
-                // No ofrecer horarios
-                // que ya pasaron.
-
-                if (horario <= DateTime.Now)
-                {
-                    continue;
-                }
-
-
-                var cantidad =
-                    turnos.Count(t =>
-                        t.FechaInicio ==
-                        horario);
-
-                if (cantidad <
-                    turnosPorFranja)
-                {
-                    horarios.Add(
-                        horario);
-                }
-            }
-
-            return ServiceResult<List<DateTime>>
-                .Ok(horarios);
+            var r = await ObtenerDisponibilidadAsync(fecha, usuarioSolicitanteId);
+            return r.Exitoso ? ServiceResult<List<DateTime>>.Ok(r.Data!.Select(h => h.Fecha).ToList())
+                : ServiceResult<List<DateTime>>.Error(r.Mensaje);
         }
 
+        public async Task<ServiceResult<List<HorarioDisponible>>> ObtenerDisponibilidadAsync(DateTime fecha, int usuarioSolicitanteId)
+        {
+            if (!await _permisos.TieneAlgunoAsync(usuarioSolicitanteId, "TURNO_VER", "TURNO_CREAR", "TURNO_MODIFICAR", "CLIENTE_TURNO_CREAR"))
+                return ServiceResult<List<HorarioDisponible>>.Error("Acceso denegado.");
+            if (fecha.Date == DateTime.MaxValue.Date) return ServiceResult<List<HorarioDisponible>>.Error("Fecha inválida.");
+            var lectura = HorarioRecepcion.Leer(_configuration);
+            if (!lectura.Exitoso) return ServiceResult<List<HorarioDisponible>>.Error(lectura.Mensaje);
+            var horario = lectura.Data!;
+            await ActualizarAusenciasAsync();
+            var diario = await DiaAsync(fecha);
+            var fechas = await RecepcionAgendaService.Reservas(_context.Turnos.AsNoTracking(), fecha)
+                .Select(t => t.FechaInicio).ToListAsync();
+            var disponibles = horario.Horarios(fecha).Where(h => h > DateTime.Now).Select(h =>
+                new HorarioDisponible(h, horario.Restantes(fechas.Count(t => t >= h && t < h.AddMinutes(horario.Intervalo)),
+                    diario.Cupo, diario.Ocupados))).Where(h => h.CuposRestantes > 0).ToList();
+            return ServiceResult<List<HorarioDisponible>>.Ok(disponibles);
+        }
 
         // =====================================
         // AGENDA DEL DÍA

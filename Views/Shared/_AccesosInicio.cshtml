@@ -1,0 +1,27 @@
+@model bool
+@inject MecaniCar360.Services.PermisosVista Permisos
+@using System.Security.Claims
+@{
+    int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
+    var accesos = new[] {
+        ("TURNO_VER", "Turno", "Agenda", "Agenda de recepción"),
+        ("INGRESO_VER", "IngresoVehiculo", "EnTaller", "Recepción / vehículos en taller"),
+        ("VEHICULO_VER", "Vehiculo", "Index", "Vehículos"),
+        ("CLIENTE_VEHICULO_VER", "PortalCliente", "MisVehiculos", "Mis vehículos"),
+        ("CLIENTE_VEHICULO_CREAR", "PortalCliente", "NuevoVehiculo", "Registrar mi vehículo"),
+        ("CLIENTE_TURNO_VER", "PortalCliente", "MisTurnos", "Mis turnos"),
+        ("CLIENTE_ORDEN_VER", "PortalCliente", "MisOrdenes", "Mis órdenes"),
+        ("CLIENTE_PRESUPUESTO_VER", "PortalCliente", "MisPresupuestos", "Mis presupuestos"),
+        ("GARANTIA_VER_PROPIA", "Garantia", "MisGarantias", "Mis garantías"),
+        ("PROVEEDOR_VER", "Proveedor", "Index", "Proveedores"),
+        ("NOTIFICACION_VER", "Notificacion", "Index", "Mis notificaciones") };
+}
+<li class="nav-item"><a class="nav-link" asp-controller="Account" asp-action="Inicio">Mi inicio</a></li>
+@foreach (var a in accesos) {
+    if (actor > 0 && (!(a.Item1.StartsWith("CLIENTE_") || a.Item1 == "GARANTIA_VER_PROPIA") || Model) && await Permisos.TienePermisoAsync(actor, a.Item1)) {
+        <li class="nav-item"><a class="nav-link" asp-controller="@a.Item2" asp-action="@a.Item3">@a.Item4</a></li>
+    }
+}
+@if (actor > 0 && await Permisos.TienePermisoAsync(actor, "STOCK_MOVIMIENTO") && await Permisos.TienePermisoAsync(actor, "PROVEEDOR_VER")) {
+    <li class="nav-item"><a class="nav-link" asp-controller="Stock" asp-action="Movimientos">Movimientos</a></li>
+}

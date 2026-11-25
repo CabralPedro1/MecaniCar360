@@ -30,7 +30,7 @@ public class CalificacionEntregaTests
         var persona = new Persona { Activo = activo, Roles = new() {
             new() { Rol = new Rol { Nombre = rol, Activo = true } } } };
         if (mixto) persona.Roles.Add(new() { Rol = new Rol { Nombre = "ADMIN", Activo = true } });
-        var usuarios = new[] { new Usuario { Activo = activo, PrimerLogin = pendiente, Persona = persona } }.AsQueryable();
+        var usuarios = new[] { new Usuario { Username = "cliente-calificacion", EmailLogin = "calificacion@example.invalid", Activo = activo, PrimerLogin = pendiente, Persona = persona } }.AsQueryable();
         var resultado = Assert.IsAssignableFrom<IQueryable<Usuario>>(
             Invocar(typeof(CalificacionTrabajoService), "ClientesElegibles", usuarios));
         Assert.Equal(esperado, resultado.Any());

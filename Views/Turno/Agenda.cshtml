@@ -5,6 +5,8 @@
 <div class="mc-components">
 <header class="mc-page-header"><h2>Agenda del @Model.Fecha.ToString("dd/MM/yyyy")</h2></header>
 <partial name="_Mensajes" />
+<p>Recepciones reservadas del día: @Model.OcupadosDia / @Model.CupoDiario. Incluye turnos ya recepcionados.</p>
+@if (Model.OcupadosDia > Model.CupoDiario) { <p class="alert alert-warning">Reservas por encima del cupo; se mantienen las existentes.</p> }
 <form asp-action="Agenda" method="get" class="mc-toolbar mb-3">
 <label class="form-label" for="fecha">Fecha</label><input id="fecha" name="fecha" class="form-control mc-filter-field" type="date" value="@Model.Fecha.ToString("yyyy-MM-dd")" required />
 <button class="btn btn-primary" type="submit">Consultar</button>

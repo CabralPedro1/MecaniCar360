@@ -7,7 +7,7 @@ namespace MecaniCar360.Tests;
 public class InicioAgendaTests
 {
     [Theory]
-    [InlineData(true, "TURNO_VER,DASHBOARD_VER", "Agenda", "Turno")]
+    [InlineData(true, "TURNO_VER,DASHBOARD_VER", "Admin", "Inicio")]
     [InlineData(false, "TURNO_VER", "Agenda", "Turno")]
     [InlineData(false, "ORDEN_MODIFICAR", "Mecanico", "Inicio")]
     [InlineData(false, "STOCK_VER", "Stock", "Inicio")]
@@ -22,7 +22,19 @@ public class InicioAgendaTests
             Task.FromResult(requeridos.Any(disponibles.Contains));
         var metodo = typeof(AccountController).GetMethod("ResolverDestinoAsync",
             BindingFlags.NonPublic | BindingFlags.Static)!;
-        var resultado = await (Task<(string Accion, string Controlador)>)metodo.Invoke(null, new object[] { admin, tiene })!;
+        var resultado = await (Task<(string Accion, string Controlador)>)metodo.Invoke(null, new object[] { admin, tiene, false })!;
+        Assert.Equal((accion, controlador), resultado);
+    }
+
+    [Theory]
+    [InlineData(false, true, "Caja", "Inicio")]
+    [InlineData(true, true, "Admin", "Inicio")]
+    [InlineData(false, false, "Agenda", "Turno")]
+    public async Task CajaEfectivo_ConservaPrioridadAdmin(bool admin, bool caja, string accion, string controlador)
+    {
+        Func<string[], Task<bool>> tiene = p => Task.FromResult(p.Contains("TURNO_VER"));
+        var metodo = typeof(AccountController).GetMethod("ResolverDestinoAsync", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var resultado = await (Task<(string, string)>)metodo.Invoke(null, new object[] { admin, tiene, caja })!;
         Assert.Equal((accion, controlador), resultado);
     }
 

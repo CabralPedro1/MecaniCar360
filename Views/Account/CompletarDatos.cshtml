@@ -6,7 +6,7 @@
 <form method="post" class="mc-form-panel container" style="max-width:600px;">
     @Html.AntiForgeryToken()
 
-    <div asp-validation-summary="All" class="text-danger"></div>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
     <div class="mb-3">
         <label class="form-label" for="primer-ingreso-usuario">Usuario</label>

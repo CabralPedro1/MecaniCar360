@@ -1,0 +1,17 @@
+@model MecaniCar360.Models.Vehiculo
+<div class="row" data-referencia-vehiculo data-modelos-url="@ViewData["ModelosUrl"]">
+    <div class="col-md-6 mb-3"><label asp-for="MarcaId" class="form-label">Marca</label>
+        <select asp-for="MarcaId" asp-items="ViewBag.Marcas" class="form-select" data-marca><option value="">Otra marca (indicar abajo)</option></select>
+        <span asp-validation-for="MarcaId" class="text-danger"></span></div>
+    <div class="col-md-6 mb-3"><label asp-for="MarcaManual" class="form-label">Otra marca</label>
+        <input asp-for="MarcaManual" class="form-control" data-marca-manual maxlength="100" />
+        <span asp-validation-for="MarcaManual" class="text-danger"></span></div>
+    <div class="col-md-6 mb-3"><label asp-for="ModeloId" class="form-label">Modelo</label>
+        <select asp-for="ModeloId" asp-items="ViewBag.Modelos" class="form-select" data-modelo><option value="">Otro modelo (indicar abajo)</option></select>
+        <span asp-validation-for="ModeloId" class="text-danger"></span></div>
+    <div class="col-md-6 mb-3"><label asp-for="ModeloManual" class="form-label">Otro modelo</label>
+        <input asp-for="ModeloManual" class="form-control" data-modelo-manual maxlength="100" />
+        <span asp-validation-for="ModeloManual" class="text-danger"></span></div>
+    <p data-aviso-modelos class="text-danger" role="status"></p>
+    <p>Las referencias manuales se guardan sólo en este vehículo; no crean marcas ni modelos en el catálogo.</p>
+</div>

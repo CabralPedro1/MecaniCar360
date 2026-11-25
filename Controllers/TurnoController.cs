@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Models;
+using MecaniCar360.Models;
 using MecaniCar360.Models.Enums;
 using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Attributes;
@@ -52,37 +52,22 @@ namespace MecaniCar360.Controllers
                 return View(model);
             }
 
-            // Presentación del calendario; la disponibilidad sigue siendo responsabilidad de AgendaService.
-            var capacidad = _configuration.GetValue<int?>("ConfiguracionTaller:TurnosPorFranja") ?? 2;
-            var minutos = _configuration.GetValue<int?>("ConfiguracionTaller:DuracionFranjaTurnoMinutos") ?? 30;
-            var apertura = TimeSpan.TryParse(_configuration["ConfiguracionTaller:HoraApertura"], out var desde)
-                ? desde : TimeSpan.FromHours(8);
-            var cierre = TimeSpan.TryParse(_configuration["ConfiguracionTaller:HoraCierre"], out var hasta)
-                ? hasta : TimeSpan.FromHours(18);
-            if (capacidad <= 0 || minutos <= 0 || apertura < TimeSpan.Zero ||
-                cierre > TimeSpan.FromDays(1) || apertura >= cierre)
+            var lectura = HorarioRecepcion.Leer(_configuration);
+            if (!lectura.Exitoso) { TempData["Error"] = lectura.Mensaje; return View(model); }
+            var grilla = lectura.Data!;
+            var turnos = (resultado.Data ?? new List<Turno>()).Where(t => t.FechaInicio.Date == model.Fecha).ToList();
+            var horarios = new SortedSet<DateTime>(grilla.Horarios(model.Fecha));
+            horarios.UnionWith(turnos.Select(t => grilla.FilaCalendario(t.FechaInicio)));
+            var resumenDia = await _agendaService.DiaAsync(model.Fecha);
+            model.CupoDiario = resumenDia.Cupo; model.OcupadosDia = resumenDia.Ocupados;
+            model.Horarios = horarios.Select(hora =>
             {
-                TempData["Error"] = "El horario o la capacidad del taller no están configurados correctamente.";
-                return View(model);
-            }
-
-            var turnos = (resultado.Data ?? new List<Turno>())
-                .Where(t => t.FechaInicio.Date == model.Fecha).ToList();
-            var horarios = new SortedSet<DateTime>(turnos.Select(t => t.FechaInicio));
-            // Conservar también las atenciones inmediatas fuera de una franja programada.
-            for (var hora = model.Fecha.Add(apertura); hora < model.Fecha.Add(cierre);)
-            {
-                horarios.Add(hora);
-                if (minutos >= (model.Fecha.Add(cierre) - hora).TotalMinutes) break;
-                hora = hora.AddMinutes(minutos);
-            }
-            model.Horarios = horarios.Select(hora => new HorarioItem
-            {
-                Hora = hora,
-                CapacidadTotal = capacidad,
-                Turnos = turnos.Where(t => t.FechaInicio == hora).ToList(),
-                Ocupados = turnos.Count(t => t.FechaInicio == hora &&
-                    t.Estado != EstadoTurno.Cancelado && t.Estado != EstadoTurno.ClienteAusente)
+                var fila = turnos.Where(t => grilla.FilaCalendario(t.FechaInicio) == hora).ToList();
+                var ocupados = fila.Count(t => RecepcionAgendaService.ConsumeCupo(t.Estado));
+                var reservable = grilla.Admite(hora) && hora > DateTime.Now;
+                return new HorarioItem { Hora = hora, CapacidadTotal = grilla.Admite(hora) ? grilla.Capacidad : 0,
+                    Turnos = fila, Ocupados = ocupados,
+                    CuposRestantes = reservable ? grilla.Restantes(ocupados, resumenDia.Cupo, resumenDia.Ocupados) : 0 };
             }).ToList();
             return View(model);
         }
@@ -131,7 +116,11 @@ namespace MecaniCar360.Controllers
             {
                 TempData["Error"] = resultado.Mensaje;
             }
-
+            else
+            {
+                var resumenDia = await _agendaService.DiaAsync(dia);
+                model.CupoDiario = resumenDia.Cupo; model.OcupadosDia = resumenDia.Ocupados;
+            }
             return View(model);
         }
 
@@ -344,7 +333,7 @@ namespace MecaniCar360.Controllers
                 return new JsonResult(new { exitoso = false, mensaje = "Fecha inválida." }) { StatusCode = 400 };
             var resultado =
                 await _agendaService
-                    .ObtenerHorariosDisponiblesAsync(
+                    .ObtenerDisponibilidadAsync(
                         fecha, SolicitanteId());
 
             if (!resultado.Exitoso)
@@ -364,9 +353,10 @@ namespace MecaniCar360.Controllers
                 horarios = resultado.Data!
                     .Select(h => new
                     {
-                        fecha = h.ToString("yyyy-MM-dd"),
-                        hora = h.ToString("HH:mm"),
-                        valor = h.ToString(
+                        fecha = h.Fecha.ToString("yyyy-MM-dd"),
+                        hora = h.Fecha.ToString("HH:mm"),
+                        cuposRestantes = h.CuposRestantes,
+                        valor = h.Fecha.ToString(
                             "yyyy-MM-ddTHH:mm")
                     })
                     .ToList()
@@ -396,18 +386,18 @@ namespace MecaniCar360.Controllers
             }
             if (model.VehiculoId > 0 && !vehiculos.Any(v => v.Id == model.VehiculoId))
                 ModelState.AddModelError(nameof(model.VehiculoId), "Seleccione un vehículo disponible para esa persona.");
-            ViewBag.Vehiculos = new Microsoft.AspNetCore.Mvc.Rendering.SelectList(vehiculos.Select(v => new { v.Id, Descripcion = v.Marca.Nombre + " " + v.Modelo.Nombre + " - " + v.Patente }), "Id", "Descripcion", model.VehiculoId);
+            ViewBag.Vehiculos = new Microsoft.AspNetCore.Mvc.Rendering.SelectList(vehiculos.Select(v => new { v.Id, Descripcion = v.MarcaVisible + " " + v.ModeloVisible + " - " + v.Patente }), "Id", "Descripcion", model.VehiculoId);
         }
 
         [HttpGet, Permiso("TURNO_CREAR")]
         public async Task<IActionResult> VehiculosDeCliente(int clienteId)
         {
             if (!ModelState.IsValid || clienteId <= 0) return BadRequest("Cliente inválido.");
-            var persona = await _personaService.ObtenerPorIdAsync(clienteId, SolicitanteId());
-            if (!persona.Exitoso || persona.Data == null || !persona.Data.Activo) return NotFound();
+            var persona = await _personaService.ObtenerClienteOperativoAsync(clienteId, SolicitanteId());
+            if (!persona.Exitoso || persona.Data == null || !persona.Data.Cliente.Activo) return NotFound();
             var resultado = await _dominioService.ObtenerVehiculosDePersonaAsync(clienteId, SolicitanteId());
             if (!resultado.Exitoso) return StatusCode(403, new { mensaje = "No se pudieron cargar los vehículos." });
-            return Json(resultado.Data!.Select(v => new { id = v.Id, patente = v.Marca.Nombre + " " + v.Modelo.Nombre + " - " + v.Patente }));
+            return Json(resultado.Data!.Select(v => new { id = v.Id, patente = v.MarcaVisible + " " + v.ModeloVisible + " - " + v.Patente }));
         }
 
         private async Task<IActionResult> DetalleRechazado(int id)

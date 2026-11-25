@@ -9,8 +9,8 @@
     <a asp-controller="Calificacion" asp-action="Detalle" asp-route-ordenTrabajoId="@o.Id" class="btn btn-outline-primary mb-3">Calificación</a>
 }
 <partial name="_Mensajes" />
-<p><strong>Estado:</strong> <partial name="_EstadoOrden" model="o.EstadoActual" /></p>
-<p><strong>Vehículo recibido:</strong> @v.Patente — @v.Marca.Nombre @v.Modelo.Nombre</p>
+<p><strong>Estado:</strong> <partial name="_EstadoOrden" model="o.EstadoActual" /><partial name="_SemaforoOrden" model="o" /></p>
+<p><strong>Vehículo recibido:</strong> @v.Patente — @v.MarcaVisible @v.ModeloVisible</p>
 <p><strong>Ingreso:</strong> @ingreso.FechaIngreso.ToString("dd/MM/yyyy HH:mm") · <strong>Kilometraje:</strong> @ingreso.Kilometraje</p>
 <p><strong>Inicio del trabajo:</strong> @o.FechaInicio.ToString("dd/MM/yyyy HH:mm")</p>
 @if (o.FechaFin.HasValue) { <p><strong>Finalización:</strong> @o.FechaFin.Value.ToString("dd/MM/yyyy HH:mm")</p> }

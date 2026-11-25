@@ -1,5 +1,6 @@
 @inject MecaniCar360.Services.PresentacionCuentaService PresentacionCuenta
 @{ int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var cuentaActor); var cuentaVisible = await PresentacionCuenta.ObtenerAsync(cuentaActor); }
+@inject MecaniCar360.Services.PermisoService PermisosEfectivos
 @inject MecaniCar360.Services.PermisosVista Permisos
 @inject MecaniCar360.Services.NotificacionService Notificaciones
 @{ int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioFacturacionId); }
@@ -37,8 +38,9 @@
 <ul class="navbar-nav">
 @if (User.Identity?.IsAuthenticated == true && int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var notificacionActor) && await Permisos.TienePermisoAsync(notificacionActor, "NOTIFICACION_VER"))
                         {
-                            var contador = await Notificaciones.ContarNoLeidasAsync(notificacionActor);
-                            <li class="nav-item"><a class="nav-link" asp-controller="Notificacion" asp-action="Index">🔔 Mis notificaciones @if (contador.Exitoso && contador.Data!.Cantidad > 0) { <span class="badge bg-primary">@contador.Data!.Cantidad</span> }</a></li>
+                            MecaniCar360.Models.DTOs.ServiceResult<MecaniCar360.Services.ContadorNotificaciones>? contador = null;
+                            try { contador = await Notificaciones.ContarNoLeidasAsync(notificacionActor); } catch (Exception) { /* El inicio informa el fallo sin bloquear navegación. */ }
+                            <li class="nav-item"><a class="nav-link" asp-controller="Notificacion" asp-action="Index">🔔 Mis notificaciones @if (contador?.Exitoso == true && contador.Data!.Cantidad > 0) { <span class="badge bg-primary">@contador.Data!.Cantidad</span> }</a></li>
                         }
 </ul>
 
@@ -57,6 +59,9 @@
                                     <li><h2 class="dropdown-header">Configuración</h2></li>
                                     <li><a class="dropdown-item" asp-controller="PortalCliente" asp-action="MisDatos">Mis datos</a></li>
                                     <li><hr class="dropdown-divider" /></li>
+                                }
+                                @if (cuentaVisible.EsClienteHabilitado) {
+                                    <li><a class="dropdown-item" asp-controller="SeguridadCliente" asp-action="Cuenta">Seguridad de mi cuenta</a></li>
                                 }
                                 @if (cuentaVisible.PuedeGestionarPassword || cuentaVisible.PasswordLocal) {
                                     <li><h2 class="dropdown-header">Seguridad</h2></li>
@@ -114,6 +119,7 @@
             <details class="mc-nav-group">
                 <summary>Operaciones</summary>
                 <ul class="nav flex-column">
+                    <partial name="_AccesosInicio" model="cuentaVisible.EsClienteHabilitado" />
 @if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var turnoActor) && await Permisos.TienePermisoAsync(turnoActor, "TURNO_VER"))
                         {
                             <li class="nav-item">
@@ -157,11 +163,13 @@
                             </li>
                         }
 @if (usuarioFacturacionId > 0 &&
+                            await PermisosEfectivos.EsAdministradorAsync(usuarioFacturacionId) &&
                             await Permisos.TienePermisoAsync(usuarioFacturacionId, "PERSONA_VER") &&
                             await Permisos.TienePermisoAsync(usuarioFacturacionId, "USUARIO_VER"))
                         {
                             <li class="nav-item">
                                 <a class="nav-link" asp-controller="Usuario" asp-action="Administracion">Personas y cuentas</a>
+                                <a class="nav-link" asp-controller="ConfiguracionAgenda" asp-action="Index">Cupos de recepción</a>
                             </li>
 
                         }

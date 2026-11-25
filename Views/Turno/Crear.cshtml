@@ -1,4 +1,4 @@
-﻿@model MecaniCar360.Models.ViewModels.CrearTurnoViewModel
+@model MecaniCar360.Models.ViewModels.CrearTurnoViewModel
 @using MecaniCar360.Models.Enums
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisoService Permisos
@@ -7,6 +7,7 @@
 <header class="mc-page-header"><h2>Crear turno</h2></header>
 @{ int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
    var inmediata = await Permisos.TienePermisoAsync(actor, "INGRESO_REGISTRAR"); }
+<p>La reserva se confirma automáticamente. Este horario corresponde a la recepción del vehículo, no al inicio de la reparación.</p>
 <form asp-action="Crear" method="post" class="mc-form-panel">
 @Html.AntiForgeryToken()
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>

@@ -1,4 +1,4 @@
-﻿@model MecaniCar360.Models.Turno
+@model MecaniCar360.Models.Turno
 @using MecaniCar360.Models.Enums
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisoService Permisos
@@ -32,15 +32,15 @@ else if (abierto && await Permisos.TienePermisoAsync(usuarioId, "INGRESO_REGISTR
 <div class="card mb-3"><div class="card-body"><dl class="mc-facts">
 <dt>Fecha y hora</dt><dd>@Model.FechaInicio.ToString("dd/MM/yyyy HH:mm")</dd>
 <dt>Cliente</dt><dd>@Model.Cliente.Apellido, @Model.Cliente.Nombre</dd>
-<dt>Vehiculo previsto</dt><dd>@(Model.Vehiculo == null ? "No especificado" : $"{Model.Vehiculo.Patente} - {Model.Vehiculo.Marca.Nombre} {Model.Vehiculo.Modelo.Nombre}")</dd>
-<dt>Estado</dt><dd><span class="mc-state">@Model.Estado</span></dd><dt>Tipo</dt><dd>@Model.Tipo</dd>
+<dt>Vehiculo previsto</dt><dd>@(Model.Vehiculo == null ? "No especificado" : $"{Model.Vehiculo.Patente} - {Model.Vehiculo.MarcaVisible} {Model.Vehiculo.ModeloVisible}")</dd>
+<dt>Estado</dt><dd><span class="mc-state">@MecaniCar360.Helpers.PresentacionTurno.Estado(Model.Estado)</span></dd><dt>Tipo</dt><dd>@Model.Tipo</dd>
 <dt>Motivo</dt><dd>@Model.Motivo</dd><dt>Observaciones</dt><dd>@(Model.Observaciones ?? "—")</dd>
 <dt>Creado</dt><dd>@Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</dd>
 </dl></div></div>
 @if (Model.Estado == EstadoTurno.Pendiente && await Permisos.TienePermisoAsync(usuarioId, "TURNO_CONFIRMAR")) {
 <form asp-action="Confirmar" method="post" class="mb-3 mc-form-panel" onsubmit="return confirm('¿Confirmar turno?');">
 @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
-<button type="submit" class="btn btn-success">Confirmar</button></form>
+<button type="submit" class="btn btn-success">Confirmar turno histórico pendiente</button></form>
 }
 @if (abierto && Model.IngresoVehiculo == null && await Permisos.TienePermisoAsync(usuarioId, "TURNO_CANCELAR")) {
 <form asp-action="Cancelar" method="post" class="mb-3 mc-form-panel" onsubmit="return confirm('¿Cancelar turno?');">

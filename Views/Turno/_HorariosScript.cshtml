@@ -28,7 +28,7 @@
             const data = await response.json();
             if (!data.exitoso || !Array.isArray(data.horarios)) throw new Error();
             if (solicitud !== actual || inmediata?.checked) return;
-            data.horarios.forEach(h => horario.add(new Option(h.hora, h.valor)));
+            data.horarios.forEach(h => horario.add(new Option(`${h.hora} — ${h.cuposRestantes} cupo(s) disponible(s)`, h.valor)));
             if (data.horarios.some(h => h.valor === seleccionado)) horario.value = seleccionado;
             horario.disabled = false;
             aviso.textContent = data.horarios.length ? '' : 'No hay horarios disponibles.';

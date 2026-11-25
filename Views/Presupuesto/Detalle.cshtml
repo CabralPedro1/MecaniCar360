@@ -1,4 +1,4 @@
-﻿@model MecaniCar360.Models.Presupuesto
+@model MecaniCar360.Models.Presupuesto
 @using MecaniCar360.Models.Enums
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisoService Permisos
@@ -20,6 +20,7 @@
 {
     <div class="alert alert-warning" role="alert">@errorRepuestos</div>
 }
+@if (ViewData["AvisoCompatibilidad"] is string aviso) { <p role="status">@aviso</p> }
 @if (TempData["Ok"] != null) { <div class="alert alert-success">@TempData["Ok"]</div> }
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>
 <p>Cliente: @Model.OrdenTrabajo.IngresoVehiculo.Turno.Cliente.Nombre</p>
@@ -28,6 +29,9 @@
 @if (editar)
 {
     <h4>Agregar ítem</h4>
+    <p>Agregue uno o varios conceptos. Los ítems sin repuesto no afectan al inventario; pueden combinarse con repuestos del catálogo.</p>
+    <label for="buscar-compatible" class="form-label">Buscar repuesto compatible por nombre o SKU</label>
+    <input id="buscar-compatible" type="search" class="form-control mb-2" data-buscar-opciones="presupuesto-repuestoId" />
     <form asp-action="AgregarItem" method="post" class="row g-2 mc-form-panel mb-3">
         @Html.AntiForgeryToken()
         <input type="hidden" name="ordenTrabajoId" value="@Model.OrdenTrabajoId" />
@@ -35,7 +39,7 @@
         <div class="col-md-4"><label class="form-label" for="presupuesto-descripcion">Descripción</label><input name="descripcion" value="@Entrada("descripcion")" id="presupuesto-descripcion" class="form-control" required />@Html.ValidationMessage("descripcion", null, new { @class = "text-danger" })</div>
         <div class="col-md-2"><label class="form-label" for="presupuesto-cantidad">Cantidad</label><input name="cantidad" id="presupuesto-cantidad" type="number" min="1" value="@(Entrada("cantidad") ?? "1")" class="form-control" required />@Html.ValidationMessage("cantidad", null, new { @class = "text-danger" })</div>
         <div class="col-md-2"><label class="form-label" for="presupuesto-precioUnitario">Precio unitario</label><input name="precioUnitario" value="@Entrada("precioUnitario")" id="presupuesto-precioUnitario" type="number" min="0" step="0.01" class="form-control" required />@Html.ValidationMessage("precioUnitario", null, new { @class = "text-danger" })</div>
-        <div class="col-md-2"><label class="form-label" for="presupuesto-repuestoId">Repuesto opcional</label><select name="repuestoId" id="presupuesto-repuestoId" class="form-select"><option value="">Sin repuesto</option>
+        <div class="col-md-2"><label class="form-label" for="presupuesto-repuestoId">Repuesto compatible (opcional)</label><select name="repuestoId" id="presupuesto-repuestoId" class="form-select"><option value="">Sin repuesto</option>
             @foreach (var repuesto in repuestos)
             { <option value="@repuesto.Value" selected="@(Entrada("repuestoId") == repuesto.Value)">@repuesto.Text</option> }
         </select>@Html.ValidationMessage("repuestoId", null, new { @class = "text-danger" })</div>
@@ -106,3 +110,5 @@
 <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-secondary">Volver a la orden</a>
 
 </div>
+
+<script src="~/js/buscar-compatibles.js" asp-append-version="true" defer></script>

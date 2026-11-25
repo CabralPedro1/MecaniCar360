@@ -110,6 +110,59 @@ namespace MecaniCar360.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.ConfiguracionRecepcion", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CupoDiario")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ToleranciaMinutos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ZonaHoraria")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ConfiguracionRecepcion", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConfiguracionRecepcion_Cupo", "[CupoDiario] >= 0");
+
+                            t.HasCheckConstraint("CK_ConfiguracionRecepcion_Tolerancia", "[ToleranciaMinutos] BETWEEN 0 AND 1440");
+
+                            t.HasCheckConstraint("CK_ConfiguracionRecepcion_Unica", "[Id] = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CupoDiario = 24,
+                            ToleranciaMinutos = 30,
+                            ZonaHoraria = "Argentina Standard Time"
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CupoRecepcionFecha", b =>
+                {
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Cupo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Fecha");
+
+                    b.ToTable("CuposRecepcionFecha", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CuposRecepcionFecha_Cupo", "[Cupo] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.Diagnostico", b =>
                 {
                     b.Property<int>("Id")
@@ -1636,6 +1689,21 @@ namespace MecaniCar360.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.RepuestoModeloCompatible", b =>
+                {
+                    b.Property<int>("RepuestoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ModeloId")
+                        .HasColumnType("int");
+
+                    b.HasKey("RepuestoId", "ModeloId");
+
+                    b.HasIndex("ModeloId");
+
+                    b.ToTable("RepuestoModeloCompatible", (string)null);
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.Rol", b =>
                 {
                     b.Property<int>("Id")
@@ -1730,6 +1798,8 @@ namespace MecaniCar360.Migrations
                     b.HasIndex("CreadoPorUsuarioId");
 
                     b.HasIndex("VehiculoId");
+
+                    b.HasIndex("FechaInicio", "Estado");
 
                     b.ToTable("Turnos");
                 });
@@ -1856,11 +1926,19 @@ namespace MecaniCar360.Migrations
                     b.Property<int?>("Kilometraje")
                         .HasColumnType("int");
 
-                    b.Property<int>("MarcaId")
+                    b.Property<int?>("MarcaId")
                         .HasColumnType("int");
 
-                    b.Property<int>("ModeloId")
+                    b.Property<string>("MarcaManual")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("ModeloId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ModeloManual")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Motor")
                         .HasMaxLength(50)
@@ -1892,7 +1970,10 @@ namespace MecaniCar360.Migrations
                         .IsUnique()
                         .HasFilter("[Vin] IS NOT NULL");
 
-                    b.ToTable("Vehiculos");
+                    b.ToTable("Vehiculos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Vehiculos_ReferenciaCatalogoManual", "([MarcaId] IS NOT NULL AND [MarcaManual] IS NULL AND (([ModeloId] IS NOT NULL AND [ModeloManual] IS NULL) OR ([ModeloId] IS NULL AND [ModeloManual] IS NOT NULL AND LEN(LTRIM(RTRIM([ModeloManual]))) > 0))) OR ([MarcaId] IS NULL AND [ModeloId] IS NULL AND [MarcaManual] IS NOT NULL AND LEN(LTRIM(RTRIM([MarcaManual]))) > 0 AND [ModeloManual] IS NOT NULL AND LEN(LTRIM(RTRIM([ModeloManual]))) > 0)");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Auditoria", b =>
@@ -2519,6 +2600,25 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Repuesto");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.RepuestoModeloCompatible", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Modelo", "Modelo")
+                        .WithMany()
+                        .HasForeignKey("ModeloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Repuesto", "Repuesto")
+                        .WithMany()
+                        .HasForeignKey("RepuestoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Modelo");
+
+                    b.Navigation("Repuesto");
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.RolFamilia", b =>
                 {
                     b.HasOne("MecaniCar360.Models.Familia", "Familia")
@@ -2597,14 +2697,12 @@ namespace MecaniCar360.Migrations
                     b.HasOne("MecaniCar360.Models.Marca", "Marca")
                         .WithMany()
                         .HasForeignKey("MarcaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MecaniCar360.Models.Modelo", "Modelo")
                         .WithMany("Vehiculos")
                         .HasForeignKey("ModeloId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Marca");
 

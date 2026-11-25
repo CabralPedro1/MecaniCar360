@@ -1,4 +1,4 @@
-﻿@model IEnumerable<MecaniCar360.Models.OrdenTrabajo>
+@model IEnumerable<MecaniCar360.Models.OrdenTrabajo>
 
 @{
     ViewData["Title"] = "Órdenes de Trabajo";
@@ -70,8 +70,8 @@
                     </td>
 
                     <td>
-                        @item.IngresoVehiculo.Vehiculo.Marca.Nombre
-                        @item.IngresoVehiculo.Vehiculo.Modelo.Nombre
+                        @item.IngresoVehiculo.Vehiculo.MarcaVisible
+                        @item.IngresoVehiculo.Vehiculo.ModeloVisible
                     </td>
 
                     <td>
@@ -126,6 +126,7 @@
                                 break;
                         }
 
+                    <partial name="_SemaforoOrden" model="item" />
                     </td>
 
                     <td>

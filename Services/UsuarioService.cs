@@ -14,16 +14,18 @@ namespace MecaniCar360.Services
         private readonly AuditoriaService _auditoria;
         private readonly PermisoService _permisoService;
         private readonly EmailService _emailService;
+        private readonly IConfiguration _configuration;
 
         public UsuarioService(
             MecaniCarContext context,
             PermisoService permisoService,
-            EmailService emailService, AuditoriaService auditoria)
+            EmailService emailService, AuditoriaService auditoria, IConfiguration configuration)
         {
             _context = context;
             _auditoria = auditoria;
             _permisoService = permisoService;
             _emailService = emailService;
+            _configuration = configuration;
         }
 
         public async Task<ServiceResult<List<PersonaCuentaViewModel>>> ObtenerAdministracionAsync(int actorId, int? personaId = null)
@@ -488,8 +490,19 @@ namespace MecaniCar360.Services
             => _emailService.EnviarCorreoAsync(email, "Credenciales temporales MecaniCar360",
                 $"<p>Su usuario es <strong>{System.Net.WebUtility.HtmlEncode(username)}</strong>.</p>" +
                 $"<p>Su contraseña temporal es <strong>{System.Net.WebUtility.HtmlEncode(password)}</strong>.</p>" +
-                "<p>Deberá cambiarla en el primer ingreso.</p>");
+                "<p>Deberá cambiarla en el primer ingreso.</p>" + EnlaceIngreso());
 
+        private string EnlaceIngreso()
+        {
+            if (!Uri.TryCreate(_configuration["Invitaciones:UrlBase"], UriKind.Absolute, out var origen) ||
+                (origen.Scheme != Uri.UriSchemeHttps && origen.Scheme != Uri.UriSchemeHttp) ||
+                !string.IsNullOrEmpty(origen.UserInfo) || !string.IsNullOrEmpty(origen.Query) ||
+                !string.IsNullOrEmpty(origen.Fragment))
+                return string.Empty;
+
+            var ingreso = System.Net.WebUtility.HtmlEncode(new Uri(origen, "/Account/Login").AbsoluteUri);
+            return $"<p><a href=\"{ingreso}\">Ingresar a MecaniCar360</a>. Utilice este acceso también después de configurar su contraseña.</p>";
+        }
         internal static string GenerarContraseñaTemporal()
         {
             const string minusculas = "abcdefghijkmnopqrstuvwxyz";

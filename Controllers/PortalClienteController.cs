@@ -53,7 +53,10 @@ public sealed class PortalClienteController(
     {
         var r = await altaVehiculo.CatalogoAsync(Actor);
         if (!r.Exitoso) return Forbid();
-        ViewBag.Modelos = new SelectList(r.Data, "Id", "Nombre");
+        var marcas = await altaVehiculo.MarcasAsync(Actor);
+        if (!marcas.Exitoso) return Forbid();
+        ViewBag.Marcas = new SelectList(marcas.Data, "Id", "Nombre");
+        ViewBag.Modelos = new SelectList(Array.Empty<CatalogoModelo>(), "Id", "Nombre");
         return View(new VehiculoPropioNuevoViewModel());
     }
 
@@ -68,8 +71,19 @@ public sealed class PortalClienteController(
             if (r.Exitoso) { TempData["Ok"] = r.Mensaje; return RedirectToAction(nameof(MisVehiculos)); }
             ModelState.AddModelError("", r.Mensaje);
         }
-        ViewBag.Modelos = new SelectList(catalogo.Data, "Id", "Nombre", model.ModeloId);
+        var marcas = await altaVehiculo.MarcasAsync(Actor);
+        if (!marcas.Exitoso) return Forbid();
+        ViewBag.Marcas = new SelectList(marcas.Data, "Id", "Nombre", model.MarcaId);
+        ViewBag.Modelos = new SelectList(catalogo.Data!.Where(m => m.MarcaId == model.MarcaId), "Id", "Nombre", model.ModeloId);
         return View(model);
+    }
+
+    [HttpGet, Permiso("CLIENTE_VEHICULO_CREAR")]
+    public async Task<IActionResult> ModelosVehiculo(int marcaId)
+    {
+        var catalogo = await altaVehiculo.CatalogoAsync(Actor);
+        if (!catalogo.Exitoso) return Forbid();
+        return Json(catalogo.Data!.Where(m => m.MarcaId == marcaId).Select(m => new { id = m.Id, nombre = m.Nombre }));
     }
 
     [HttpGet, Permiso("CLIENTE_VEHICULO_VER")]
@@ -130,7 +144,7 @@ public sealed class PortalClienteController(
         var r = await vehiculos.ObtenerVehiculosPropiosAsync(Actor);
         if (!r.Exitoso) return false;
         ViewBag.Vehiculos = new SelectList(r.Data!.Select(v => new
-        { v.Id, Nombre = $"{v.Patente} — {v.Marca.Nombre} {v.Modelo.Nombre}" }), "Id", "Nombre", model.VehiculoId);
+        { v.Id, Nombre = $"{v.Patente} — {v.MarcaVisible} {v.ModeloVisible}" }), "Id", "Nombre", model.VehiculoId);
         return true;
     }
 

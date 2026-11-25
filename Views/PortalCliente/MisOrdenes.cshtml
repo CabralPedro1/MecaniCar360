@@ -10,8 +10,8 @@ else {
 <thead class="mc-table-heading"><tr><th scope="col">Orden</th><th scope="col">Vehículo</th><th scope="col">Inicio</th><th scope="col">Estado</th><th scope="col"></th></tr></thead>
 <tbody>@foreach (var o in Model) {
     var v = o.IngresoVehiculo.Vehiculo;
-    <tr><td>#@o.Id</td><td>@v.Patente — @v.Marca.Nombre @v.Modelo.Nombre</td><td>@o.FechaInicio.ToString("dd/MM/yyyy")</td>
-    <td><partial name="_EstadoOrden" model="o.EstadoActual" /></td><td><a asp-action="Orden" asp-route-id="@o.Id" class="btn btn-sm btn-outline-primary">Ver detalle</a></td></tr>
+    <tr><td>#@o.Id</td><td>@v.Patente — @v.MarcaVisible @v.ModeloVisible</td><td>@o.FechaInicio.ToString("dd/MM/yyyy")</td>
+    <td><partial name="_EstadoOrden" model="o.EstadoActual" /><partial name="_SemaforoOrden" model="o" /></td><td><a asp-action="Orden" asp-route-id="@o.Id" class="btn btn-sm btn-outline-primary">Ver detalle</a></td></tr>
 }</tbody></table></div>
 }
 </div>

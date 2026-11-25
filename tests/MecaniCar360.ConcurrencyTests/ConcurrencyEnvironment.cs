@@ -24,7 +24,7 @@ public sealed class SqlConcurrencyTheoryAttribute : TheoryAttribute
     }
 }
 
-public sealed class ConcurrencyEnvironment
+public sealed class ConcurrencyEnvironment(string? requiredPurpose = null)
 {
     private static readonly SemaphoreSlim ClaimLock = new(1,1);
     private static string? claimedRun;
@@ -45,6 +45,13 @@ public sealed class ConcurrencyEnvironment
             await Guard.CheckRunnerAsync((SqlConnection)db.Database.GetDbConnection());
             if (db.Database.HasPendingModelChanges() || (await db.Database.GetPendingMigrationsAsync()).Any())
                 throw new InvalidOperationException("Prepared schema does not match current code.");
+            if (requiredPurpose != null)
+            {
+                using var purpose = db.Database.GetDbConnection().CreateCommand();
+                purpose.CommandText = "SELECT CONVERT(nvarchar(128),value) FROM sys.extended_properties WHERE class=0 AND name=N'MC360_Concurrency_Purpose'";
+                if (!string.Equals(Convert.ToString(await purpose.ExecuteScalarAsync()), requiredPurpose, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Prepared campaign purpose mismatch; claim not consumed.");
+            }
             await ClaimLock.WaitAsync();
             try
             {
@@ -126,8 +133,14 @@ public sealed class ActorContext : IAsyncDisposable
     private readonly ServiceProvider provider;
     public SeguridadClienteService Seguridad => provider.GetRequiredService<SeguridadClienteService>();
     public InvitacionClienteService Invitaciones => provider.GetRequiredService<InvitacionClienteService>();
+    public MarcaService Marcas => provider.GetRequiredService<MarcaService>();
+    public ModeloService Modelos => provider.GetRequiredService<ModeloService>();
+    public VehiculoService Vehiculos => provider.GetRequiredService<VehiculoService>();
+    public PresupuestoService Presupuestos => provider.GetRequiredService<PresupuestoService>();
+    public FacturaService Facturas => provider.GetRequiredService<FacturaService>();
     public StockService Stock => provider.GetRequiredService<StockService>();
     public DiagnosticoService Diagnosticos => provider.GetRequiredService<DiagnosticoService>();
+    public RecepcionAgendaService AgendaRecepcion => provider.GetRequiredService<RecepcionAgendaService>();
     public TurnoService Turnos => provider.GetRequiredService<TurnoService>();
     public OrdenTrabajoService Ordenes => provider.GetRequiredService<OrdenTrabajoService>();
     public IngresoVehiculoService Recepcion => provider.GetRequiredService<IngresoVehiculoService>();
@@ -139,7 +152,7 @@ public sealed class ActorContext : IAsyncDisposable
             new[] { new Claim(ClaimTypes.NameIdentifier, actor.ToString()) }, "IsolatedFixture")) } };
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
             ["Invitaciones:UrlBase"]="https://fixture.example.invalid",
-            ["ConfiguracionTaller:TurnosPorFranja"]="2", ["ConfiguracionTaller:DuracionFranjaTurnoMinutos"]="30",
+            ["ConfiguracionTaller:TurnosPorFranja"]="2", ["ConfiguracionTaller:DuracionFranjaTurnoMinutos"]="45",
             ["ConfiguracionTaller:HoraApertura"]="08:00", ["ConfiguracionTaller:HoraCierre"]="18:00"
         }).Build();
         provider = new ServiceCollection().AddLogging(b => b.AddProvider(avisos)).AddSingleton(db).AddSingleton<IHttpContextAccessor>(accessor)
@@ -148,8 +161,10 @@ public sealed class ActorContext : IAsyncDisposable
             .AddTransient<IdentidadClienteService>().AddTransient<ClienteHabilitadoService>()
             .AddTransient<SeguridadClienteService>().AddTransient<InvitacionClienteService>()
             .AddSingleton<IConfiguration>(config).AddTransient<PermisoService>().AddTransient<AuditoriaService>()
-            .AddTransient<StockService>().AddTransient<NotificacionService>().AddTransient<AgendaService>().AddTransient<VehiculoService>()
+            .AddTransient<RecepcionAgendaService>().AddTransient<StockService>().AddTransient<NotificacionService>().AddTransient<AgendaService>().AddTransient<VehiculoService>()
             .AddTransient<DominioVehicularService>().AddTransient<TurnoService>().AddTransient<OrdenTrabajoService>()
+            .AddTransient<MecaniCar360.Patterns.Observer.OrdenSubject>()
+            .AddTransient<PresupuestoService>().AddTransient<FacturaService>().AddTransient<MarcaService>().AddTransient<ModeloService>()
             .AddTransient<OrdenStateService>().AddTransient<DiagnosticoService>().AddTransient<IngresoVehiculoService>()
             .BuildServiceProvider();
     }

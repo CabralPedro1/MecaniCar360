@@ -58,7 +58,7 @@ namespace MecaniCar360.Services
 
             var ordenes =
                 await _context.OrdenesTrabajo
-                    .AsNoTracking()
+                    .AsNoTracking().Include(o => o.HistorialEstados)
                     .Include(o => o.IngresoVehiculo)
                         .ThenInclude(i => i.Vehiculo)
                             .ThenInclude(v => v!.Marca)
@@ -160,7 +160,7 @@ namespace MecaniCar360.Services
 
             var ordenes =
                 await _context.OrdenesTrabajo
-                    .AsNoTracking()
+                    .AsNoTracking().Include(o => o.HistorialEstados)
 
                     .Include(o => o.IngresoVehiculo)
                         .ThenInclude(i => i.Vehiculo)
@@ -238,7 +238,7 @@ namespace MecaniCar360.Services
 
             var ordenes =
                 await _context.OrdenesTrabajo
-                    .AsNoTracking()
+                    .AsNoTracking().Include(o => o.HistorialEstados)
 
                     .Include(o => o.IngresoVehiculo)
                         .ThenInclude(i => i.Vehiculo)
@@ -985,7 +985,7 @@ namespace MecaniCar360.Services
         {
             var usuario = await ObtenerUsuarioAutorizadoAsync(usuarioSolicitanteId, "CLIENTE_ORDEN_VER");
             if (usuario == null) return ServiceResult<List<OrdenTrabajo>>.Error("Acceso denegado.");
-            var ordenes = await _context.OrdenesTrabajo.AsNoTracking()
+            var ordenes = await _context.OrdenesTrabajo.AsNoTracking().Include(o => o.HistorialEstados)
                 .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Vehiculo).ThenInclude(v => v.Marca)
                 .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Vehiculo).ThenInclude(v => v.Modelo)
                 .Where(o => o.IngresoVehiculo.Turno.ClienteId == usuario.PersonaId)
@@ -997,7 +997,7 @@ namespace MecaniCar360.Services
         {
             var usuario = await ObtenerUsuarioAutorizadoAsync(usuarioSolicitanteId, "CLIENTE_ORDEN_VER");
             if (usuario == null) return ServiceResult<OrdenTrabajo>.Error("Acceso denegado.");
-            var orden = await _context.OrdenesTrabajo.AsNoTracking()
+            var orden = await _context.OrdenesTrabajo.AsNoTracking().Include(o => o.HistorialEstados)
                 .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Vehiculo).ThenInclude(v => v.Marca)
                 .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Vehiculo).ThenInclude(v => v.Modelo)
                 .FirstOrDefaultAsync(o =>

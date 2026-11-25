@@ -1,0 +1,12 @@
+{
+  "name": "mecanicar360-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:config": "node --test config-tests/*.test.mjs",
+    "discover": "playwright test --list"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

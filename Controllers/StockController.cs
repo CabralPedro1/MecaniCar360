@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Data;
+using MecaniCar360.Data;
 using MecaniCar360.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using MecaniCar360.Attributes;
@@ -66,7 +66,8 @@ namespace MecaniCar360.Controllers
 
             var puedeMover = await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_MOVIMIENTO");
             ViewData["PuedeMover"] = puedeMover && resultado.Data!.Activo;
-            ViewData["PuedeModificar"] = await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_MODIFICAR");
+            ViewData["PuedeAdministrarProveedores"] = await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_MODIFICAR");
+            ViewData["PuedeModificar"] = await _permisos.EsAdministradorAsync(SolicitanteId()) && await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_MODIFICAR");
             var ordenes = new List<SelectListItem>();
             var lotes = new List<SelectListItem>();
             if (puedeMover && resultado.Data!.Activo)
@@ -246,6 +247,7 @@ namespace MecaniCar360.Controllers
         // CREAR
         // ======================================
 
+        [AdminEfectivo]
         [Permiso("STOCK_CREAR")]
         public async Task<IActionResult> Crear()
         {
@@ -256,6 +258,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         [Permiso("STOCK_CREAR")]
         public async Task<IActionResult> Crear([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,PrecioVenta,StockMinimo,StockActual")] Repuesto repuesto)
         {
@@ -285,6 +288,7 @@ namespace MecaniCar360.Controllers
         // EDITAR
         // ======================================
 
+        [AdminEfectivo]
         [Permiso("STOCK_MODIFICAR")]
         public async Task<IActionResult> Editar(int id)
         {
@@ -300,6 +304,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         [Permiso("STOCK_MODIFICAR")]
         public async Task<IActionResult> Editar([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,PrecioVenta,StockMinimo")] Repuesto repuesto)
         {
@@ -331,6 +336,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [AdminEfectivo]
         [Permiso("STOCK_MODIFICAR")]
         public async Task<IActionResult> CambiarEstado(int id)
         {
@@ -539,6 +545,23 @@ namespace MecaniCar360.Controllers
                 "Id",
                 "Nombre");
         }
+        [HttpGet, AdminEfectivo, Permiso("STOCK_MODIFICAR")]
+        public async Task<IActionResult> Compatibilidades(int id)
+        {
+            var resultado = await _service.ObtenerCompatibilidadesAsync(id, SolicitanteId());
+            if (!resultado.Exitoso) return Forbid();
+            return View(resultado.Data);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, AdminEfectivo, Permiso("STOCK_MODIFICAR")]
+        public async Task<IActionResult> CambiarCompatibilidad(int repuestoId, int modeloId, bool agregar)
+        {
+            if (!ModelState.IsValid) return BadRequest();
+            var resultado = await _service.CambiarCompatibilidadAsync(repuestoId, modeloId, agregar, SolicitanteId());
+            TempData[resultado.Exitoso ? "Ok" : "Error"] = resultado.Mensaje;
+            return RedirectToAction(nameof(Compatibilidades), new { id = repuestoId });
+        }
+
         private int SolicitanteId() => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
     }
 }

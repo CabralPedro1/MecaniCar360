@@ -1,4 +1,4 @@
-﻿@model MecaniCar360.Models.ViewModels.RegistrarIngresoViewModel
+@model MecaniCar360.Models.ViewModels.RegistrarIngresoViewModel
 @using MecaniCar360.Models.Enums
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisoService Permisos
@@ -40,7 +40,7 @@
         <select asp-for="VehiculoId" class="form-select">
             <option value="">Seleccione vehiculo</option>
             @foreach (var v in Model.Vehiculos) {
-                <option value="@v.Id" data-km="@v.Kilometraje">@v.Marca.Nombre @v.Modelo.Nombre - @v.Patente</option>
+                <option value="@v.Id" data-km="@v.Kilometraje">@v.MarcaVisible @v.ModeloVisible - @v.Patente</option>
             }
         </select><span asp-validation-for="VehiculoId" class="text-danger"></span>
         @if (Model.Vehiculos.Count == 0) { <p>No hay vehiculos activos con titularidad vigente. Registre uno para continuar.</p> }

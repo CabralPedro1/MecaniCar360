@@ -57,6 +57,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para consultar turnos.");
             }
 
+            await _agendaService.ActualizarAusenciasAsync();
             var turnos = await ConsultarConDetalle()
                 .OrderBy(t => t.FechaInicio)
                 .ToListAsync();
@@ -77,6 +78,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para consultar turnos.");
             }
 
+            await _agendaService.ActualizarAusenciasAsync();
             return await ObtenerPorIdInternoAsync(id);
         }
 
@@ -151,6 +153,7 @@ namespace MecaniCar360.Services
         private async Task<List<Turno>> ObtenerTurnosDePersonaInternoAsync(
             int personaId)
         {
+            await _agendaService.ActualizarAusenciasAsync();
             return await ConsultarConVehiculo()
                 .Where(t => t.ClienteId == personaId)
                 .OrderByDescending(t => t.FechaInicio)
@@ -161,6 +164,7 @@ namespace MecaniCar360.Services
             int personaId,
             int turnoId)
         {
+            await _agendaService.ActualizarAusenciasAsync();
             return await ConsultarConDetalle()
                 .FirstOrDefaultAsync(t =>
                     t.Id == turnoId &&
@@ -180,6 +184,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para consultar turnos.");
             }
 
+            await _agendaService.ActualizarAusenciasAsync();
             var desde = fecha.Date;
             var hasta = desde.AddDays(1);
 
@@ -346,13 +351,13 @@ namespace MecaniCar360.Services
             // confirmar reservas basadas en lecturas anteriores a otra alta.
             await using var transaction = await _context.Database.BeginTransactionAsync();
 
+            await _agendaService.ActualizarAusenciasAsync();
             var tieneTurnoActivo = vehiculoId.HasValue && await _context.Turnos
                 .AnyAsync(t =>
                     t.VehiculoId == vehiculoId.Value &&
                     t.Estado != EstadoTurno.Cancelado &&
                     t.Estado != EstadoTurno.ClienteAusente &&
-                    t.Estado != EstadoTurno.Finalizado &&
-                    t.FechaInicio >= DateTime.Now);
+                    t.Estado != EstadoTurno.Finalizado);
 
             if (tieneTurnoActivo)
             {
@@ -365,11 +370,10 @@ namespace MecaniCar360.Services
             // DISPONIBILIDAD
             // ---------------------------------
 
-            if (!atencionInmediata)
-            {
-                var disponibilidad = await _agendaService.ValidarDisponibilidadAsync(fechaEfectiva);
-                if (!disponibilidad.Exitoso) return disponibilidad;
-            }
+            var disponibilidad = atencionInmediata
+                ? await _agendaService.ValidarAtencionInmediataAsync(fechaEfectiva)
+                : await _agendaService.ValidarDisponibilidadAsync(fechaEfectiva);
+            if (!disponibilidad.Exitoso) return disponibilidad;
 
 
             // ---------------------------------
@@ -383,7 +387,7 @@ namespace MecaniCar360.Services
                 Tipo = tipo,
                 Motivo = motivo.Trim(),
                 FechaInicio = fechaEfectiva,
-                Estado = EstadoTurno.Pendiente,
+                Estado = EstadoTurno.Confirmado,
                 FechaCreacion = DateTime.Now,
                 CreadoPorUsuarioId = usuarioId,
                 Observaciones =
@@ -405,7 +409,7 @@ namespace MecaniCar360.Services
                 new TurnoEstadoHistorial
                 {
                     TurnoId = turno.Id,
-                    Estado = EstadoTurno.Pendiente,
+                    Estado = EstadoTurno.Confirmado,
                     FechaCambio = DateTime.Now,
                     UsuarioId = usuarioId,
                     Observaciones = "Turno creado."
@@ -646,6 +650,8 @@ namespace MecaniCar360.Services
                     "No se puede marcar como ausente antes del horario del turno.");
             }
 
+            if (await _context.IngresosVehiculo.AnyAsync(i => i.TurnoId == turno.Id))
+                return ServiceResult.Error("El vehículo ya fue recepcionado.");
             turno.Estado = EstadoTurno.ClienteAusente;
 
             _context.TurnoEstados.Add(
@@ -687,6 +693,7 @@ namespace MecaniCar360.Services
             await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             try
             {
+                await _agendaService.ActualizarAusenciasAsync();
                 var turno = await _context.Turnos.FromSqlInterpolated(
                     $"SELECT * FROM [Turnos] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {turnoId}").FirstOrDefaultAsync();
                 if (turno != null)
@@ -725,6 +732,9 @@ namespace MecaniCar360.Services
                 // VALIDAR NUEVO HORARIO
                 // ---------------------------------
 
+                if (turno.VehiculoId.HasValue && await _context.Turnos.AnyAsync(t => t.Id != turno.Id &&
+                    t.VehiculoId == turno.VehiculoId && (t.Estado == EstadoTurno.Pendiente || t.Estado == EstadoTurno.Confirmado)))
+                    return ServiceResult.Error("El vehículo ya posee un turno activo.");
                 var disponibilidad =
                     await _agendaService.ValidarDisponibilidadAsync(
                         nuevaFechaInicio,

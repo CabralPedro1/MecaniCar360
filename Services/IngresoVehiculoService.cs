@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
@@ -105,6 +105,7 @@ namespace MecaniCar360.Services
             if (!await TienePermisoAsync(usuarioSolicitanteId, "INGRESO_REGISTRAR"))
                 return ServiceResult<RegistrarIngresoViewModel>.Error("No tiene permisos para registrar ingresos.");
 
+            await new RecepcionAgendaService(_context, _permisoService).ActualizarAusenciasAsync();
             var turno = await _context.Turnos.AsNoTracking()
                 .Include(t => t.Cliente)
                 .Include(t => t.Vehiculo)
@@ -113,13 +114,7 @@ namespace MecaniCar360.Services
             if (turno == null)
                 return ServiceResult<RegistrarIngresoViewModel>.Error("Turno no encontrado.");
 
-            var vehiculos = await _context.DominiosVehiculares.AsNoTracking()
-                .Where(d => d.PersonaId == turno.ClienteId && d.FechaHasta == null && d.Vehiculo.Activo)
-                .Select(d => d.Vehiculo)
-                .Include(v => v.Marca)
-                .Include(v => v.Modelo)
-                .OrderBy(v => v.Patente)
-                .ToListAsync();
+            var vehiculos = await VehiculosParaRegistro(turno.ClienteId).ToListAsync();
 
             return ServiceResult<RegistrarIngresoViewModel>.Ok(new RegistrarIngresoViewModel
             {
@@ -133,6 +128,15 @@ namespace MecaniCar360.Services
             });
         }
 
+
+        // La raiz debe seguir siendo una entidad para cargar Marca y Modelo.
+        private IQueryable<Vehiculo> VehiculosParaRegistro(int clienteId) =>
+            _context.Vehiculos.AsNoTracking()
+                .Where(v => v.Activo && v.DominiosVehiculares.Any(d =>
+                    d.PersonaId == clienteId && d.FechaHasta == null))
+                .Include(v => v.Marca)
+                .Include(v => v.Modelo)
+                .OrderBy(v => v.Patente);
 
         // =====================================
         // REGISTRAR INGRESO + CREAR ORDEN
@@ -159,6 +163,7 @@ namespace MecaniCar360.Services
 
             try
             {
+                await new RecepcionAgendaService(_context, _permisoService).ActualizarAusenciasAsync();
                 // =====================================
                 // BUSCAR TURNO
                 // =====================================
@@ -271,7 +276,7 @@ namespace MecaniCar360.Services
                     ClienteNombreSnapshot = $"{turno.Cliente.Nombre} {turno.Cliente.Apellido}".Trim(),
                     ClienteDniSnapshot = dniCliente.Trim(),
                     VehiculoPatenteSnapshot = vehiculo.Patente.Trim(),
-                    VehiculoDescripcionSnapshot = $"{vehiculo.Marca.Nombre} {vehiculo.Modelo.Nombre} {vehiculo.Anio}".Trim(),
+                    VehiculoDescripcionSnapshot = MecaniCar360.Helpers.ReferenciaVehiculo.DescripcionRecepcion(vehiculo),
                     Kilometraje = model.Kilometraje!.Value,
                     NivelCombustible = model.NivelCombustible!.Value,
                     EstadoExterior = model.EstadoExterior!.Value,

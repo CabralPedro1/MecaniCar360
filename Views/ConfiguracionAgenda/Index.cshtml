@@ -1,0 +1,38 @@
+@model MecaniCar360.Models.ViewModels.ConfiguracionAgendaViewModel
+@{ ViewData["Title"] = "Cupos de recepción"; }
+<div class="mc-components">
+<header class="mc-page-header"><h1>Cupos de recepción</h1></header>
+<partial name="_Mensajes" />
+<p>Los turnos reservan la entrega del vehículo al taller, no el comienzo de la reparación. Los horarios mantienen también su capacidad por franja.</p>
+<div class="row g-3 mb-3">
+<div class="col-sm-3">Trabajo técnico pendiente: <strong>@Model.Pendientes</strong></div>
+<div class="col-sm-3">Reparación terminada: <strong>@Model.Finalizados</strong></div>
+<div class="col-sm-3">Rechazados por resolver: <strong>@Model.Rechazados</strong></div>
+<div class="col-sm-3">Físicamente presentes: <strong>@Model.Presentes</strong></div>
+</div>
+<p>Estos indicadores no bloquean fechas. Una reparación terminada todavía requiere validar factura, pagos y condiciones de entrega.</p>
+<form asp-action="Guardar" method="post" class="mc-form-panel mb-4">
+@Html.AntiForgeryToken()
+<div asp-validation-summary="ModelOnly" class="text-danger"></div>
+<label asp-for="CupoDiario" class="form-label">Cupo diario predeterminado</label><input asp-for="CupoDiario" class="form-control" min="0" /><span asp-validation-for="CupoDiario"></span>
+<label asp-for="ToleranciaMinutos" class="form-label">Tolerancia de ausencia (minutos)</label><input asp-for="ToleranciaMinutos" class="form-control" min="0" max="1440" /><span asp-validation-for="ToleranciaMinutos"></span>
+<p>Los cambios se aplican a las reservas existentes sin cancelarlas. Reducir la tolerancia puede marcar ausentes los turnos ya vencidos en la próxima revisión.</p>
+<button class="btn btn-primary" type="submit">Guardar configuración</button>
+</form>
+<h2>Excepción por fecha</h2>
+<form asp-action="Index" method="get" class="mc-toolbar"><label for="consultarFecha">Fecha a consultar</label><input id="consultarFecha" name="fecha" type="date" value="@Model.Fecha.ToString("yyyy-MM-dd")" required /><button class="btn btn-secondary">Consultar</button></form>
+<p>Ocupación del @Model.Fecha.ToString("dd/MM/yyyy"): @Model.Ocupados / @Model.CupoFecha cupos.</p>
+@if (Model.Ocupados > Model.CupoFecha) { <p class="alert alert-warning">Las reservas superan el límite. Se conservan todas; no se admiten nuevas reservas.</p> }
+<form asp-action="Excepcion" method="post" class="mc-form-panel mb-3">
+@Html.AntiForgeryToken()
+<label for="excepcionFecha">Fecha</label><input id="excepcionFecha" name="fecha" type="date" value="@Model.Fecha.ToString("yyyy-MM-dd")" required />
+<label for="excepcionCupo">Cupo (0 bloquea nuevas reservas)</label><input id="excepcionCupo" name="cupo" type="number" min="0" value="@Model.CupoFecha" required />
+<button class="btn btn-primary">Guardar excepción</button>
+</form>
+<div class="table-responsive"><table class="table"><thead><tr><th>Fecha</th><th>Cupo</th><th>Acción</th></tr></thead><tbody>
+@foreach (var e in Model.Excepciones) {
+<tr><td>@e.Fecha.ToString("dd/MM/yyyy")</td><td>@e.Cupo</td><td><form asp-action="Excepcion" method="post">@Html.AntiForgeryToken()<input type="hidden" name="fecha" value="@e.Fecha.ToString("yyyy-MM-dd")" /><input type="hidden" name="eliminar" value="true" /><button class="btn btn-outline-secondary">Volver al predeterminado</button></form></td></tr>
+}
+</tbody></table></div>
+<a asp-controller="Turno" asp-action="Agenda" class="btn btn-secondary">Volver a agenda</a>
+</div>

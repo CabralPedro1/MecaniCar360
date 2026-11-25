@@ -14,8 +14,8 @@ else {
 <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-striped mc-table">
 <thead class="mc-table-heading"><tr><th scope="col">Fecha y hora</th><th scope="col">Vehículo previsto</th><th scope="col">Motivo</th><th scope="col">Estado</th><th scope="col"></th></tr></thead>
 <tbody>@foreach (var t in Model) {
-<tr><td>@t.FechaInicio.ToString("dd/MM/yyyy HH:mm")</td><td>@(t.Vehiculo == null ? "Sin especificar" : $"{t.Vehiculo.Patente} — {t.Vehiculo.Marca.Nombre} {t.Vehiculo.Modelo.Nombre}")</td>
-<td>@t.Motivo</td><td>@(t.Estado == MecaniCar360.Models.Enums.EstadoTurno.ClienteAusente ? "Cliente ausente" : t.Estado.ToString())</td><td><a asp-action="Turno" asp-route-id="@t.Id" class="btn btn-sm btn-outline-primary">Ver detalle</a></td></tr>
+<tr><td>@t.FechaInicio.ToString("dd/MM/yyyy HH:mm")</td><td>@(t.Vehiculo == null ? "Sin especificar" : $"{t.Vehiculo.Patente} — {t.Vehiculo.MarcaVisible} {t.Vehiculo.ModeloVisible}")</td>
+<td>@t.Motivo</td><td>@MecaniCar360.Helpers.PresentacionTurno.Estado(t.Estado)</td><td><a asp-action="Turno" asp-route-id="@t.Id" class="btn btn-sm btn-outline-primary">Ver detalle</a></td></tr>
 }</tbody></table></div>
 }
 </div>

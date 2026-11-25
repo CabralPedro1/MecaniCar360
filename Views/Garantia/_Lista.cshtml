@@ -7,7 +7,7 @@
 <thead class="mc-table-heading"><tr><th scope="col">Garantía / OT</th><th scope="col">Vehículo</th>@if (!propia) { <th scope="col">Cliente</th> }<th scope="col">Inicio</th><th scope="col">Fin</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
 <tbody>@foreach (var fila in Model) {
     var g = fila.Garantia; var ingreso = g.OrdenTrabajo.IngresoVehiculo; var v = ingreso.Vehiculo;
-    <tr><td>#@g.Id / OT #@g.OrdenTrabajoId</td><td>@v.Patente — @v.Marca.Nombre @v.Modelo.Nombre</td>
+    <tr><td>#@g.Id / OT #@g.OrdenTrabajoId</td><td>@v.Patente — @v.MarcaVisible @v.ModeloVisible</td>
     @if (!propia) { <td>@ingreso.Turno.Cliente.Nombre @ingreso.Turno.Cliente.Apellido</td> }
     <td>@g.FechaInicio.ToString("dd/MM/yyyy")</td><td>@g.FechaFin.ToString("dd/MM/yyyy")</td><td>@fila.Estado</td>
     <td><a asp-action="@(propia ? "DetallePropio" : "Detalle")" asp-route-id="@g.Id" class="btn btn-sm btn-outline-primary">Ver detalle</a></td></tr>

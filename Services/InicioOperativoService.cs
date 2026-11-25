@@ -12,7 +12,7 @@ public sealed class InicioOperativoService(PermisoService permisos, TurnoService
     {
         var patente = area switch { "Caja" => "TURNO_VER", "Mecanico" => "ORDEN_MODIFICAR", "Stock" => "STOCK_VER", _ => "" };
         if (patente == "" || !await permisos.TienePermisoAsync(actor, patente)) return null;
-        var model = new InicioOperativoViewModel { Titulo = area switch { "Caja" => "Mostrador y caja", "Mecanico" => "Mi trabajo en el taller", _ => "Inventario y abastecimiento" } };
+        var model = new InicioOperativoViewModel { EsCaja = area == "Caja", Titulo = area switch { "Caja" => "Mostrador y caja", "Mecanico" => "Mi trabajo en el taller", _ => "Inventario y abastecimiento" } };
         async Task Acceso(string capacidad, string texto, string controller, string action = "Index")
         {
             if (await permisos.TienePermisoAsync(actor, capacidad)) model.Accesos.Add(new(texto, controller, action));

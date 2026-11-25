@@ -41,7 +41,8 @@ namespace MecaniCar360.Services
         public async Task<ServiceResult<ClientesOperativosViewModel>> ObtenerClientesOperativosAsync(
             int usuarioSolicitanteId, string? busqueda)
         {
-            if (!await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "PERSONA_VER"))
+            if ((!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) && !await _permisoService.EsCajaAsync(usuarioSolicitanteId)) ||
+                !await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "PERSONA_VER"))
                 return ServiceResult<ClientesOperativosViewModel>.Error("Acceso denegado.");
 
             var consulta = ClientesOperativos();
@@ -50,20 +51,21 @@ namespace MecaniCar360.Services
                 consulta = consulta.Where(p =>
                     ((p.Nombre ?? "") + " " + (p.Apellido ?? "")).Contains(texto) ||
                     ((p.Apellido ?? "") + " " + (p.Nombre ?? "")).Contains(texto) ||
-                    (p.Dni ?? "").Contains(texto) || (p.Email ?? "").Contains(texto) ||
-                    (p.Telefono ?? "").Contains(texto));
+                    (p.Dni ?? "").Contains(texto));
 
             return ServiceResult<ClientesOperativosViewModel>.Ok(new ClientesOperativosViewModel
             {
                 Busqueda = texto,
-                Clientes = await consulta.OrderBy(p => p.Apellido).ThenBy(p => p.Nombre).ThenBy(p => p.Id).ToListAsync()
+                Clientes = await consulta.OrderBy(p => p.Apellido).ThenBy(p => p.Nombre).ThenBy(p => p.Id)
+                    .Select(p => new ClienteOperativoViewModel { Id = p.Id, Nombre = p.Nombre, Apellido = p.Apellido, Dni = p.Dni, Activo = p.Activo }).ToListAsync()
             });
         }
 
         public async Task<ServiceResult<ClienteDetalleOperativoViewModel>> ObtenerClienteOperativoAsync(
             int id, int usuarioSolicitanteId)
         {
-            if (!await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "PERSONA_VER"))
+            if ((!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) && !await _permisoService.EsCajaAsync(usuarioSolicitanteId)) ||
+                !await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "PERSONA_VER"))
                 return ServiceResult<ClienteDetalleOperativoViewModel>.Error("Acceso denegado.");
 
             var cliente = await ClientesOperativos().SingleOrDefaultAsync(p => p.Id == id);
@@ -73,6 +75,7 @@ namespace MecaniCar360.Services
             var vm = new ClienteDetalleOperativoViewModel
             {
                 Cliente = cliente,
+                PuedeRegistrarVehiculo = cliente.Activo && await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "VEHICULO_CREAR"),
                 PuedeVerVehiculos = await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "VEHICULO_VER")
             };
             if (vm.PuedeVerVehiculos)
@@ -81,7 +84,7 @@ namespace MecaniCar360.Services
                     .OrderBy(v => v.Patente)
                     .Select(v => new VehiculoClienteOperativoViewModel
                     {
-                        Patente = v.Patente, Marca = v.Marca.Nombre, Modelo = v.Modelo.Nombre,
+                        Patente = v.Patente, Marca = v.MarcaId.HasValue ? v.Marca!.Nombre : v.MarcaManual!, Modelo = v.ModeloId.HasValue ? v.Modelo!.Nombre : v.ModeloManual!,
                         Anio = v.Anio, Color = v.Color, Activo = v.Activo
                     }).ToListAsync();
 
@@ -91,6 +94,9 @@ namespace MecaniCar360.Services
         public async Task<ServiceResult<List<Persona>>> ObtenerTodasAsync(
             int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult<List<Persona>>.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.TienePermisoAsync(
                 usuarioSolicitanteId,
                 "PERSONA_VER"))
@@ -112,6 +118,9 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult<List<Persona>>> ObtenerActivasAsync(int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult<List<Persona>>.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "PERSONA_VER")) return ServiceResult<List<Persona>>.Error("Acceso denegado.");
 
             var personas = await _context.Personas
@@ -130,6 +139,9 @@ namespace MecaniCar360.Services
             int id,
             int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult<Persona>.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.TienePermisoAsync(
                 usuarioSolicitanteId,
                 "PERSONA_VER"))
@@ -151,6 +163,9 @@ namespace MecaniCar360.Services
             int id,
             int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult<Persona>.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.TienePermisoAsync(
                 usuarioSolicitanteId,
                 "PERSONA_MODIFICAR"))
@@ -172,6 +187,9 @@ namespace MecaniCar360.Services
         public async Task<ServiceResult<Persona>> ObtenerPorDniAsync(
             string dni, int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult<Persona>.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "PERSONA_VER")) return ServiceResult<Persona>.Error("Acceso denegado.");
 
             var persona = await ObtenerPersonaPorDniAsync(dni);
@@ -228,6 +246,9 @@ namespace MecaniCar360.Services
             Persona persona,
             int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.TienePermisoAsync(
                 usuarioSolicitanteId,
                 "PERSONA_CREAR"))
@@ -276,6 +297,9 @@ namespace MecaniCar360.Services
             Persona persona,
             int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) &&
                 await _context.PersonaRoles.AnyAsync(pr => pr.PersonaId == persona.Id && pr.FechaBaja == null && pr.Rol.Nombre == RolesSistema.ADMIN))
                 return ServiceResult.Error("Sólo ADMIN puede administrar esta persona.");
@@ -367,6 +391,9 @@ namespace MecaniCar360.Services
             int id,
             int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) &&
                 await _context.PersonaRoles.AnyAsync(pr => pr.PersonaId == id && pr.FechaBaja == null && pr.Rol.Nombre == RolesSistema.ADMIN))
                 return ServiceResult.Error("Sólo ADMIN puede administrar esta persona.");
@@ -403,6 +430,9 @@ namespace MecaniCar360.Services
             int id,
             int usuarioSolicitanteId)
         {
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult.Error("Acceso reservado a la administración.");
+
             if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) &&
                 await _context.PersonaRoles.AnyAsync(pr => pr.PersonaId == id && pr.FechaBaja == null && pr.Rol.Nombre == RolesSistema.ADMIN))
                 return ServiceResult.Error("Sólo ADMIN puede administrar esta persona.");
@@ -511,6 +541,7 @@ namespace MecaniCar360.Services
             p.Roles.Any(pr => RolesSistema.Internos.Contains(pr.Rol.Nombre)));
 
         public async Task<bool> PuedeConsultarRolesInternosAsync(int personaId, int actorId) =>
+            await _permisoService.EsAdministradorAsync(actorId) &&
             await _permisoService.TienePermisoAsync(actorId, "PERSONA_VER") &&
             await _permisoService.TienePermisoAsync(actorId, "ROL_VER") &&
             await PersonalAdministrable().AsNoTracking().AnyAsync(p => p.Id == personaId);
@@ -523,6 +554,8 @@ namespace MecaniCar360.Services
 
         private async Task<ServiceResult> CambiarAsignacionInternaAsync(int personaId, int rolId, int actorId, bool quitar)
         {
+            if (!await _permisoService.EsAdministradorAsync(actorId))
+                return ServiceResult.Error("Acceso reservado a la administración.");
             if (!await _permisoService.TienePermisoAsync(actorId, "ROL_MODIFICAR"))
                 return ServiceResult.Error("No posee permisos para modificar roles.");
             if (_context.Database.CurrentTransaction != null || _context.ChangeTracker.HasChanges())

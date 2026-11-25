@@ -1,0 +1,11 @@
+@model MecaniCar360.Models.OrdenTrabajo
+@inject TimeProvider Reloj
+@{ var indicador = MecaniCar360.Helpers.SemaforoOrden.Calcular(Model, Reloj.GetUtcNow(), Reloj.LocalTimeZone); }
+@if (!indicador.Terminal) {
+    if (indicador.Color == null) { <small class="d-block text-muted">Antigüedad no disponible</small> }
+    else {
+        var estilo = indicador.Color == "Rojo" ? "bg-danger text-white" : indicador.Color == "Amarillo" ? "bg-warning text-dark" : "bg-success text-white";
+        <small class="d-block mt-1"><span class="badge @estilo">@indicador.Color · @indicador.Dias días en este estado</span>
+        <span class="d-block text-muted">Desde @indicador.Desde!.Value.ToString("dd/MM/yyyy")</span></small>
+    }
+}

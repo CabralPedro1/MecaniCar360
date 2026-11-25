@@ -40,6 +40,10 @@ namespace MecaniCar360.Services
             return usuario != null && EsAdministrador(usuario);
         }
 
+        public Task<bool> EsCajaAsync(int usuarioId) => _context.Usuarios.AsNoTracking()
+            .AnyAsync(u => u.Id == usuarioId && u.Activo && u.Persona.Activo &&
+                u.Persona.Roles.Any(r => r.FechaBaja == null && r.Rol.Activo && r.Rol.Nombre == RolesSistema.CAJA));
+
         internal async Task BloquearAdministradoresAsync()
         {
             if (_context.Database.CurrentTransaction == null)

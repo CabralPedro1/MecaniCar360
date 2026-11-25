@@ -63,7 +63,7 @@ public sealed class ConcurrencyFixtures
         await db.SaveChangesAsync();
         f.Vehicles=vehicles.Select(v=>v.Id).ToArray();
         f.Slot=DateTime.Today.AddDays(30).AddHours(10);
-        while (await db.Turnos.AnyAsync(t=>t.FechaInicio.Date==f.Slot.Date)) f.Slot=f.Slot.AddDays(1);
+        while (await db.Turnos.AnyAsync(t=>t.FechaInicio.Date==f.Slot.Date) || await db.CuposRecepcionFecha.AnyAsync(e=>e.Fecha==f.Slot.Date)) f.Slot=f.Slot.AddDays(1);
         Assert.True(await new ClienteHabilitadoService(db).EstaHabilitadoAsync(f.Client));
         f.Record(env,"fixture",new { f.Admin,f.Mechanic1,f.Mechanic2,f.MechanicPerson1,f.MechanicPerson2,f.Client,f.Vehicles });
         await env.VerifyAsync();
@@ -76,7 +76,7 @@ public sealed class ConcurrencyFixtures
         // Past dates cannot be created by the scheduling API: arrange the starting
         // state with EF, never alter it manually once an operation is under test.
         var turno=new Turno { ClienteId=Client, VehiculoId=Vehicles[0], Tipo=TipoTurno.Diagnostico,
-            FechaInicio=past ? DateTime.Today.AddDays(-1).AddHours(10) : Slot,
+            FechaInicio=past ? DateTime.Now.AddMinutes(-5) : Slot,
             Motivo=Label, Estado=estado, CreadoPorUsuarioId=Admin };
         turno.HistorialEstados.Add(new TurnoEstadoHistorial { Estado=estado, UsuarioId=Admin,
             FechaCambio=DateTime.Now, Observaciones=Label+" arrangement" });

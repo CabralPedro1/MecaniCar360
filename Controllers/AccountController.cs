@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Helpers;
+using MecaniCar360.Helpers;
 using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Services;
 using Microsoft.AspNetCore.Authentication;
@@ -224,16 +224,19 @@ namespace MecaniCar360.Controllers
         {
             var destino = await ResolverDestinoAsync(
                 await _permisos.EsAdministradorAsync(usuarioId),
-                patentes => _permisos.TieneAlgunoAsync(usuarioId, patentes));
+                patentes => _permisos.TieneAlgunoAsync(usuarioId, patentes),
+                await _permisos.EsCajaAsync(usuarioId));
             return RedirectToAction(destino.Accion, destino.Controlador);
         }
 
         // Misma resolución para login, primer ingreso completado, logo y enlace Inicio.
         private static async Task<(string Accion, string Controlador)> ResolverDestinoAsync(
-            bool administrador, Func<string[], Task<bool>> tiene)
+            bool administrador, Func<string[], Task<bool>> tiene, bool caja = false)
         {
-            if (administrador && await tiene(new[] { "TURNO_VER" }))
-                return ("Agenda", "Turno");
+            if (administrador)
+                return ("Admin", "Inicio");
+            if (!administrador && caja && await tiene(new[] { "TURNO_VER" }))
+                return ("Caja", "Inicio");
             if (await tiene(new[] { "DASHBOARD_VER" }))
                 return ("Index", "Dashboard");
             if (await tiene(new[] { "CLIENTE_VEHICULO_VER", "CLIENTE_TURNO_VER",

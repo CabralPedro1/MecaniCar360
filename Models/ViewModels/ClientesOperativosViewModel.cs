@@ -21,6 +21,7 @@ public class ClienteDetalleOperativoViewModel
 {
     public ClienteOperativoViewModel Cliente { get; set; } = new();
     public bool PuedeVerVehiculos { get; set; }
+    public bool PuedeRegistrarVehiculo { get; set; }
     public List<VehiculoClienteOperativoViewModel> Vehiculos { get; set; } = new();
 }
 

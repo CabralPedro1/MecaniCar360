@@ -6,8 +6,8 @@ public sealed class ActivarClienteViewModel : DatosRegistroClienteViewModel
     [Required, StringLength(43, MinimumLength = 43)] public string Token { get; set; } = "";
     [Required, MaxLength(50), RegularExpression(@"[^@]+")]
     public string Username { get; set; } = "";
-    [Required, DataType(DataType.Password)] public string Password { get; set; } = "";
-    [Required, DataType(DataType.Password), Compare(nameof(Password))]
+    [Display(Name = "Contraseña"), Required(ErrorMessage = "Ingrese la contraseña."), DataType(DataType.Password)] public string Password { get; set; } = "";
+    [Display(Name = "Confirmar contraseña"), Required(ErrorMessage = "Confirme la contraseña."), DataType(DataType.Password), Compare(nameof(Password), ErrorMessage = "Las contraseñas ingresadas no coinciden")]
     public string ConfirmarPassword { get; set; } = "";
 }
 
