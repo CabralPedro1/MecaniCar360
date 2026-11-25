@@ -374,3 +374,19 @@ FodyWeavers.xsd
 secrets.json
 appsettings.Local.json
 client_secret_*.json
+
+# Private credentials and browser/session evidence (keep source images and JSON)
+credentials.json
+credentials.local.json
+*.credentials.json
+.auth/
+*.trx
+playwright-report/
+blob-report/
+trace.zip
+*-trace.zip
+*-pantalla.png
+/tests/e2e/resultados/
+/tests/e2e/screenshots/
+/tests/e2e/captures/
+/tests/e2e/traces/
