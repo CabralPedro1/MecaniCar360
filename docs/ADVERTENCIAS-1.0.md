@@ -1,5 +1,14 @@
 # Advertencias de compilación — criterio de cierre 1.0
 
+## Actualización vigente — 25/11/2026
+
+El inventario de 26 CS8618 que sigue es histórico. El código actual inicializa las 14 navegaciones EF identificadas, declara los nueve textos obligatorios con `required` y los tres opcionales de Proveedor como `string?`, manteniendo mapeo SQL requerido y normalización del servicio. Referencias: `Models/Clases/Usuario.cs`, `Repuesto.cs`, `Data/MecaniCarContext.cs`, `Services/ProveedorService.cs` y `tests/MecaniCar360.Tests/ContratosStringTests.cs`.
+
+El último build comunicado en la sesión de auditoría del 24/11 terminó sin errores y con cuatro advertencias de nulabilidad en `scripts/E2E.SafeCopy.cs` (líneas 56, 79 y dos en 81). No se recompiló durante esta revisión. No presentar el inventario siguiente como deuda actual ni afirmar cero advertencias sin una ejecución identificada.
+
+## Antecedente del 15/10/2026
+
+
 15/10/2026, build nuevo `CierreDoc`, 0 errores y **26 CS8618**, sin CS8602. No se deshabilitó nullable ni se modificaron modelos. Ninguna advertencia por sí sola demuestra NullReferenceException.
 
 ## Inventario completo

@@ -1,9 +1,16 @@
 # MecaniCar360 1.0 — aceptación funcional y visual
 
+## Referencia vigente — 25/11/2026
+
+Código local revisado: `c10d0ee`, incluida la ampliación de auditoría. Resultado comunicado en la sesión del 24/11: **785 pruebas .NET sin SQL aprobadas, 0 fallidas y 0 omitidas**, build sin errores y 4 advertencias en `scripts/E2E.SafeCopy.cs`. No se ejecutaron pruebas, SQL ni navegador para esta revisión documental. Los recuentos de 26 CS8618 y 212/221/248 tests de octubre son históricos. Ver [advertencias](ADVERTENCIAS-1.0.md).
+
+La auditoría implementa filtros, páginas de 25 y detalle con AUDITORIA_VER; su aceptación de navegador y persistencia/rollback real de los nuevos eventos sigue pendiente. Playwright tiene seis casos rápidos, tres de circuito (incluidos dos negativos) y un visual omitido explícitamente; código presente no equivale a circuito aprobado. Ver [E2E](../tests/e2e/README.md). Los cierres SQL se atribuyen sólo a sus campañas/filtros, no acreditan los 28 casos originales completos ni cierran B1. Ninguna fila manual pasa a PASS por esta edición.
+
+
 > Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
 
 
-## Estado vigente — 27/10/2026
+## Antecedente de estado — 27/10/2026
 
 Referencia inspeccionada: `master`, `8e17456`. Las correcciones P1 y el arranque de aceptación están versionados. Última ejecución registrada: 248 pruebas no SQL aprobadas, 0 fallos; build sin errores y 26 CS8618 existentes. No se repitió en esta actualización documental.
 
@@ -71,7 +78,7 @@ git diff --check
 1. Identificar versión de la instancia y comprobar Login sin reiniciar indiscriminadamente. Si no está iniciada, acordar arranque con sus posibles escrituras de bootstrap. No ejecutar seed/migraciones como diagnóstico.
 2. Disponer de sesiones ficticias de ADMIN, CAJA, MECANICO, STOCK y CLIENTE habilitado, y de un segundo cliente para negativos de ownership. No crear cuentas ni cambiar permisos con esta autorización de sólo lectura.
 3. Usar `TEST_CIERRE10_A123` exclusivamente para consultas autorizadas. Para completar el CORE se necesita autorización específica de un escenario separado: cliente/vehículo, dos turnos, OT aprobada y rechazada, repuestos/lotes, factura/pagos y postventa. Prepararlo mediante servicios, con manifiesto externo de IDs; sin limpieza automática.
-4. Acordar captura de correo ficticio y participación del usuario para Google y credenciales. No usar secretos reales en scripts/documentos. No enviar enlaces ni consumir tokens durante una inspección de sólo lectura.
+4. Acordar captura de correo ficticio y participación del usuario para credenciales y recepción de correo. No usar secretos reales en scripts/documentos. No enviar enlaces ni consumir tokens durante una inspección de sólo lectura.
 5. Antes de ejecutar operaciones mutantes, confirmar entorno e integridad según el procedimiento vigente. Registrar DVH/DVV antes/después mediante mecanismos existentes autorizados; nunca recalcular baseline para hacer pasar un caso.
 
 En las matrices, **L** significa recorrido previsto de consulta; **W** implica escritura o efecto de sesión/correo que debe ejecutarse en la sesión acordada, no durante esta primera pasada. Revisar los efectos del endpoint, no asumir que todo GET es inocuo. Un login puede generar auditoría.
@@ -84,10 +91,10 @@ En las matrices, **L** significa recorrido previsto de consulta; **W** implica e
 |---|---|---|---|
 | AC01 / W, cinco perfiles | Login → `Account/Inicio` → pantalla inicial → marca/Menú principal → logout POST | ADMIN: Dashboard con DASHBOARD_VER; CAJA: Inicio/Caja con TURNO_VER; MECANICO: Inicio/Mecanico con ORDEN_MODIFICAR; STOCK: Inicio/Stock con STOCK_VER; cliente habilitado: PortalCliente. Destino depende de patentes efectivas, no de nombre de rol. Logout bloquea nueva consulta privada | S / M |
 | AC02 / L | Anónimo abre ruta privada; usuario autenticado sin patente abre URL directa; probar cuenta inválida/inactiva en sesión autorizada | Challenge/login sólo sin sesión válida; falta de patente produce denegación; retorno Account/Inicio seguro; no bucle de cliente inactivo | S / M |
-| AD01 / L | Dashboard → enlaces operativos, filtros y retornos | Datos/totales y vacíos comprensibles; no acceso cliente exclusivo para ADMIN sin cuenta cliente habilitada | S / M |
+| AD01 / L | Inicio/Admin → menú → Dashboard y agenda, filtros y retornos | Datos/totales y vacíos comprensibles; no acceso cliente exclusivo para ADMIN sin cuenta cliente habilitada | S / M |
 | AD02 / W | Usuario/Administracion → Personal/Clientes → búsqueda → PersonaCuenta → NuevoPersonal/primer ingreso | Secciones separadas, búsqueda tolera null; cuenta interna y rol coherentes; errores visibles, sin duplicar Personas | S / M |
-| AD03 / W | Persona/AdministrarRoles → Rol/Index → Seguridad/Index, Rol, Familia | CLIENTE no administrable genéricamente; protecciones ADMIN conservadas; revocación efectiva en nueva petición; acceso UI no sustituye validación servidor | S / M |
-| AD04 / L; altas W | Marca/Index → Detalle → Modelo/Index → Detalle → retorno; edición/estado con permiso | Modelo muestra marca, estado, fecha y retorno; VEHICULO_VER para consulta y VEHICULO_MODIFICAR para acciones. No ViewNotFound ni botones indebidos | S / M |
+| AD03 / W | Persona/AdministrarRoles; comprobar rechazo de Rol/Index y Seguridad/Index, Rol, Familia | CLIENTE no administrable genéricamente; protecciones ADMIN conservadas; revocación efectiva en nueva petición; pantallas técnicas denegadas incluso a ADMIN; acceso UI no sustituye validación servidor | S / M |
+| AD04 / L; altas W | Marca/Index → Detalle → Modelo/Index → Detalle → retorno; edición/estado con permiso | Modelo muestra marca, estado, fecha y retorno; Conservar patentes de consulta y exigir ADMIN efectivo además de los controles existentes para mantenimiento de catálogos. No ViewNotFound ni botones indebidos | S / M |
 | AD05 / L | Auditoria/Index: fechas, ID usuario y operación; páginas de 25; Detalle. Reportes/Index: resultado/PDF | Auditoría: rango inclusivo, rechazo de rango inválido, orden fecha/ID descendente, filtros conservados al paginar, vacío útil y detalle escapado. AUDITORIA_VER también por URL directa; sin edición/eliminación. Reportes: PDF legible. Sin secretos ni obligación de DASHBOARD_VER en retorno general. Navegador pendiente | S / M |
 
 ### CAJA, MECANICO y STOCK: CORE aprobado y rechazado
@@ -95,7 +102,7 @@ En las matrices, **L** significa recorrido previsto de consulta; **W** implica e
 | ID / perfil / tipo | Pasos y rutas de referencia | Resultado esperado / control | Estado |
 |---|---|---|---|
 | CO01 / CAJA / W | Persona/Clientes → NuevoCliente → Cliente → Vehiculo/Crear → elegir Marca/Modelo → detalle | Persona con CLIENTE; no Usuario automático; DNI/email según validación existente; vehículo asociado al titular correcto; errores conservan entrada | S / M |
-| CO02 / CAJA / W | Turno/Index o Agenda → Crear → horarios → Detalle → Confirmar | Calendario usa CalendarioViewModel; cupo/fecha/vehículo válidos; fecha y estado persistidos coinciden. Sin excepciones de modelo | S / M |
+| CO02 / CAJA / W | Turno/Index o Agenda → Crear → horarios → guardar → Detalle en Confirmado | Calendario usa CalendarioViewModel; cupo diario y por horario, fecha y vehículo válidos; confirmación automática de nuevas reservas sin paso ADMIN; fecha y estado persistidos coinciden. Sin excepciones de modelo | S / M |
 | CO03 / CAJA / W | Desde turnos separados: cancelar, reprogramar, marcar ausente; repetir transición incompatible | Sólo transiciones permitidas, mensaje existente; rechazo sin historial de éxito. No utilizar el turno destinado al camino aprobado | S / M |
 | CO04 / CAJA / W | Turno confirmado → IngresoVehiculo/Registrar → completar vehículo/km/combustible/exterior/accesorios/verificación → detalle | Rechazo controlado si faltan datos del cliente o recepción; un ingreso y una OT. Estado vigente validado, relaciones e historial coherentes | S / M |
 | CO05 / ADMIN + MECANICO; negativo CAJA / W | Tras la recepción de CAJA que genera la OT: ADMIN asigna un mecánico autorizado o MECANICO toma una OT disponible sin asignar → DeMecanico → Detalle | CAJA no puede asignar, tampoco por POST directo; mecánico activo; toma ocupada rechazada (reintento del mismo mecánico sin cambios); sin sobrescrituras. Exigir rechazo tambien para CAJA con la patente; control ADMIN efectivo incorporado en servicio, pendiente recorrido real | S / M |
@@ -114,11 +121,11 @@ En las matrices, **L** significa recorrido previsto de consulta; **W** implica e
 
 | ID / tipo | Pasos y rutas de referencia | Resultado esperado / control | Estado |
 |---|---|---|---|
-| CL01 / W | RegistroCliente → correo → ActivacionCliente; invitación CAJA sobre persona existente; Google con intervención del usuario | Activación de persona correspondiente sin duplicación; correo verificado; onboarding personal obligatorio; Google y local legítimamente asociados recuperan mismo Usuario/Persona | S / M |
+| CL01 / W | RegistroCliente → correo → ActivacionCliente; invitación CAJA sobre persona existente; Google fuera del alcance vigente | Activación de persona correspondiente sin duplicación; correo verificado; onboarding personal obligatorio; sólo autenticación local vigente, sin ofrecer OAuth | S / M |
 | CL02 / L y W autorizado | PortalCliente/Index → MisDatos → actualizar contacto permitido | Nombre/apellido correctos; identidad y campos no editables preservados; POST antiforgery; no modificación de otro cliente | S / M |
 | CL03 / L; altas W | MisVehiculos/Vehiculo → NuevoVehiculo; MisTurnos/Turno → NuevoTurno/cancelar | Sólo recursos propios; catálogo/horarios útiles; validaciones y estado visibles; manipular ID no permite ver/alterar titular ajeno | S / M |
 | CL04 / L | MisOrdenes/Orden → diagnóstico actual → MisPresupuestos/Propio → facturas propias/pagos → garantías propias | Consultas consistentes con CORE, sin historial interno restringido ni datos ajenos; archivos privados autorizados | S / M |
-| CL05 / W | Acción de seguridad de cuenta → enlace de agregar/cambiar/recuperar contraseña; vincular Google cuando corresponde | Acción según credenciales persistidas, sin duplicación visual; fragmento eliminado, token fuera de query; POST antiforgery, vencido/usado rechazado, sesiones invalidadas. Vinculación Google conserva reautenticación propia | S / M |
+| CL05 / W | Acción de seguridad de cuenta → enlace de agregar/cambiar/recuperar contraseña; sin opciones de vinculación Google | Acción según credenciales persistidas, sin duplicación visual; fragmento eliminado, token fuera de query; POST antiforgery, vencido/usado rechazado, sesiones invalidadas. Google permanece deshabilitado | S / M |
 | PV01 / CAJA + CLIENTE / W | Garantia/Crear desde operación elegible → detalle interno/propio → anulación autorizada; calificación propia | Cobertura/vigencia y permisos existentes; cliente no califica OT ajena ni accede a garantía ajena | S / M |
 | PV02 / todos / L y W | Notificacion/Index → recurso; marcar leída individual/todas | Sólo notificaciones propias, destino permitido; marcado sin afectar otro usuario. Historial de OT/diagnóstico/presupuesto y auditoría accesible a quien corresponde | S / M |
 
@@ -156,7 +163,7 @@ No se confirmó un nuevo defecto de negocio P0/P1 ni una pantalla obligatoria au
 1. **Habilitar sesión segura:** navegador, instancia identificada y cuentas; autorización delimitada para el escenario mutable separado. Sin esto avanzar sólo con documentación/consultas seguras, no simular PASS.
 2. **Consulta por perfiles:** AC01/02, AD01/04/05, CO07, ST03 y CL04; recoger simultáneamente V-A/D/E/G. Verificar primero Modelo/Detalle, sin reimplementarlo.
 3. **CORE aprobado:** CO01/02/04–11 y ST01/02 con fixture autorizado; comprobar DVH/DVV antes/después. Luego CO12 y CO03 sobre registros separados. Registrar IDs finales y no limpiar automáticamente.
-4. **Seguridad y postventa:** AD02/03, CL01–05, PV01/02; aprovechar evidencia histórica trazable cuando el responsable la acepte. Google/credenciales con intervención humana según corresponda.
+4. **Seguridad y postventa:** AD02/03, CL01–05, PV01/02; aprovechar evidencia histórica trazable cuando el responsable la acepte. Credenciales y correo con intervención humana según corresponda; Google fuera de alcance.
 5. **Visual representativo:** completar V-A–G en los anchos acordados y zoom/teclado. Corregir por lotes únicamente defectos reproducidos, orden P0 → P1 → P2; repetir el caso afectado y regresiones directas.
 6. **Documentación:** mantener D01/D02 cerrados y completar este registro. Concurrencia SQL se mantiene como campaña separada prevista por el plan, no se ejecuta como parte de esta pasada.
 

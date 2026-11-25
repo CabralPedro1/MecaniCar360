@@ -1,6 +1,6 @@
 # MecaniCar360
 
-> Estado documental al 27/10/2026: referencia de código `master`, `8e17456`. Última ejecución registrada: build sin errores, 26 CS8618 existentes y 248 pruebas no SQL aprobadas. No se repitieron esas ejecuciones en esta actualización documental. La aceptación funcional y visual completa permanece pendiente; ver el [estado vigente](docs/PLAN-CIERRE.md#estado-vigente).
+> Revisión documental: 25/11/2026, código local `c10d0ee`. No se ejecutaron pruebas ni se consultó SQL en esta revisión. Último resultado comunicado en la sesión de auditoría del 24/11: 785 pruebas .NET sin SQL aprobadas, 0 fallidas/omitidas; build sin errores y 4 advertencias en `scripts/E2E.SafeCopy.cs`. No equivale a aceptación integral. Ver [estado vigente](docs/PLAN-CIERRE.md#estado-vigente).
 
 Proyecto académico de Ingeniería en Sistemas para la gestión de un taller mecánico. MecaniCar360 integra la atención al cliente, el trabajo técnico, los repuestos y el circuito administrativo en una aplicación web local.
 
@@ -8,10 +8,10 @@ Su objetivo es centralizar información que suele quedar dispersa entre reservas
 
 ## Funcionalidades
 
-- **Clientes y acceso:** alta presencial, autorregistro por correo, invitaciones, autenticación local y Google, vinculación de identidad y enlaces seguros de contraseña.
-- **Vehículos y turnos:** marcas/modelos, vehículos y titularidad, agenda, reservas, confirmación, cancelación, reprogramación y ausencias.
-- **Taller:** recepción, generación de órdenes de trabajo (OT), toma/asignación, diagnóstico e historial, evidencias, presupuestos versionados, aprobación/rechazo, reparación y entrega.
-- **Stock:** repuestos, proveedores, precios de compra, lotes, ingresos, salidas, ajustes y movimientos. El alta de repuesto no genera existencias iniciales.
+- **Clientes y acceso:** alta presencial, autorregistro por correo, invitaciones, autenticación local y enlaces seguros de contraseña. Google está temporalmente deshabilitado; ADMIN inicial se activa por correo sin contraseña predeterminada.
+- **Vehículos y turnos:** marcas/modelos de catálogo o excepciones manuales por vehículo; titularidad, agenda y reservas automáticamente Confirmadas. Cupos diarios y por horario, excepciones por fecha, cancelación, reprogramación y ausencias automáticas. La confirmación manual queda para pendientes históricos.
+- **Taller:** recepción, generación de órdenes de trabajo (OT), toma/asignación, diagnóstico e historial, evidencias, presupuestos versionados, aprobación/rechazo, reparación, semaforización informativa y entrega.
+- **Stock:** repuestos, proveedores, precios de compra, lotes, ingresos, salidas, ajustes y movimientos. El alta de repuesto no genera existencias iniciales. ADMIN mantiene los catálogos y las compatibilidades informativas por modelo; se admiten presupuestos manuales y mixtos.
 - **Administración y postventa:** facturas, pagos parciales/totales, garantías, calificaciones, notificaciones, auditoría, indicadores y reportes PDF. Los pagos son registros académicos, no una pasarela bancaria.
 - **Portal CLIENTE:** datos, vehículos, turnos, órdenes, presupuestos, facturas y garantías propios.
 - **Operación técnica:** scripts de backup/restauración y herramienta de verificación/inicialización de integridad DVH/DVV.
@@ -22,10 +22,10 @@ Circuito principal: **cliente → vehículo → turno → recepción → OT → 
 
 | Perfil | Responsabilidad |
 |---|---|
-| ADMIN | Administra personal, cuentas, roles y permisos; supervisa y puede asignar directamente una OT a un mecánico autorizado |
+| ADMIN | Administra personal, cuentas y asignación de roles existentes; la configuración estructural de roles/permisos no se expone en la interfaz; supervisa y puede asignar directamente una OT a un mecánico autorizado |
 | CAJA | Registra clientes, vehículos, turnos y recepciones que generan OT; gestiona facturación, cobros y entrega. No asigna mecánicos |
 | MECANICO | Toma voluntariamente órdenes disponibles sin asignar; trabaja sobre las OT autorizadas, con diagnóstico, evidencias, presupuesto y reparación |
-| STOCK | Administra repuestos, proveedores, existencias y movimientos |
+| STOCK | Opera inventario, proveedores, existencias y movimientos; mantenimiento de fichas de repuestos y compatibilidades reservado a ADMIN efectivo |
 | CLIENTE | Consulta y opera sobre sus recursos propios, decide presupuestos y gestiona su acceso |
 
 La autorizacion se valida en servidor mediante patentes efectivas, estado de cuenta, titularidad y asignacion. ADMIN efectivo es obligatorio para asignar directamente; solo CLIENTE habilitado propietario puede decidir presupuestos. Ver [seguridad y autorizacion](docs/seguridad-autorizacion.md).
@@ -35,10 +35,10 @@ La autorizacion se valida en servidor mediante patentes efectivas, estado de cue
 - C# y ASP.NET Core MVC sobre **.NET 8**, vistas Razor.
 - **Entity Framework Core 8.0.2** y SQL Server.
 - Bootstrap y jQuery locales, JavaScript y CSS; validación jQuery Unobtrusive.
-- Cookies de autenticación, BCrypt.Net-Next 4.0.3, integración Google de ASP.NET Core 8.0.30 y correo SMTP.
+- Cookies de autenticación, BCrypt.Net-Next 4.0.3, correo SMTP; proveedor OAuth Google retirado del registro de autenticación.
 - PDFsharp 6.2.4 para reportes; xUnit 2.9.2 para pruebas.
 
-Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. El proyecto incluye patrones académicos Composite, Facade, Memento, Observer, State y Strategy, junto con controles transversales de seguridad e integridad.
+Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. Los cuatro patrones GoF defendibles son Composite, Observer, Strategy y Template Method; Singleton no se contabiliza. State es parcial y Facade/Memento no tienen integración funcional completa demostrada. Ver [patrones y defensa académica](docs/PATRONES-Y-DEFENSA.md).
 
 ```text
 Controllers/  Services/  Models/     # HTTP, negocio y modelos/DTO/ViewModels
@@ -57,34 +57,34 @@ Se necesita el SDK .NET 8, SQL Server accesible y una base preparada con el esqu
 
 1. Obtener el repositorio y abrir una terminal en su raíz.
 2. Revisar [OPERACION-LOCAL-1.0.md](docs/OPERACION-LOCAL-1.0.md) y confirmar el destino de `ConnectionStrings:DefaultConnection`. Configurar valores privados mediante User Secrets en Development o variables de entorno, nunca en Git.
-3. Para correo, configurar las claves `Smtp` y `Invitaciones:UrlBase`; para Google, las claves `Authentication:Google` y la configuración del proveedor. Google es opcional para el acceso local. No se incluyen credenciales de prueba en este repositorio.
+3. Para correo, configurar `Smtp`, `Invitaciones:UrlBase=https://localhost:7175`, `BootstrapAdmin:Email` y `BootstrapAdmin:OperadorSid`. No configurar Google: sus endpoints están deshabilitados. No se incluyen credenciales de prueba en este repositorio.
 4. Compilar y, **sólo sobre una base existente preparada y autorizada**, iniciar en modo de aceptación:
 
 ```powershell
-dotnet build MecaniCar360.csproj --configuration Aceptacion -p:UseAppHost=false -v:q
-dotnet bin/Aceptacion/net8.0/MecaniCar360.dll --environment=Development --urls=http://localhost:5190 --Arranque:ModoAceptacion=true
+dotnet build MecaniCar360.csproj --configuration CierreB -p:UseAppHost=false -v:q
+dotnet bin/CierreB/net8.0/MecaniCar360.dll --environment=Development --urls=https://localhost:7175 --Arranque:ModoAceptacion=true
 ```
 
-Abrir `http://localhost:5190/Account/Login`. Usar el puerto sólo si está disponible; los enlaces de correo deben conservar un origen coherente con `Invitaciones:UrlBase`. Ctrl+C detiene ese host.
+Abrir `https://localhost:7175/Account/Login`. Usar el puerto sólo si está disponible; los enlaces de correo deben conservar un origen coherente con `Invitaciones:UrlBase`. Ctrl+C detiene ese host.
 
-El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del arranque, pero **conserva la verificación de integridad y abre conexión a SQL**. No es un modo global de sólo lectura: las operaciones de usuario pueden escribir. Ante un bloqueo 503 de integridad, detener la aceptación y seguir el diagnóstico documentado; no recalcular verificadores para ocultar diferencias.
+El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del arranque, pero **conserva la verificación de integridad y abre conexión a SQL**. No es un modo global de sólo lectura: las operaciones de usuario, el worker de ausencias y ciertas consultas que revalidan vencimientos pueden escribir. Ante un bloqueo 503 de integridad, detener la aceptación y seguir el diagnóstico documentado; no recalcular verificadores para ocultar diferencias.
 
 ### Preparación de base de datos
 
-El repositorio conserva **20 migraciones**, sus metadatos y el ModelSnapshot. No deben eliminarse ni consolidarse para instalar el sistema.
+El repositorio conserva **23 migraciones**, sus metadatos y el ModelSnapshot. No deben eliminarse ni consolidarse para instalar el sistema.
 
 Una instalación nueva requiere un procedimiento separado y autorizado: confirmar destino, aplicar las migraciones existentes mediante EF fuera del arranque web, preparar backup verificado e inicializar la línea base sobre las tablas preparadas antes del primer seed; luego ejecutar bootstrap normal y verificar integridad. Consultar la secuencia y condiciones exactas en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
 
-El arranque normal puede ejecutar migraciones e inicialización. La inicialización técnica `--sin-escrituras` confirma una ventana exclusiva: **no es una simulación**. Configurar `BootstrapAdmin:Password` externamente cuando corresponda crear el ADMIN inicial.
+El arranque normal puede ejecutar migraciones e inicialización. La inicialización técnica `--sin-escrituras` confirma una ventana exclusiva: **no es una simulación**. No configurar `BootstrapAdmin:Password`: el bootstrap actual requiere destinatario explícito y crea ADMIN inactivo, sin contraseña utilizable. La emisión del enlace es una operación local privilegiada separada.
 
-La base habitual es de prueba, pero sus registros deben preservarse, incluido `TEST_CIERRE10_A123`. No reinicializarla, limpiar fixtures ni cambiar cuentas para preparar una demostración sin autorización.
+Los datos de cualquier instalación existente deben preservarse. Las menciones históricas a `TEST_CIERRE10_A123` no demuestran que ese registro exista hoy; relevar los datos protegidos de cada entorno antes de aceptar operaciones. No reinicializarla, limpiar fixtures ni cambiar cuentas para preparar una demostración sin autorización.
 
 ## Pruebas
 
 Desde la raíz, ejecutar la suite principal excluyendo expresamente la integración SQL:
 
 ```powershell
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration Aceptacion -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
 git diff --check
 ```
 
@@ -97,7 +97,7 @@ La suite combina validaciones unitarias, contratos, marcado, HTTP en memoria y m
 
 El flujo principal y los módulos tienen implementación identificada. El catálogo documenta **65 casos de uso: 61 de aplicación y 4 técnicos**, no 65 casos validados integralmente. Continúa pendiente la aceptación funcional completa por perfiles y la comprobación visual en navegador.
 
-Los **28 escenarios de concurrencia SQL están escritos, pero no ejecutados**. B1 permanece como limitación: las barreras coordinan llamadas, pero no acreditan observación de espera efectiva en SQL Server. Las advertencias de nulabilidad aceptadas y sus límites se explican en [ADVERTENCIAS-1.0.md](docs/ADVERTENCIAS-1.0.md).
+Los resultados SQL se registran por campaña y filtro en el [README del harness](tests/MecaniCar360.ConcurrencyTests/README.md). No extrapolar cierres parciales a los 28 escenarios originales ni repetir campañas con claim consumido. B1 permanece como limitación: las barreras coordinan llamadas, pero no acreditan observación de espera efectiva en SQL Server. El antecedente de advertencias y su actualización se explican en [ADVERTENCIAS-1.0.md](docs/ADVERTENCIAS-1.0.md).
 
 Las dos discrepancias P1 de asignacion y decision de presupuestos estan corregidas y versionadas. Las pruebas no SQL no sustituyen la aceptacion SQL/HTTP de operaciones completas y rechazos sin efectos.
 
@@ -112,3 +112,20 @@ Las dos discrepancias P1 de asignacion y decision de presupuestos estan corregid
 | [Seguridad y autorización](docs/seguridad-autorizacion.md) | Patentes, restricciones y evidencia disponible |
 
 Los documentos distinguen inspección estática, pruebas automatizadas y ejecución real. Una compilación correcta no certifica por sí sola el circuito completo, los servicios externos ni el diseño responsive.
+
+## Trabajo colaborativo
+
+Trabajar en una rama por cambio, conservando primero cualquier trabajo local pendiente. Con árbol limpio y sin divergencias inesperadas:
+
+```powershell
+git fetch origin
+git switch master
+git pull --ff-only origin master
+git switch -c feature/descripcion-breve
+```
+
+Antes de solicitar revisión: inspeccionar el diff y archivos nuevos, comprobar exclusiones/secretos, ejecutar build CierreB y suite no SQL cuando haya código; para Markdown, validar enlaces y `git diff --check`. SQL/E2E requieren autorización y destinos aislados; no forman parte de un preflight automático de PR. Agregar archivos explícitos, sin artefactos ni evidencias privadas. Publicar la rama sólo con autorización y abrir un PR hacia `master` indicando problema, cambios, validaciones realmente ejecutadas y pendientes.
+
+Un colaborador distinto del autor revisa y aprueba; resolver observaciones antes de integrar. Propuesta de protección de `master`: exigir PR, aprobación cruzada, resolución de conversaciones y checks disponibles; impedir force-push y borrado. **No se verificó ni configuró esa protección en GitHub**: un administrador del repositorio debe confirmarla. No suponer que existen checks CI por haber ejecutado pruebas localmente.
+
+Pruebas de navegador y su despliegue independiente: [E2E](tests/e2e/README.md). La aceptación manual sigue en su matriz; pruebas visuales sin referencias aprobadas no se consideran PASS.

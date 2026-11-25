@@ -1,10 +1,8 @@
 # E2E local ? infraestructura, etapas 1 y 2
 
-Estado: infraestructura compilable y verificaciones sin SQL. No se ha creado base
-E2E ni ejecutado login/circuito contra SQL. CATALOGOS y sus claims no se reutilizan.
-Los seis casos de inicio est?n preparados; Circuito y Visual son dos pendientes
-expl?citos (skip), no evidencia de implementaci?n ni aceptaci?n. Una selecci?n sin
-ninguna prueba aprobada devuelve c?digo 2, aunque Playwright devuelva cero.
+Estado de código al 25/11/2026: infraestructura y despliegue independiente implementados. `access.spec.ts` define seis pruebas rápidas; `circuito.spec.ts` define el circuito y dos negativos de autorización; `pending.spec.ts` conserva una prueba visual explícitamente omitida. El circuito ya no es un placeholder. No declarar su aprobación por descubrirlo o compilarlo.
+
+El operador informó previamente preflight y seis pruebas rápidas aprobados en su entorno aislado. Esta revisión no inspeccionó TRX/reportes ni ejecutó SQL/navegador: no certifica la disponibilidad actual de base/release ni el circuito completo. CATALOGOS y sus claims no se reutilizan. Una selección sin ninguna prueba aprobada devuelve código 2 aunque Playwright devuelva cero.
 
 ## Componentes
 

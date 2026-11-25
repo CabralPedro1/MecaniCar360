@@ -35,7 +35,7 @@ Fuentes de contexto: [PLAN-CIERRE.md](PLAN-CIERRE.md), [OPERACION-LOCAL-1.0.md](
 | Parcial (P) | Falta demostrable de una parte necesaria del objetivo, no mera falta de pruebas |
 | No implementado (N) | Objetivo documentado exigible sin recorrido implementado |
 
-**Las 65 fichas tienen estado I.** No se convierte la existencia de código ni un test de marcado en PASS funcional. El plan/aceptación registran 221 pruebas no SQL aprobadas y build sin errores en su última revisión; aquí no se repitieron ni se ejecutó navegador, login, SMTP, Google, SQL o herramientas operativas. Los 28 casos SQL escritos siguen sin ejecutar; B1 no acredita observación de espera SQL. Estas limitaciones no prueban por sí solas defectos o funcionalidad parcial.
+El catálogo conserva 65 fichas históricas. CU-008/CU-009 quedan deshabilitados temporalmente, fuera del alcance vigente; las demás fichas no se convierten en PASS por inspección de código. Los recuentos de octubre son antecedentes: consultar [estado de pruebas](testing.md) para resultados comunicados y sus límites. Los cierres SQL se atribuyen por campaña y filtro; no se ha acreditado el cierre completo de los 28 escenarios originales ni la observación de espera SQL de B1. Esta revisión no ejecutó navegador, SMTP, SQL ni pruebas.
 
 ## 2. Actores y límites del sistema
 
@@ -51,7 +51,7 @@ Fuentes de contexto: [PLAN-CIERRE.md](PLAN-CIERRE.md), [OPERACION-LOCAL-1.0.md](
 | Usuario autenticado | Generalización de los cinco perfiles para sesión y notificaciones; no es un sexto rol persistido |
 | Usuario interno | Generalización de ADMIN, CAJA, MECANICO y STOCK para primer ingreso |
 | Operador técnico | Actor operativo externo a los roles web: ejecuta backup/restore/integridad con permisos del entorno y autorización explícita |
-| Google | Actor externo de apoyo: autenticación OAuth e identidad estable; no administra roles del taller |
+| Google | Actor histórico temporalmente deshabilitado; no participa en el alcance vigente |
 | Servidor de correo | Actor externo de apoyo: transporte SMTP de invitaciones, orientación y enlaces de seguridad; aceptación SMTP no equivale a entrega en bandeja |
 | SQL Server / sistema de archivos | Sistemas de apoyo de los casos técnicos. En los CU web son infraestructura interna, no clientes del negocio |
 | Cliente presencial, destinatario o pagador | Interesado secundario cuando CAJA opera por él; no se presume interacción directa con la aplicación |
@@ -82,8 +82,8 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 | CU-005 | Solicitar autorregistro por correo | Alta y seguridad CLIENTE | I |
 | CU-006 | Invitar a un cliente existente al portal | Alta y seguridad CLIENTE | I |
 | CU-007 | Activar cuenta cliente mediante invitación | Alta y seguridad CLIENTE | I |
-| CU-008 | Registrarse con Google y completar el alta | Alta y seguridad CLIENTE | I |
-| CU-009 | Vincular Google a una cuenta cliente local | Alta y seguridad CLIENTE | I |
+| CU-008 | Registrarse con Google y completar el alta | Histórico, deshabilitado | Fuera de alcance vigente |
+| CU-009 | Vincular Google a una cuenta cliente local | Histórico, deshabilitado | Fuera de alcance vigente |
 | CU-010 | Establecer o recuperar contraseña cliente por enlace | Alta y seguridad CLIENTE | I |
 | CU-011 | Consultar y actualizar mis datos | Alta y seguridad CLIENTE | I |
 | CU-012 | Dar de alta personal interno | Personas y seguridad administrativa | I |
@@ -147,15 +147,15 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 
 #### CU-001 — Iniciar sesión
 
-- **Actor principal:** Visitante. **Secundarios:** Google, cuando se elige ese método.
+- **Actor principal:** Visitante. **Secundarios:** ninguno para autenticación local.
 - **Objetivo:** Acceder a la cuenta y al destino autorizado.
-- **Precondiciones:** Cuenta habilitada; credencial local válida o identidad externa ya asociada.
-- **Flujo principal:** Elegir método; acreditar identidad; obtener sesión; ingresar al destino decidido por patentes.
-- **Alternativas relevantes:** Credenciales o cuenta inválidas: rechazo; perfil incompleto: recorrido obligatorio; sin patente: acceso denegado; Google no configurado: no disponible.
+- **Precondiciones:** Cuenta habilitada; credencial local válida.
+- **Flujo principal:** Introducir usuario/correo y contraseña; acreditar identidad; obtener sesión; ingresar al destino decidido por patentes.
+- **Alternativas relevantes:** Credenciales o cuenta inválidas: rechazo; perfil incompleto: recorrido obligatorio; sin patente: acceso denegado; endpoints Google deshabilitados.
 - **Postcondiciones:** Sesión asociada al Usuario interno, sin fusionar cuentas por correo.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: AC01, AC02, CL01.
-- **Implementación:** AccountController.Login/Inicio; GoogleClienteController.Ingresar/Callback; AccountService, GoogleClienteService, SessionManager, PermisoService.
-- **Vistas/interfaz:** Account/Login; GoogleCliente/NoDisponible; layout e inicios.
+- **Implementación:** AccountController.Login/Inicio; AccountService, SessionManager, PermisoService.
+- **Vistas/interfaz:** Account/Login; layout e inicios.
 - **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
 
 #### CU-002 — Cerrar sesión
@@ -240,6 +240,8 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 
 #### CU-008 — Registrarse con Google y completar el alta
 
+**Histórico, deshabilitado en el alcance vigente; no ejecutar este flujo.**
+
 - **Actor principal:** Visitante / CLIENTE pendiente. **Secundarios:** Google.
 - **Objetivo:** Obtener una cuenta cliente completa a partir de la identidad Google.
 - **Precondiciones:** Google configurado; identidad elegible; correo verificado.
@@ -252,6 +254,8 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
 
 #### CU-009 — Vincular Google a una cuenta cliente local
+
+**Histórico, deshabilitado en el alcance vigente; no ejecutar este flujo.**
 
 - **Actor principal:** CLIENTE. **Secundarios:** Google.
 - **Objetivo:** Permitir ambos métodos sobre la misma cuenta.
@@ -442,7 +446,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Actor principal:** CLIENTE. **Secundarios:** —.
 - **Objetivo:** Incorporar un vehículo al ámbito del cliente autenticado.
 - **Precondiciones:** Cliente habilitado; datos de vehículo válidos.
-- **Flujo principal:** Abrir Nuevo vehículo; elegir catálogo; completar y confirmar.
+- **Flujo principal:** Abrir Nuevo vehículo; elegir marca/modelo del catálogo, marca de catálogo con modelo manual, o ambos manuales; completar y confirmar sin altas automáticas en catálogos.
 - **Alternativas relevantes:** Duplicados/conflicto de titularidad: rechazo sin apropiarse de vehículo ajeno.
 - **Postcondiciones:** Vehículo registrado con titularidad del cliente resuelta en servidor.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CL03.
@@ -483,7 +487,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Actor principal:** CAJA, ADMIN, CLIENTE. **Secundarios:** —.
 - **Objetivo:** Obtener una reserva válida para un vehículo.
 - **Precondiciones:** Cliente/vehículo elegibles y permisos; fecha/horario disponible.
-- **Flujo principal:** Seleccionar vehículo y horario; validar cupo y turno activo; confirmar alta.
+- **Flujo principal:** Seleccionar vehículo y horario; validar titularidad, cupo diario y de franja, y duplicados; crear directamente Confirmado. Cancelado y ClienteAusente liberan cupo; Finalizado significa recepcionado y conserva el cupo de su fecha.
 - **Alternativas relevantes:** Sin cupo, turno activo existente, datos inválidos o ownership incorrecto: rechazo.
 - **Postcondiciones:** Reserva e historial coherentes; no se presupone concurrencia SQL ya ensayada.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CO02, CL03.
@@ -491,10 +495,10 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Vistas/interfaz:** Turno/Crear; PortalCliente/NuevoTurno; Turno/_HorariosScript.
 - **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
 
-#### CU-027 — Confirmar turno
+#### CU-027 — Confirmar turno histórico pendiente
 
 - **Actor principal:** CAJA, ADMIN. **Secundarios:** —.
-- **Objetivo:** Confirmar una reserva en estado admisible.
+- **Objetivo:** Confirmar una reserva histórica Pendiente; no es un paso requerido para reservas nuevas.
 - **Precondiciones:** Patente y turno en estado permitido.
 - **Flujo principal:** Seleccionar turno; validar estado vigente bajo protección; confirmar.
 - **Alternativas relevantes:** Estado incompatible: rechazo sin historial/auditoría de éxito.
@@ -911,11 +915,11 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Actor principal:** ADMIN, CAJA, MECANICO, STOCK, CLIENTE. **Secundarios:** —.
 - **Objetivo:** Acceder a información y tareas relevantes desde el inicio autorizado.
 - **Precondiciones:** Sesión y patentes; para portal, cliente habilitado.
-- **Flujo principal:** Resolver destino; ver indicadores/listas/resumen; navegar al recurso permitido.
+- **Flujo principal:** Resolver destino; ver Mis notificaciones y resumen breve permitido; acceder a operaciones por el menú. ADMIN inicia en Inicio/Admin; Dashboard/Index permanece como destino separado autorizado.
 - **Alternativas relevantes:** Sin DASHBOARD_VER no ir al dashboard; sin capacidades usar destino seguro; vacíos manejados.
 - **Postcondiciones:** Resumen consultado, sin nuevos privilegios.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: AC01, AD01, CL02.
-- **Implementación:** DashboardController.Index; InicioController.Caja/Mecanico/Stock; PortalClienteController.Index; DashboardService, InicioOperativoService, PermisoService.
+- **Implementación:** DashboardController.Index; InicioController.Admin/Caja/Mecanico/Stock; PortalClienteController.Index; DashboardService, InicioOperativoService, PermisoService.
 - **Vistas/interfaz:** Dashboard/Index; Inicio/Operativo; PortalCliente/Index.
 - **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
 

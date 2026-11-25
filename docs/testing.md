@@ -1,9 +1,16 @@
 # BLOQUE 12 — Tests académicos
 
+## Referencia vigente — 25/11/2026
+
+Código local revisado: `c10d0ee`, incluida la ampliación de auditoría. Resultado comunicado en la sesión del 24/11: **785 pruebas .NET sin SQL aprobadas, 0 fallidas y 0 omitidas**, build sin errores y 4 advertencias en `scripts/E2E.SafeCopy.cs`. No se ejecutaron pruebas, SQL ni navegador para esta revisión documental. Los recuentos de 26 CS8618 y 212/221/248 tests de octubre son históricos. Ver [advertencias](ADVERTENCIAS-1.0.md).
+
+La auditoría implementa filtros, páginas de 25 y detalle con AUDITORIA_VER; su aceptación de navegador y persistencia/rollback real de los nuevos eventos sigue pendiente. Playwright tiene seis casos rápidos, tres de circuito (incluidos dos negativos) y un visual omitido explícitamente; código presente no equivale a circuito aprobado. Ver [E2E](../tests/e2e/README.md). Los cierres SQL se atribuyen sólo a sus campañas/filtros, no acreditan los 28 casos originales completos ni cierran B1. Ninguna fila manual pasa a PASS por esta edición.
+
+
 > Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
 
 
-## Referencia vigente — 27/10/2026
+## Antecedente de referencia — 27/10/2026
 
 Código inspeccionado: `master`, `8e17456`. Último resultado ejecutado registrado: **248 pruebas no SQL aprobadas, 0 fallos**, build sin errores y 26 CS8618 existentes; incluye 27 casos de `AutorizacionOperacionesP1Tests`. No se ejecutó de nuevo en esta actualización documental. La comparación modelo/snapshot forma parte de la suite; no prueba las migraciones aplicadas ni la integridad de una base.
 

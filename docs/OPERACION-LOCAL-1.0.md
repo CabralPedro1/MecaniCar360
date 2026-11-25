@@ -3,7 +3,7 @@
 > Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
 
 
-Actualización: 15/10/2026. Código de referencia: `4ebf977` más cambios locales de arranque de aceptación. Guía preparada por inspección y pruebas no SQL; no acredita una instalación nueva, restore ni aceptación manual ejecutados.
+Revisión vigente: 25/11/2026 sobre `c10d0ee`. Los resultados fechados de octubre se conservan como antecedentes, no como estado del entorno actual. Guía preparada por inspección y pruebas no SQL; no acredita una instalación nueva, restore ni aceptación manual ejecutados.
 
 ## Preparación y configuración
 
@@ -11,17 +11,17 @@ Requiere SDK capaz de compilar .NET 8, runtime ASP.NET Core 8 y SQL Server acces
 
 | Clave | Uso / precaución |
 |---|---|
-| `ConnectionStrings:DefaultConnection` | Confirmar servidor/base efectivos antes de arrancar; no imprimir la cadena. Destino local esperado: BOOK-JKTL5UI49E\CABRALPEDRO / MecaniCar360 |
+| `ConnectionStrings:DefaultConnection` | Confirmar servidor/base efectivos antes de arrancar; no imprimir la cadena. Destino elegido y autorizado por cada instalación; sobrescribir externamente la referencia local incluida en appsettings antes de ejecutar |
 | `Arranque:ModoAceptacion` | `true` evita migraciones/seed/bootstrap/catálogo; por defecto false. No impide escrituras de negocio |
 | `BootstrapAdmin:Email` | Destinatario explícito de la activación inicial ADMIN; no se deduce de Smtp:User ni modifica cuentas existentes |
 | `BootstrapAdmin:OperadorSid` | SID Windows del operador autorizado para emitir/reemitir localmente; además requiere consola elevada |
 | `Smtp:Host`, `Port`, `User`, `Password`, `EnableSsl` | EmailService usa User como remitente y autenticación; TLS por defecto true. No enviar correo real sin autorización |
-| `Invitaciones:UrlBase` | Origen público del enlace; para esta sesión local, http://localhost:5190. No cambiar puerto sin revisar coherencia del enlace |
-| `Authentication:Google:ClientId`, `ClientSecret` | Google disponible cuando ambos están configurados; no inventar valores ni modificar consentimiento/redirects para una prueba |
+| `Invitaciones:UrlBase` | Origen público del enlace; para el perfil HTTPS local, https://localhost:7175. No cambiar puerto sin revisar coherencia del enlace |
+| `Authentication:Google:ClientId`, `ClientSecret` | Claves históricas sin habilitación del proveedor; no configurarlas para la aceptación actual |
 | `Evidencias:Directorio` | Por defecto App_Data/Evidencias, privado, fuera de wwwroot; preservar archivos junto a la base |
 | `Integridad:DirectorioIncidentes` | Por defecto App_Data/Integridad; registro privado de incidentes, puede escribir archivos incluso en aceptación |
 
-La base habitual contiene datos de prueba que deben conservarse. `TEST_CIERRE10_A123` no es un fixture descartable ni puede avanzar de estado para completar esta sesión. No crear cuentas, cambiar permisos ni consumir enlaces sólo para conseguir un PASS.
+Conservar los datos existentes y registrar cuáles quedan protegidos en cada instalación. `TEST_CIERRE10_A123` es una referencia histórica; no se consultó su existencia actual. No crear cuentas, cambiar permisos ni consumir enlaces sólo para conseguir un PASS.
 
 ## Arranque de aceptación sobre base existente
 
@@ -30,8 +30,8 @@ No ejecutar si el destino no coincide, falta la base/esquema o se necesita inici
 Desde la raíz, compilar sin iniciar el host; elegir otra configuración si su binario está en uso:
 
 ```powershell
-dotnet build MecaniCar360.csproj --configuration Aceptacion -p:UseAppHost=false -v:q
-dotnet bin/Aceptacion/net8.0/MecaniCar360.dll --environment=Development --urls=http://localhost:5190 --Arranque:ModoAceptacion=true
+dotnet build MecaniCar360.csproj --configuration CierreB -p:UseAppHost=false -v:q
+dotnet bin/CierreB/net8.0/MecaniCar360.dll --environment=Development --urls=https://localhost:7175 --Arranque:ModoAceptacion=true
 ```
 
 El segundo comando **abre SQL para verificar integridad** y debe ejecutarse sólo en una sesión de arranque autorizada. Mantener esa terminal abierta; Ctrl+C detiene únicamente ese host. No usar el arranque normal como sustituto: llama a Database.Migrate e InicializadorBD. No cambiar configuración persistente para activar aceptación.
@@ -39,14 +39,16 @@ El segundo comando **abre SQL para verificar integridad** y debe ejecutarse sól
 Comprobación de lectura, sin login ni cookies existentes:
 
 ```powershell
-(Invoke-WebRequest http://localhost:5190/Account/Login -UseBasicParsing).StatusCode
+(Invoke-WebRequest https://localhost:7175/Account/Login -UseBasicParsing).StatusCode
 ```
 
 Esperado: 200 y formulario Login. El middleware permite continuar sólo con integridad válida. Un 503 significa detener aceptación e investigar incidente privado; no recalcular baseline, ejecutar seed ni editar verificadores. Un 200 no prueba las cuentas ni la integridad después de futuras escrituras. El 14/10 se obtuvo 200 en una sesión anterior; esta guía no certifica que el proceso siga activo hoy.
 
 ## Pruebas seguras y diagnóstico
 
-### Google OAuth local: URI de retorno
+### Antecedente histórico de Google OAuth — NO ejecutar
+
+Google está deshabilitado en `Program.cs`; `GoogleClienteController` tiene `[NonController]` y `/signin-google` no está publicado. El procedimiento siguiente describe una versión anterior, no el código vigente ni una instrucción de instalación. Se conserva por trazabilidad; no registrar clientes OAuth ni cambiar configuración para seguirlo.
 
 `Program.cs` registra `AgregarGoogleCliente`; `Helpers/GoogleClienteConfiguracion.cs` conserva el callback del middleware `/signin-google`. El test `Google_ConfiguraSubjectVerificado_SinGuardarTokens` comprueba ese valor sin red ni SQL. `GoogleClienteController.Callback` es el destino interno posterior, no la URI que debe registrarse en Google.
 
@@ -72,12 +74,12 @@ Referencia: [documentación oficial de Google sobre OAuth para aplicaciones web]
 
 ### Menú personal
 
-El encabezado mantiene nombre y notificaciones. **Mi cuenta** agrupa Mis datos para CLIENTE habilitado con sus permisos, seguridad y cierre de sesión. Agregar/cambiar contraseña del cliente envía el enlace mediante el POST existente; las cuentas locales que usan Account conservan su formulario con contraseña actual. Recuperar contraseña permanece en Login. Vincular Google permanece en el portal con contraseña local y comprobación reciente; no se duplica ni se omite ese paso. Cerrar sesión conserva POST y antiforgery.
+El encabezado mantiene nombre y notificaciones. **Mi cuenta** agrupa Mis datos para CLIENTE habilitado con sus permisos, seguridad y cierre de sesión. Agregar/cambiar contraseña del cliente envía el enlace mediante el POST existente; las cuentas locales que usan Account conservan su formulario con contraseña actual. Recuperar contraseña permanece en Login. No se ofrece vinculación Google. La seguridad local del cliente se consulta en `/SeguridadCliente/Cuenta`. Cerrar sesión conserva POST y antiforgery.
 
 Comprobar con Tab, Enter, flechas y Escape el desplegable en escritorio y móvil. La revisión de marcado y los tests no sustituyen esta aceptación en navegador.
 
 ```powershell
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration Aceptacion -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
 git diff --check
 ```
 
@@ -89,7 +91,7 @@ No habilitar opt-in de integración ni ejecutar todos los proyectos indiscrimina
 | 503 de integridad | Incidente, accesibilidad SQL, esquema/baseline y versión por lectura autorizada | Reparación automática, eliminación de datos, recalcular hashes |
 | Acceso denegado | Cuenta activa, patente efectiva, ownership/asignación; retornar por Account/Inicio | Ampliar permisos o bypass para ocultar el problema |
 | Correo no llega | UrlBase presente, parámetros SMTP, resultado operativo sanitizado | Repetir envíos masivos, imprimir token/contraseña o asumir entrega por respuesta pública neutra |
-| Google no disponible | Presencia de ambas claves, URI configurada y consentimiento del usuario | Vincular por coincidencia de correo/DNI o exponer secretos |
+| Google no disponible | Comportamiento esperado: proveedor temporalmente deshabilitado; usar acceso local | Intentar habilitarlo con claves o vincular por coincidencia de correo/DNI |
 | Error de negocio | Guardar mensaje y pasos con IDs ficticios; comprobar estado vigente | Reintentar escrituras a ciegas o editar SQL manualmente |
 
 ## Sesión manual por perfil
@@ -98,11 +100,11 @@ Usar la matriz canónica [ACEPTACION-1.0.md](ACEPTACION-1.0.md), IDs AC/AD/CO/ST
 
 | Perfil | Secuencia concreta | Esperado |
 |---|---|---|
-| ADMIN | Login → Dashboard → Personas y cuentas → buscar → detalle → Roles/Seguridad → Marca/Modelo/Detalle → Auditoría/Reportes → salir | Entradas autorizadas, datos legibles, retorno funcional; CLIENTE protegido del circuito de roles y último ADMIN protegido en pruebas autorizadas |
-| STOCK | Login → Repuestos → detalle/movimientos/proveedores → alta con campos inválidos y luego válidos → ingreso de existencias autorizado | Stock inicial cero; errores visibles conservan entrada; existencia deriva de movimiento; inactivos no llevan a enlaces incompatibles |
+| ADMIN | Login → Inicio/Admin → menú → Dashboard → Personas y cuentas → buscar → detalle → asignación de roles existentes → Marca/Modelo/Detalle → Auditoría/Reportes → salir | Entradas autorizadas, datos legibles, retorno funcional; CLIENTE protegido del circuito de roles y último ADMIN protegido en pruebas autorizadas |
+| STOCK | Login → Repuestos → detalle/movimientos/proveedores → ingreso de existencias autorizado; comprobar rechazo del mantenimiento de fichas reservado a ADMIN | Errores visibles conservan entrada; existencia deriva de movimiento; inactivos no llevan a enlaces incompatibles |
 | CAJA | Login → Clientes → cliente/vehículo → turno confirmado → recepción y generación de OT → seguimiento → factura/pago/entrega tras trabajo mecánico | Titularidad correcta, ingreso/OT únicos; no puede asignar mecánicos; no factura/entrega antes de requisitos; saldo y egreso coherentes |
 | MECANICO | Login → pendientes/asignadas → tomar voluntariamente OT disponible sin asignar, o abrir OT asignada directamente por ADMIN → diagnóstico/evidencias → presupuesto/repuestos → enviar → reparar/finalizar tras aprobación | Sólo OT permitida; no tomar OT ocupada por otro mecánico; consulta técnica sin datos comerciales; mensajes claros y estados/historial coherentes |
-| CLIENTE | Login → Mis datos/vehículos/turnos/órdenes → presupuesto propio → decidir → factura/garantía/calificación → seguridad de cuenta | Sólo recursos propios; acción Google/contraseña según estado real; no acceso ajeno ni duplicación de cuenta |
+| CLIENTE | Login → Mis datos/vehículos/turnos/órdenes → presupuesto propio → decidir → factura/garantía/calificación → seguridad de cuenta | Sólo recursos propios; acciones locales de contraseña según estado real; no acceso ajeno ni duplicación de cuenta |
 
 Ejecutar un camino aprobado y uno rechazado sobre registros diferentes. En el rechazado comprobar motivo y factura sólo de diagnóstico según regla existente. Importes: pago parcial, saldo final y rechazo de sobrepago; no realizar una transacción bancaria real.
 
@@ -119,7 +121,7 @@ Lista de autorización previa:
 3. Conexión exclusiva `MC360_CONCURRENCY_CONNECTION`; sin appsettings/User Secrets/DefaultConnection. `MC360_CONCURRENCY_RUN_ID` y opt-in `MC360_CONCURRENCY_EXECUTE` según README.
 4. Preparación escribe base/esquema/baseline/fixtures y backup: autorización explícita separada. Si falla, detenerse, no borrar ni reparar automáticamente. Directorio de backup accesible al servicio SQL y espacio disponible.
 5. Runner no crea/migra/restaura bases; claim único impide reutilización. No paralelismo entre escenarios, ni retries para ocultar fallos. Conservar manifiestos/resultados sin secretos.
-6. Esperar 28 resultados persistidos y DVH/DVV/FK verificados por contexto independiente. Timeout, deadlock o aborto no son PASS; si quedan tareas activas, base no reutilizable y revisión autorizada.
+6. Esperar la cantidad exacta del filtro autorizado y verificar DVH/DVV/FK mediante contexto independiente; no ejecutar todos los escenarios indiscriminadamente. Timeout, deadlock o aborto no son PASS; si quedan tareas activas, base no reutilizable y revisión autorizada.
 7. B1 sigue abierto: barreras coordinan ejecuciones, no observan espera efectiva SQL. No agregar DMV, procedimientos firmados ni permisos de servidor para cerrarlo.
 
 No se ejecutó preparación, backup, migraciones ni ninguno de esos casos en esta sesión. La limpieza posterior también necesita autorización.
@@ -205,7 +207,7 @@ como permiso para borrar o reinicializar la base de la defensa.
 ## Recepción con cupos diarios y ausencias automáticas
 
 La versión de turnos requiere la migración `20261116192945_ConfigurarCuposRecepcion`
-(22 migraciones en total). Fue generada, no aplicada. Antes de iniciar esta versión,
+(posición 22 de las 23 migraciones actuales). Su presencia en código no demuestra aplicación en una instalación. Antes de iniciar esta versión,
 respaldar y verificar la base, revisar el script y autorizar por separado su aplicación.
 No ejecutar seeds ni recalcular la línea base DVH/DVV para incorporar esta configuración.
 La migración crea dos tablas, su configuración inicial y un índice de Turnos; no actualiza
@@ -257,3 +259,36 @@ sin perder reservas; recepcionar dentro de tolerancia como CAJA sin asignar mec�
 comprobar ausencia vencida única, historial y auditoría; completar reparación/pago/entrega.
 Verificar rechazo de GET/POST de configuración para CAJA y CLIENTE. La revisión de cupos
 no sustituye la aceptación completa del circuito ni las pruebas SQL de concurrencia.
+
+
+## Instalación desde cero — secuencia explícita, no ejecutada en esta revisión
+
+Aplicar sólo a una instalación nueva autorizada; no reutilizar bases E2E, Concurrency ni una base con datos ajenos. No hay borrado automático. Desde la raíz del repositorio:
+
+1. Instalar SDK .NET 8 y SQL Server accesible. Restaurar con `dotnet restore MecaniCar360.csproj` y compilar CierreB. La configuración pertenece al `.csproj`, no asumir que existe en la solución. Para herramientas EF usar `dotnet ef --version`; si falta, instalar explícitamente una versión compatible, por ejemplo `dotnet tool install --global dotnet-ef --version 8.0.2`. No actualizar herramientas existentes a ciegas.
+2. Configurar externamente `ConnectionStrings:DefaultConnection` con la instancia y base nuevas autorizadas. Usar User Secrets en Development o `ConnectionStrings__DefaultConnection` temporal. La configuración versionada contiene una referencia de equipo local que **no debe usarse como destino predeterminado por un colaborador**. Nunca pegar conexiones privadas ni claves SMTP en documentación, commits o capturas. Configurar el destinatario ADMIN y SID reales según la sección de activación; consultar `whoami /user`. No existe contraseña ADMIN inicial.
+3. Verificar el certificado: `dotnet dev-certs https --check --trust`. Si no está disponible/confiado, su instalación o confianza requiere intervención local explícita (`dotnet dev-certs https --trust`). No omitir validaciones HTTPS para resolverlo. Puerto 7175 libre; `localhost` sólo sirve en ese equipo.
+4. Con la aplicación detenida, confirmar instancia/base con el operador SQL y que el destino nuevo no contiene datos. Fijar `$env:ASPNETCORE_ENVIRONMENT = 'Development'` si se usan User Secrets. `Data/MecaniCarContextDesignFactory.cs` carga configuración sin iniciar MVC/seed. Revisar y aplicar sólo el objetivo actual:
+
+```powershell
+dotnet ef migrations script 0 20261120023415_ExcepcionesVehiculoCompatibilidadRepuestos --project MecaniCar360.csproj --startup-project MecaniCar360.csproj --configuration CierreB --output "$env:TEMP/MC360-instalacion-revision.sql"
+# Después de revisar el script, confirmar destino y autorizar la escritura:
+dotnet ef database update 20261120023415_ExcepcionesVehiculoCompatibilidadRepuestos --project MecaniCar360.csproj --startup-project MecaniCar360.csproj --configuration CierreB
+```
+
+No reutilizar/sobrescribir un script de revisión anterior: elegir otra ruta si ya existe. Las migraciones son 23; no generar una nueva ni eliminar las históricas. El comando EF escribe exclusivamente en el destino de la configuración efectiva, por lo que la comprobación del paso 4 es obligatoria.
+
+5. Antes del primer seed: ejecutar `scripts/backup.ps1` con `-ConnectionString` SecureString y `-ServerBackupDirectory` del servidor, siguiendo [backup-restore.md](backup-restore.md). El script usa COPY_ONLY/CHECKSUM y VERIFYONLY; conservar ruta, tamaño, SHA-256 y copia adicional verificada. No incluir el `.bak` en Git.
+6. Inicializar una única línea base sobre el esquema nuevo, con backup ya verificado y ventana exclusiva. Estos comandos son operaciones autorizables, **no diagnósticos sin escritura**:
+
+```powershell
+dotnet run --project tools/Integridad/Integridad.csproj -- inicializar --proyecto . --backup '<ruta del backup accesible para SQL Server>' --confirmar-linea-base --sin-escrituras
+dotnet run --project tools/Integridad/Integridad.csproj -- verificar --proyecto .
+```
+
+Exigir código 0 e integridad válida. Si hay baseline previa/parcial o error, detenerse; no recalcular ni reparar automáticamente.
+
+7. Con todas las migraciones aplicadas y la integridad válida, iniciar una vez el bootstrap normal autorizado: `dotnet run --no-build --project MecaniCar360.csproj --configuration CierreB --launch-profile https -- --Arranque:ModoAceptacion=false`. Este arranque puede migrar y crear seguridad, ADMIN pendiente y catálogo inicial; **no es sólo lectura**. Confirmar esquema objetivo antes de invocarlo. Verificar integridad posterior y ADMIN pendiente, luego detener este host con Ctrl+C y volver al arranque de aceptación. No hay garantía de atomicidad de todo el seed como una única operación; ante fallo conservar estado y diagnosticar.
+8. Emitir el enlace ADMIN desde la consola elevada autorizada mediante el comando documentado arriba; activa SMTP real sólo con autorización. Completar navegador y login sin registrar token/contraseña. Después crear cuentas y datos por formularios normales, con autorización por escenario.
+
+No se probó una instalación nueva de un colaborador durante esta revisión. Tampoco se verificaron servidor, certificado, permisos, respaldo ni estado de una base. Para actualizar una instalación existente: backup previo de datos y evidencias, script entre migraciones efectivamente aplicadas y objetivo, revisión de compatibilidad y ejecución autorizada; no seguir la inicialización de baseline de una instalación nueva.
