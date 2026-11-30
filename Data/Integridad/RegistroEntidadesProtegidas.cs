@@ -13,13 +13,15 @@ public static class RegistroEntidadesProtegidas
         E<Persona>("Personas", "Id", "Id,Nombre,Apellido,Dni,Telefono,Email,Activo"),
         E<Rol>("Roles", "Id", "Id,Nombre,EsRolCliente,FechaCreacion,Activo"),
         E<PersonaRol>("PersonaRoles", "PersonaId,RolId", "PersonaId,RolId,FechaAlta,FechaBaja,OtorgadoPorUsuarioId"),
-        E<Factura>("Facturas", "Id", "Id,OrdenTrabajoId,PresupuestoOrigenId,PresupuestoVersionOrigenId,Estado,Total,FechaEmision,NumeroFactura,Observaciones,LinkPago,QRPago"),
+        E<Factura>("Facturas", "Id", "Id,OrdenTrabajoId,PresupuestoOrigenId,PresupuestoVersionOrigenId,Estado,Total,Subtotal,TipoDescuento,DescuentoValor,MontoDescuento,FechaEmision,NumeroFactura,Observaciones,LinkPago,QRPago"),
         E<FacturaItem>("FacturaItems", "Id", "Id,FacturaId,Descripcion,Cantidad,PrecioUnitario"),
-        E<Pago>("Pagos", "Id", "Id,FacturaId,Monto,FechaPago,MetodoPago,Estado,RegistradoPorUsuarioId"),
-        E<Repuesto>("Repuestos", "Id", "Id,SKU,Nombre,Marca,Modelo,Compatibilidad,PrecioVenta,StockActual,StockMinimo,Activo,FechaCreacion"),
+        E<Pago>("Pagos", "Id", "Id,FacturaId,Monto,PagaCon,Cambio,FechaPago,MetodoPago,Estado,RegistradoPorUsuarioId"),
+        E<Repuesto>("Repuestos", "Id", "Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockActual,StockMinimo,Activo,FechaCreacion"),
         E<LoteRepuesto>("LotesRepuesto", "Id", "Id,CodigoLote,RepuestoId,ProveedorRepuestoId,CantidadIngresada,CantidadDisponible,PrecioCompra,FechaIngreso"),
         E<MovimientoStock>("MovimientosStock", "Id", "Id,RepuestoId,ProveedorRepuestoId,Cantidad,Fecha,Tipo,RealizadoPorUsuarioId,OrdenTrabajoId,Observaciones"),
         E<MovimientoStockLote>("MovimientosStockLote", "MovimientoStockId,LoteRepuestoId", "MovimientoStockId,LoteRepuestoId,Cantidad"),
+        E<OrdenCompra>("OrdenesCompra", "Id", "Id,Numero,TipoDocumento,Estado,Fecha,ProveedorId,RegistradaPorUsuarioId,Total,Observaciones,FechaConfirmacion"),
+        E<OrdenCompraItem>("OrdenCompraItems", "Id", "Id,OrdenCompraId,RepuestoId,Cantidad,PrecioCompra,PrecioVenta"),
         E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha")
     });
     private static EntidadProtegida E<T>(string tabla, string claves, string campos) => new(typeof(T), tabla, claves.Split(','), campos.Split(','));

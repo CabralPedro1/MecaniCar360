@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Models.Enums;
+using MecaniCar360.Models.Enums;
 using System.ComponentModel.DataAnnotations;
 
 namespace MecaniCar360.Models
@@ -35,6 +35,17 @@ namespace MecaniCar360.Models
         // =====================================
 
         public decimal Total { get; set; }
+
+        /// Suma de los ítems antes de aplicar el descuento.
+        public decimal Subtotal { get; set; }
+
+        public TipoDescuento TipoDescuento { get; set; } = TipoDescuento.SinDescuento;
+
+        /// Valor cargado por el operador: monto si es Fijo, porcentaje si es Porcentual.
+        public decimal DescuentoValor { get; set; }
+
+        /// Importe efectivamente descontado, ya resuelto por la estrategia.
+        public decimal MontoDescuento { get; set; }
 
         public DateTime FechaEmision { get; set; }
             = DateTime.Now;

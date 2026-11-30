@@ -306,6 +306,21 @@ namespace MecaniCar360.Data
                 "PROVEEDORES",
                 "STOCK");
 
+            CrearFamilia(
+                context,
+                "CATEGORIAS",
+                "STOCK");
+
+            CrearFamilia(
+                context,
+                "COMPRAS",
+                "STOCK");
+
+            CrearFamilia(
+                context,
+                "NEGOCIO",
+                "ADMINISTRACION");
+
 
             // -------------------------------------
             // FACTURACION
@@ -667,6 +682,21 @@ namespace MecaniCar360.Data
             CrearPatente(
                 context,
                 "STOCK_MOVIMIENTO");
+
+            // R06 - categorías de repuestos
+            CrearPatente(context, "CATEGORIA_VER");
+            CrearPatente(context, "CATEGORIA_CREAR");
+            CrearPatente(context, "CATEGORIA_MODIFICAR");
+            CrearPatente(context, "CATEGORIA_DESACTIVAR");
+
+            // R07 - órdenes de compra a proveedor
+            CrearPatente(context, "COMPRA_VER");
+            CrearPatente(context, "COMPRA_CREAR");
+            CrearPatente(context, "COMPRA_CONFIRMAR");
+            CrearPatente(context, "COMPRA_ANULAR");
+
+            // Datos del negocio en los comprobantes
+            CrearPatente(context, "NEGOCIO_CONFIGURAR");
 
             CrearPatente(
                 context,
@@ -1155,6 +1185,18 @@ namespace MecaniCar360.Data
                 context,
                 "PROVEEDORES",
                 "PROVEEDOR_DESACTIVAR");
+
+            AsociarPatente(context, "CATEGORIAS", "CATEGORIA_VER");
+            AsociarPatente(context, "CATEGORIAS", "CATEGORIA_CREAR");
+            AsociarPatente(context, "CATEGORIAS", "CATEGORIA_MODIFICAR");
+            AsociarPatente(context, "CATEGORIAS", "CATEGORIA_DESACTIVAR");
+
+            AsociarPatente(context, "COMPRAS", "COMPRA_VER");
+            AsociarPatente(context, "COMPRAS", "COMPRA_CREAR");
+            AsociarPatente(context, "COMPRAS", "COMPRA_CONFIRMAR");
+            AsociarPatente(context, "COMPRAS", "COMPRA_ANULAR");
+
+            AsociarPatente(context, "NEGOCIO", "NEGOCIO_CONFIGURAR");
 
 
             // -------------------------------------

@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using MecaniCar360.Attributes;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
@@ -80,11 +80,13 @@ namespace MecaniCar360.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permiso("FACTURA_CREAR")]
-        public async Task<IActionResult> Emitir(int ordenTrabajoId)
+        public async Task<IActionResult> Emitir(int ordenTrabajoId,
+            MecaniCar360.Models.Enums.TipoDescuento tipoDescuento = MecaniCar360.Models.Enums.TipoDescuento.SinDescuento,
+            decimal descuentoValor = 0m)
         {
             if (UsuarioId() is not int usuarioId) return Forbid();
             if (!ModelState.IsValid) return BadRequest("Orden inválida.");
-            var resultado = await _facturaService.EmitirAsync(ordenTrabajoId, usuarioId);
+            var resultado = await _facturaService.EmitirAsync(ordenTrabajoId, usuarioId, tipoDescuento, descuentoValor);
             TempData[resultado.Exitoso ? "Ok" : "Error"] = resultado.Mensaje;
             return resultado.Exitoso && resultado.Data != null
                 ? RedirectToAction(nameof(PorId), new { facturaId = resultado.Data.Id })
@@ -115,7 +117,7 @@ namespace MecaniCar360.Controllers
             if (ModelState.IsValid)
             {
                 var resultado = await _facturaService.RegistrarPagoAsync(
-                    model.FacturaId, model.Monto, model.MetodoPago, usuarioId, model.SaldoEsperado);
+                    model.FacturaId, model.Monto, model.MetodoPago, usuarioId, model.SaldoEsperado, model.PagaCon);
                 if (resultado.Exitoso)
                 {
                     TempData["Ok"] = resultado.Mensaje;

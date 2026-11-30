@@ -1,0 +1,40 @@
+@model MecaniCar360.Models.Categoria
+
+@{
+    ViewData["Title"] = "Detalle de categoría";
+}
+
+<div class="mc-components">
+<div class="mc-page-header">
+    <h2>@Model.Nombre</h2>
+</div>
+
+<dl class="mc-facts">
+    <dt>Descripción</dt>
+    <dd>@(string.IsNullOrWhiteSpace(Model.Descripcion) ? "—" : Model.Descripcion)</dd>
+
+    <dt>Estado</dt>
+    <dd>@(Model.Activo ? "Activa" : "Inactiva")</dd>
+
+    <dt>Repuestos asignados</dt>
+    <dd>@Model.Repuestos.Count</dd>
+</dl>
+
+@if (Model.Repuestos.Any())
+{
+    <h3 class="h5 mt-4">Repuestos de la categoría</h3>
+    <table class="table table-sm mc-table">
+        <thead class="mc-table-heading">
+            <tr><th scope="col">SKU</th><th scope="col">Repuesto</th><th scope="col">Stock</th></tr>
+        </thead>
+        <tbody>
+            @foreach (var r in Model.Repuestos)
+            {
+                <tr><td>@r.SKU</td><td>@r.Nombre</td><td>@r.StockActual</td></tr>
+            }
+        </tbody>
+    </table>
+}
+
+<a asp-action="Index" class="btn btn-secondary">Volver</a>
+</div>

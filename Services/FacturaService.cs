@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
@@ -75,7 +75,8 @@ namespace MecaniCar360.Services
                 : ServiceResult<Factura>.Ok(factura);
         }
 
-        public async Task<ServiceResult<Factura>> EmitirAsync(int ordenTrabajoId, int usuarioId)
+        public async Task<ServiceResult<Factura>> EmitirAsync(int ordenTrabajoId, int usuarioId,
+            TipoDescuento tipoDescuento = TipoDescuento.SinDescuento, decimal descuentoValor = 0m)
         {
             if (await UsuarioAsync(usuarioId, "FACTURA_CREAR") == null)
                 return ServiceResult<Factura>.Error("No tiene permiso para emitir facturas.");
@@ -134,6 +135,14 @@ namespace MecaniCar360.Services
                         Descripcion = i.Descripcion, Cantidad = i.Cantidad, PrecioUnitario = i.PrecioUnitario
                     }).ToList();
                 }
+                // Patrón Strategy: el descuento lo resuelve la estrategia elegida.
+                factura.Subtotal = factura.Total;
+                factura.TipoDescuento = tipoDescuento;
+                factura.DescuentoValor = descuentoValor;
+                factura.MontoDescuento = DescuentoStrategyFactory.Crear(tipoDescuento)
+                    .CalcularDescuento(factura.Subtotal, descuentoValor);
+                factura.Total = factura.Subtotal - factura.MontoDescuento;
+
                 _context.Facturas.Add(factura);
                 await _context.SaveChangesAsync();
                 await _notificaciones.ClienteAsync(orden.Id, "Factura emitida", TipoRecursoNotificacion.FacturaPropia, factura.Id);
@@ -157,7 +166,7 @@ namespace MecaniCar360.Services
         }
 
         public async Task<ServiceResult<Factura>> RegistrarPagoAsync(int facturaId, decimal monto,
-            MetodoPago metodoPago, int usuarioId, decimal saldoEsperado)
+            MetodoPago metodoPago, int usuarioId, decimal saldoEsperado, decimal pagaCon = 0m)
         {
             if (await UsuarioAsync(usuarioId, "PAGO_REGISTRAR") == null)
                 return ServiceResult<Factura>.Error("No tiene permiso para registrar pagos.");
@@ -188,9 +197,15 @@ namespace MecaniCar360.Services
                 if (saldoEsperado != saldo)
                     return ServiceResult<Factura>.Error("El saldo cambió. Revise los pagos antes de volver a registrar.");
                 if (monto > saldo) return ServiceResult<Factura>.Error("El monto supera el saldo pendiente.");
+                // Abono del cliente y vuelto: en efectivo puede entregar de más.
+                var abona = pagaCon > 0m ? pagaCon : monto;
+                if (abona < monto)
+                    return ServiceResult<Factura>.Error("El importe con el que abona es menor al monto a pagar.");
+
                 var pago = new Pago
                 {
                     FacturaId = factura.Id, Monto = monto, MetodoPago = metodoPago,
+                    PagaCon = abona, Cambio = abona - monto,
                     FechaPago = DateTime.Now, Estado = EstadoPago.Pendiente,
                     RegistradoPorUsuarioId = usuarioId
                 };

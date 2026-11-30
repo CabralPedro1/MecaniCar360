@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Data;
+using MecaniCar360.Data;
 using MecaniCar360.Patterns.Facade;
 using MecaniCar360.Helpers;
 using MecaniCar360.Patterns.Observer;
@@ -190,7 +190,10 @@ namespace MecaniCar360
             // SERVICES
             // =====================================
 
-            builder.Services.AddScoped<AltaPersonalService>();
+            builder.Services.AddScoped<CategoriaService>();
+builder.Services.AddScoped<ConfiguracionNegocioService>();
+builder.Services.AddScoped<OrdenCompraService>();
+builder.Services.AddScoped<AltaPersonalService>();
             builder.Services.AddScoped(sp => new PermisosVista(
                 sp.GetRequiredService<PermisoService>().ResolverParaVistaAsync,
                 sp.GetRequiredService<IHttpContextAccessor>()));

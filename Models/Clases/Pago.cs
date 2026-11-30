@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Models.Enums;
+using MecaniCar360.Models.Enums;
 
 namespace MecaniCar360.Models
 {
@@ -10,6 +10,12 @@ namespace MecaniCar360.Models
         public Factura Factura { get; set; } = null!;
 
         public decimal Monto { get; set; }
+
+        /// Importe con el que abona el cliente.
+        public decimal PagaCon { get; set; }
+
+        /// Vuelto a entregar (PagaCon - Monto), nunca negativo.
+        public decimal Cambio { get; set; }
         public DateTime FechaPago { get; set; }  
 
         public MetodoPago MetodoPago { get; set; }

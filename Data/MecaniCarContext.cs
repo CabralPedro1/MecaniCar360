@@ -135,6 +135,14 @@ namespace MecaniCar360.Data
         public DbSet<Repuesto> Repuestos { get; set; }
         public DbSet<RepuestoModeloCompatible> RepuestoModelosCompatibles { get; set; }
         public DbSet<Proveedor> Proveedores { get; set; }
+
+        public DbSet<Categoria> Categorias { get; set; }
+
+        public DbSet<ConfiguracionNegocio> ConfiguracionNegocio { get; set; }
+
+        public DbSet<OrdenCompra> OrdenesCompra { get; set; }
+
+        public DbSet<OrdenCompraItem> OrdenCompraItems { get; set; }
         public DbSet<ProveedorRepuesto> ProveedorRepuestos { get; set; }
         public DbSet<MovimientoStock> MovimientosStock { get; set; }
         public DbSet<LoteRepuesto> LotesRepuesto { get; set; }

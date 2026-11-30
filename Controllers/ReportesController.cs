@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using MecaniCar360.Attributes;
 using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Services;
@@ -29,5 +29,17 @@ public sealed class ReportesController(ReportesService reportes, TimeProvider re
         if (!r.Exitoso) return BadRequest(r.Mensaje);
         return File(ReportePdf.Generar(r.Data!, reloj.GetLocalNow().DateTime), "application/pdf",
             $"rendimiento-{filtro.Desde:yyyyMMdd}-{filtro.Hasta:yyyyMMdd}.pdf");
+    }
+
+    /// Mismo reporte en hoja de cálculo, como pide el alcance documentado.
+    [HttpGet]
+    public async Task<IActionResult> Excel(ReporteFiltro filtro)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+        var r = await reportes.ObtenerAsync(filtro, Actor);
+        if (!r.Exitoso) return BadRequest(r.Mensaje);
+        return File(ReporteExcel.Generar(r.Data!, reloj.GetLocalNow().DateTime),
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"rendimiento-{filtro.Desde:yyyyMMdd}-{filtro.Hasta:yyyyMMdd}.xlsx");
     }
 }

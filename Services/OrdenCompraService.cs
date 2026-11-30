@@ -1,0 +1,316 @@
+using System.Data;
+using MecaniCar360.Data;
+using MecaniCar360.Models;
+using MecaniCar360.Models.DTOs;
+using MecaniCar360.Models.Enums;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+
+namespace MecaniCar360.Services
+{
+    /// R07: circuito de compra a proveedor.
+    /// La orden se arma en Borrador y, al confirmarse, genera el lote y el movimiento
+    /// de ingreso que actualizan el stock. Una orden confirmada no se modifica.
+    public class OrdenCompraService
+    {
+        private readonly MecaniCarContext _context;
+        private readonly PermisoService _permisos;
+        private readonly AuditoriaService _auditoria;
+
+        public OrdenCompraService(MecaniCarContext context, PermisoService permisos, AuditoriaService auditoria)
+        {
+            _context = context;
+            _permisos = permisos;
+            _auditoria = auditoria;
+        }
+
+        //====================================
+        // CONSULTAS
+        //====================================
+
+        public async Task<ServiceResult<List<OrdenCompra>>> ObtenerTodasAsync(int usuarioSolicitanteId)
+        {
+            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "COMPRA_VER"))
+                return ServiceResult<List<OrdenCompra>>.Error("Acceso denegado.");
+
+            var ordenes = await _context.OrdenesCompra
+                .Include(o => o.Proveedor)
+                .Include(o => o.Items)
+                .OrderByDescending(o => o.Id)
+                .ToListAsync();
+
+            return ServiceResult<List<OrdenCompra>>.Ok(ordenes);
+        }
+
+        public async Task<ServiceResult<OrdenCompra>> ObtenerPorIdAsync(int id, int usuarioSolicitanteId)
+        {
+            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "COMPRA_VER"))
+                return ServiceResult<OrdenCompra>.Error("Acceso denegado.");
+
+            var orden = await ObtenerCompletaAsync(id);
+            return orden == null
+                ? ServiceResult<OrdenCompra>.Error("Orden de compra no encontrada.")
+                : ServiceResult<OrdenCompra>.Ok(orden);
+        }
+
+        /// Opciones para los desplegables del alta; el controller no consulta la base.
+        public Task<List<Proveedor>> ProveedoresActivosAsync() =>
+            _context.Proveedores.Where(p => p.Activo).OrderBy(p => p.Nombre).ToListAsync();
+
+        public Task<List<Repuesto>> RepuestosActivosAsync() =>
+            _context.Repuestos.Where(r => r.Activo).OrderBy(r => r.Nombre).ToListAsync();
+
+        private Task<OrdenCompra?> ObtenerCompletaAsync(int id) =>
+            _context.OrdenesCompra
+                .Include(o => o.Proveedor)
+                .Include(o => o.RegistradaPorUsuario).ThenInclude(u => u.Persona)
+                .Include(o => o.Items).ThenInclude(i => i.Repuesto)
+                .FirstOrDefaultAsync(o => o.Id == id);
+
+        //====================================
+        // INFRAESTRUCTURA
+        //====================================
+
+        private async Task<ServiceResult> EjecutarAsync(Func<Task<ServiceResult>> accion)
+        {
+            if (_context.Database.CurrentTransaction != null)
+                return ServiceResult.Error("La operación de compra requiere transacción propia.");
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            try
+            {
+                var resultado = await accion();
+                if (!resultado.Exitoso)
+                {
+                    await tx.RollbackAsync();
+                    _context.ChangeTracker.Clear();
+                    return resultado;
+                }
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+                return resultado;
+            }
+            catch (Exception ex)
+            {
+                await tx.RollbackAsync();
+                _context.ChangeTracker.Clear();
+                if (Conflicto(ex)) return ServiceResult.Error("Conflicto de datos o concurrencia. Actualice antes de reintentar.");
+                throw;
+            }
+        }
+
+        private static bool Conflicto(Exception ex) =>
+            ex is SqlException sql && sql.Number is 1205 or 1222 or 2601 or 2627 or 547 or 8152 or 2628 ||
+            ex.InnerException != null && Conflicto(ex.InnerException);
+
+        /// Numeración correlativa bajo la transacción serializable de la operación.
+        private async Task<string> SiguienteNumeroAsync()
+        {
+            var ultimo = await _context.OrdenesCompra.OrderByDescending(o => o.Id)
+                .Select(o => o.Numero).FirstOrDefaultAsync();
+            var n = int.TryParse(ultimo, out var valor) ? valor + 1 : 1;
+            return n.ToString("D5");
+        }
+
+        //====================================
+        // ALTA Y ARMADO
+        //====================================
+
+        public async Task<ServiceResult> CrearAsync(int proveedorId, TipoDocumentoCompra tipoDocumento,
+            string? observaciones, int usuarioSolicitanteId)
+        {
+            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "COMPRA_CREAR"))
+                return ServiceResult.Error("Acceso denegado.");
+
+            return await EjecutarAsync(async () =>
+            {
+                if (!await _context.Proveedores.AnyAsync(p => p.Id == proveedorId && p.Activo))
+                    return ServiceResult.Error("Debe seleccionar un proveedor activo.");
+
+                var orden = new OrdenCompra
+                {
+                    Numero = await SiguienteNumeroAsync(),
+                    TipoDocumento = tipoDocumento,
+                    Estado = EstadoOrdenCompra.Borrador,
+                    Fecha = DateTime.Now,
+                    ProveedorId = proveedorId,
+                    RegistradaPorUsuarioId = usuarioSolicitanteId,
+                    Observaciones = observaciones?.Trim(),
+                    Total = 0m
+                };
+                _context.OrdenesCompra.Add(orden);
+                await _context.SaveChangesAsync();
+                _auditoria.RegistrarOperacion("COMPRA_CREADA", "OrdenCompra", orden.Id, usuarioSolicitanteId);
+                return ServiceResult.Ok($"Orden de compra {orden.Numero} creada. Agregue los repuestos.");
+            });
+        }
+
+        public async Task<ServiceResult> AgregarItemAsync(int ordenId, int repuestoId, int cantidad,
+            decimal precioCompra, decimal precioVenta, int usuarioSolicitanteId)
+        {
+            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "COMPRA_CREAR"))
+                return ServiceResult.Error("Acceso denegado.");
+            if (cantidad <= 0) return ServiceResult.Error("La cantidad debe ser mayor a cero.");
+            if (precioCompra <= 0) return ServiceResult.Error("El precio de compra debe ser mayor a cero.");
+
+            return await EjecutarAsync(async () =>
+            {
+                var orden = await _context.OrdenesCompra.Include(o => o.Items)
+                    .FirstOrDefaultAsync(o => o.Id == ordenId);
+                if (orden == null) return ServiceResult.Error("Orden de compra no encontrada.");
+                if (orden.Estado != EstadoOrdenCompra.Borrador)
+                    return ServiceResult.Error("Sólo se modifican órdenes en borrador.");
+
+                var repuesto = await _context.Repuestos.FirstOrDefaultAsync(r => r.Id == repuestoId && r.Activo);
+                if (repuesto == null) return ServiceResult.Error("Debe seleccionar un repuesto activo.");
+                if (orden.Items.Any(i => i.RepuestoId == repuestoId))
+                    return ServiceResult.Error("El repuesto ya figura en la orden.");
+
+                orden.Items.Add(new OrdenCompraItem
+                {
+                    OrdenCompraId = orden.Id,
+                    RepuestoId = repuestoId,
+                    Cantidad = cantidad,
+                    PrecioCompra = precioCompra,
+                    PrecioVenta = precioVenta > 0 ? precioVenta : repuesto.PrecioVenta
+                });
+                orden.Total = orden.Items.Sum(i => i.Cantidad * i.PrecioCompra);
+                _auditoria.RegistrarOperacion("COMPRA_ITEM_AGREGADO", "OrdenCompra", orden.Id, usuarioSolicitanteId);
+                return ServiceResult.Ok("Repuesto agregado a la orden.");
+            });
+        }
+
+        public async Task<ServiceResult> QuitarItemAsync(int ordenId, int itemId, int usuarioSolicitanteId)
+        {
+            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "COMPRA_CREAR"))
+                return ServiceResult.Error("Acceso denegado.");
+
+            return await EjecutarAsync(async () =>
+            {
+                var orden = await _context.OrdenesCompra.Include(o => o.Items)
+                    .FirstOrDefaultAsync(o => o.Id == ordenId);
+                if (orden == null) return ServiceResult.Error("Orden de compra no encontrada.");
+                if (orden.Estado != EstadoOrdenCompra.Borrador)
+                    return ServiceResult.Error("Sólo se modifican órdenes en borrador.");
+
+                var item = orden.Items.FirstOrDefault(i => i.Id == itemId);
+                if (item == null) return ServiceResult.Error("Renglón no encontrado.");
+
+                orden.Items.Remove(item);
+                _context.OrdenCompraItems.Remove(item);
+                orden.Total = orden.Items.Sum(i => i.Cantidad * i.PrecioCompra);
+                _auditoria.RegistrarOperacion("COMPRA_ITEM_QUITADO", "OrdenCompra", orden.Id, usuarioSolicitanteId);
+                return ServiceResult.Ok("Renglón quitado.");
+            });
+        }
+
+        //====================================
+        // CONFIRMACIÓN: ES LO QUE MUEVE EL STOCK
+        //====================================
+
+        public async Task<ServiceResult> ConfirmarAsync(int ordenId, int usuarioSolicitanteId)
+        {
+            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "COMPRA_CONFIRMAR"))
+                return ServiceResult.Error("Acceso denegado.");
+
+            return await EjecutarAsync(async () =>
+            {
+                var orden = await _context.OrdenesCompra
+                    .Include(o => o.Items).ThenInclude(i => i.Repuesto)
+                    .FirstOrDefaultAsync(o => o.Id == ordenId);
+
+                if (orden == null) return ServiceResult.Error("Orden de compra no encontrada.");
+                if (orden.Estado != EstadoOrdenCompra.Borrador)
+                    return ServiceResult.Error("La orden ya fue confirmada o anulada.");
+                if (orden.Items.Count == 0)
+                    return ServiceResult.Error("Debe ingresar al menos un repuesto en la compra.");
+
+                foreach (var item in orden.Items)
+                {
+                    // Vínculo proveedor-repuesto: se crea o se actualiza el precio de compra vigente.
+                    var vinculo = await _context.ProveedorRepuestos
+                        .FirstOrDefaultAsync(pr => pr.ProveedorId == orden.ProveedorId && pr.RepuestoId == item.RepuestoId);
+
+                    if (vinculo == null)
+                    {
+                        vinculo = new ProveedorRepuesto
+                        {
+                            ProveedorId = orden.ProveedorId,
+                            RepuestoId = item.RepuestoId,
+                            PrecioCompraActual = item.PrecioCompra
+                        };
+                        _context.ProveedorRepuestos.Add(vinculo);
+                        await _context.SaveChangesAsync();
+                    }
+                    else
+                    {
+                        vinculo.PrecioCompraActual = item.PrecioCompra;
+                    }
+
+                    var lote = new LoteRepuesto
+                    {
+                        CodigoLote = $"OC{orden.Numero}-{item.RepuestoId}",
+                        RepuestoId = item.RepuestoId,
+                        ProveedorRepuestoId = vinculo.Id,
+                        CantidadIngresada = item.Cantidad,
+                        CantidadDisponible = item.Cantidad,
+                        PrecioCompra = item.PrecioCompra,
+                        FechaIngreso = DateTime.Now
+                    };
+                    _context.LotesRepuesto.Add(lote);
+
+                    var movimiento = new MovimientoStock
+                    {
+                        RepuestoId = item.RepuestoId,
+                        ProveedorRepuestoId = vinculo.Id,
+                        Cantidad = item.Cantidad,
+                        Fecha = DateTime.Now,
+                        Tipo = TipoMovimientoStock.IngresoCompra,
+                        RealizadoPorUsuarioId = usuarioSolicitanteId,
+                        Observaciones = $"Orden de compra {orden.Numero}"
+                    };
+                    _context.MovimientosStock.Add(movimiento);
+                    await _context.SaveChangesAsync();
+
+                    _context.MovimientosStockLote.Add(new MovimientoStockLote
+                    {
+                        MovimientoStockId = movimiento.Id,
+                        LoteRepuestoId = lote.Id,
+                        Cantidad = item.Cantidad
+                    });
+
+                    // Actualización automática de existencias y del precio de venta vigente.
+                    item.Repuesto.StockActual += item.Cantidad;
+                    if (item.PrecioVenta > 0) item.Repuesto.PrecioVenta = item.PrecioVenta;
+                }
+
+                orden.Estado = EstadoOrdenCompra.Confirmada;
+                orden.FechaConfirmacion = DateTime.Now;
+                orden.Total = orden.Items.Sum(i => i.Cantidad * i.PrecioCompra);
+
+                _auditoria.RegistrarOperacion("COMPRA_CONFIRMADA", "OrdenCompra", orden.Id, usuarioSolicitanteId,
+                    $"Total {orden.Total:N2}; {orden.Items.Count} renglón/es ingresados al stock.");
+                return ServiceResult.Ok($"Orden {orden.Numero} confirmada. El stock fue actualizado.");
+            });
+        }
+
+        public async Task<ServiceResult> AnularAsync(int ordenId, int usuarioSolicitanteId)
+        {
+            if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "COMPRA_ANULAR"))
+                return ServiceResult.Error("Acceso denegado.");
+
+            return await EjecutarAsync(async () =>
+            {
+                var orden = await _context.OrdenesCompra.FirstOrDefaultAsync(o => o.Id == ordenId);
+                if (orden == null) return ServiceResult.Error("Orden de compra no encontrada.");
+                if (orden.Estado == EstadoOrdenCompra.Confirmada)
+                    return ServiceResult.Error("Una orden confirmada ya movió stock: no se anula, se ajusta por movimiento.");
+                if (orden.Estado == EstadoOrdenCompra.Anulada)
+                    return ServiceResult.Error("La orden ya está anulada.");
+
+                orden.Estado = EstadoOrdenCompra.Anulada;
+                _auditoria.RegistrarOperacion("COMPRA_ANULADA", "OrdenCompra", orden.Id, usuarioSolicitanteId);
+                return ServiceResult.Ok($"Orden {orden.Numero} anulada.");
+            });
+        }
+    }
+}

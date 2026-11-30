@@ -16,14 +16,16 @@ namespace MecaniCar360.Controllers
     public class StockController : Controller
     {
         private readonly StockService _service;
+        private readonly CategoriaService _categorias;
         private readonly MecaniCarContext _context;
         private readonly PermisoService _permisos;
         private readonly ProveedorService _proveedorService;
 
         public StockController(
             StockService service,
-            ProveedorService proveedorService, MecaniCarContext context, PermisoService permisos)
+            ProveedorService proveedorService, MecaniCarContext context, PermisoService permisos, CategoriaService categorias)
         {
+            _categorias = categorias;
             _service = service;
             _context = context;
             _permisos = permisos;
@@ -252,6 +254,7 @@ namespace MecaniCar360.Controllers
         public async Task<IActionResult> Crear()
         {
             await CargarProveedores();
+            ViewBag.Categorias = await _categorias.ActivasAsync();
 
             return View();
         }
@@ -260,11 +263,12 @@ namespace MecaniCar360.Controllers
         [ValidateAntiForgeryToken]
         [AdminEfectivo]
         [Permiso("STOCK_CREAR")]
-        public async Task<IActionResult> Crear([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,PrecioVenta,StockMinimo,StockActual")] Repuesto repuesto)
+        public async Task<IActionResult> Crear([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockMinimo,StockActual")] Repuesto repuesto)
         {
             if (!ModelState.IsValid)
             {
                 await CargarProveedores();
+            ViewBag.Categorias = await _categorias.ActivasAsync();
                 return View(repuesto);
             }
 
@@ -275,6 +279,7 @@ namespace MecaniCar360.Controllers
                 ModelState.AddModelError(string.Empty, resultado.Mensaje);
 
                 await CargarProveedores();
+            ViewBag.Categorias = await _categorias.ActivasAsync();
 
                 return View(repuesto);
             }
@@ -298,6 +303,7 @@ namespace MecaniCar360.Controllers
                 return NotFound();
 
             await CargarProveedores();
+            ViewBag.Categorias = await _categorias.ActivasAsync();
 
             return View(resultado.Data);
         }
@@ -306,11 +312,12 @@ namespace MecaniCar360.Controllers
         [ValidateAntiForgeryToken]
         [AdminEfectivo]
         [Permiso("STOCK_MODIFICAR")]
-        public async Task<IActionResult> Editar([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,PrecioVenta,StockMinimo")] Repuesto repuesto)
+        public async Task<IActionResult> Editar([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockMinimo")] Repuesto repuesto)
         {
             if (!ModelState.IsValid)
             {
                 await CargarProveedores();
+            ViewBag.Categorias = await _categorias.ActivasAsync();
                 return View(repuesto);
             }
 
@@ -321,6 +328,7 @@ namespace MecaniCar360.Controllers
                 ModelState.AddModelError(string.Empty, resultado.Mensaje);
 
                 await CargarProveedores();
+            ViewBag.Categorias = await _categorias.ActivasAsync();
 
                 return View(repuesto);
             }
