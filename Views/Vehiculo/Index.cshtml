@@ -54,11 +54,13 @@ else if (Model.Any())
                         }
                     </td>
                     <td>
-                        <a asp-action="Detalle" asp-route-id="@v.Id" asp-route-personaId="@personaId" class="btn btn-sm btn-info">Detalle</a>
-                        @if (editar && v.Activo)
-                        {
-                            <a asp-action="Editar" asp-route-id="@v.Id" asp-route-personaId="@personaId" class="btn btn-sm btn-warning">Editar</a>
-                        }
+                    <div class="mc-actions">
+                            <a asp-action="Detalle" asp-route-id="@v.Id" asp-route-personaId="@personaId" class="btn btn-sm btn-info">Detalle</a>
+                            @if (editar && v.Activo)
+                            {
+                                <a asp-action="Editar" asp-route-id="@v.Id" asp-route-personaId="@personaId" class="btn btn-sm btn-warning">Editar</a>
+                            }
+                    </div>
                     </td>
                 </tr>
             }

@@ -18,13 +18,13 @@
     <a class="btn btn-primary mb-3" asp-controller="Vehiculo" asp-action="Crear" asp-route-personaId="@Model.Cliente.Id" asp-route-returnUrl="@Url.Action("Cliente", "Persona", new { id = Model.Cliente.Id })">Registrar vehículo</a>
 }
 <h2>Datos del cliente</h2>
-<dl class="row">
-    <dt class="col-sm-3">Nombre</dt><dd class="col-sm-9">@(Model.Cliente.Nombre ?? "Sin informar")</dd>
-    <dt class="col-sm-3">Apellido</dt><dd class="col-sm-9">@(Model.Cliente.Apellido ?? "Sin informar")</dd>
-    <dt class="col-sm-3">DNI</dt><dd class="col-sm-9">@(Model.Cliente.Dni ?? "Sin informar")</dd>
-    <dt class="col-sm-3">Teléfono</dt><dd class="col-sm-9">@(Model.Cliente.Telefono ?? "Sin informar")</dd>
-    <dt class="col-sm-3">Email</dt><dd class="col-sm-9">@(Model.Cliente.Email ?? "Sin informar")</dd>
-    <dt class="col-sm-3">Estado</dt><dd class="col-sm-9">@(Model.Cliente.Activo ? "Activo" : "Inactivo")</dd>
+<dl class="mc-facts">
+    <dt>Nombre</dt><dd>@(Model.Cliente.Nombre ?? "Sin informar")</dd>
+    <dt>Apellido</dt><dd>@(Model.Cliente.Apellido ?? "Sin informar")</dd>
+    <dt>DNI</dt><dd>@(Model.Cliente.Dni ?? "Sin informar")</dd>
+    <dt>Teléfono</dt><dd>@(Model.Cliente.Telefono ?? "Sin informar")</dd>
+    <dt>Email</dt><dd>@(Model.Cliente.Email ?? "Sin informar")</dd>
+    <dt>Estado</dt><dd>@(Model.Cliente.Activo ? "Activo" : "Inactivo")</dd>
 </dl>
 @if (Model.PuedeVerVehiculos)
 {

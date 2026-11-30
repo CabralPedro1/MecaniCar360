@@ -21,23 +21,25 @@
     int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId);
 }
 <div class="mb-3">
-    @if (await Permisos.TienePermisoAsync(usuarioId, "VEHICULO_VER"))
-    {
-        <a asp-controller="Vehiculo" asp-action="Index" asp-route-personaId="@Model.Id" class="btn btn-info">Ver vehículos</a>
-    }
-    @if (Model.Activo && Model.Roles.Any(r => r.FechaBaja == null && r.Rol.Activo && r.Rol.Nombre == MecaniCar360.Models.RolesSistema.CLIENTE) && await Permisos.TienePermisoAsync(usuarioId, "VEHICULO_CREAR"))
-    {
-        <a asp-controller="Vehiculo" asp-action="Crear" asp-route-personaId="@Model.Id" class="btn btn-primary">Agregar vehículo</a>
-    }
+    <div class="mc-actions">
+        @if (await Permisos.TienePermisoAsync(usuarioId, "VEHICULO_VER"))
+        {
+            <a asp-controller="Vehiculo" asp-action="Index" asp-route-personaId="@Model.Id" class="btn btn-info">Ver vehículos</a>
+        }
+        @if (Model.Activo && Model.Roles.Any(r => r.FechaBaja == null && r.Rol.Activo && r.Rol.Nombre == MecaniCar360.Models.RolesSistema.CLIENTE) && await Permisos.TienePermisoAsync(usuarioId, "VEHICULO_CREAR"))
+        {
+            <a asp-controller="Vehiculo" asp-action="Crear" asp-route-personaId="@Model.Id" class="btn btn-primary">Agregar vehículo</a>
+        }
+    </div>
 </div>
 
 <hr />
 
 <div class="card mb-4">
 
-    <div class="card-header bg-primary text-white">
+    <div class="card-header">
 
-        Información General
+        <strong>Información General</strong>
 
     </div>
 
@@ -47,29 +49,29 @@
 
             <div class="col-md-6">
 
-                <dl class="row">
+                <dl class="mc-facts">
 
-                    <dt class="col-sm-4">
+                    <dt>
                         Nombre
                     </dt>
 
-                    <dd class="col-sm-8">
+                    <dd>
                         @Model.Nombre
                     </dd>
 
-                    <dt class="col-sm-4">
+                    <dt>
                         Apellido
                     </dt>
 
-                    <dd class="col-sm-8">
+                    <dd>
                         @Model.Apellido
                     </dd>
 
-                    <dt class="col-sm-4">
+                    <dt>
                         DNI
                     </dt>
 
-                    <dd class="col-sm-8">
+                    <dd>
                         @Model.Dni
                     </dd>
 
@@ -79,29 +81,29 @@
 
             <div class="col-md-6">
 
-                <dl class="row">
+                <dl class="mc-facts">
 
-                    <dt class="col-sm-4">
+                    <dt>
                         Teléfono
                     </dt>
 
-                    <dd class="col-sm-8">
+                    <dd>
                         @Model.Telefono
                     </dd>
 
-                    <dt class="col-sm-4">
+                    <dt>
                         Email
                     </dt>
 
-                    <dd class="col-sm-8">
+                    <dd>
                         @Model.Email
                     </dd>
 
-                    <dt class="col-sm-4">
+                    <dt>
                         Estado
                     </dt>
 
-                    <dd class="col-sm-8">
+                    <dd>
 
                         @if (Model.Activo)
                         {
@@ -130,9 +132,9 @@
 
 <div class="card mb-4">
 
-    <div class="card-header bg-secondary text-white">
+    <div class="card-header">
 
-        Roles Asignados
+        <strong>Roles Asignados</strong>
 
     </div>
 
@@ -168,31 +170,33 @@
 
 <div>
 
-    <a asp-action="Editar"
-       asp-route-id="@Model.Id"
-       class="btn btn-warning">
+    <div class="mc-actions">
+        <a asp-action="Editar"
+           asp-route-id="@Model.Id"
+           class="btn btn-warning">
 
-        Editar
+            Editar
 
-    </a>
+        </a>
 
-    @if (await Personas.PuedeConsultarRolesInternosAsync(Model.Id, usuarioId))
-    {
-    <a asp-action="AdministrarRoles"
-       asp-route-id="@Model.Id"
-       class="btn btn-secondary">
+        @if (await Personas.PuedeConsultarRolesInternosAsync(Model.Id, usuarioId))
+        {
+        <a asp-action="AdministrarRoles"
+           asp-route-id="@Model.Id"
+           class="btn btn-secondary">
 
-        Administrar Roles
+            Administrar Roles
 
-    </a>
-    }
+        </a>
+        }
 
-    <a asp-action="Index"
-       class="btn btn-outline-secondary">
+        <a asp-action="Index"
+           class="btn btn-secondary">
 
-        Volver
+            Volver
 
-    </a>
+        </a>
+    </div>
 
 </div>
 </div>

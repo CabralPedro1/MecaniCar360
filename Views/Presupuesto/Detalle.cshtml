@@ -43,7 +43,7 @@
             @foreach (var repuesto in repuestos)
             { <option value="@repuesto.Value" selected="@(Entrada("repuestoId") == repuesto.Value)">@repuesto.Text</option> }
         </select>@Html.ValidationMessage("repuestoId", null, new { @class = "text-danger" })</div>
-        <div class="col-md-2"><button class="btn btn-success mt-4">Agregar</button></div>
+        <div class="col-md-2"><button class="btn btn-primary mt-4">Agregar</button></div>
     </form>
 }
 <h4 class="mt-4">Ítems actuales</h4>

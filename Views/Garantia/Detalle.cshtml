@@ -22,19 +22,21 @@
 <tbody>@foreach (var item in g.Items) {
     <tr><td>@item.FacturaItem.Descripcion</td><td>@item.FacturaItem.Cantidad</td><td>@item.MesesGarantia</td><td>@(item.Observaciones ?? "—")</td></tr>
 }</tbody></table></div>
-<a asp-action="@(propia ? "MisGarantias" : "Index")" class="btn btn-secondary mb-3">Volver</a>
-@if (await Permisos.TienePermisoAsync(actor, propia ? "CLIENTE_ORDEN_VER" : "ORDEN_VER_DETALLE")) {
-    <a asp-controller="@(propia ? "PortalCliente" : "OrdenTrabajo")" asp-action="@(propia ? "Orden" : "Detalle")" asp-route-id="@g.OrdenTrabajoId" class="btn btn-outline-primary mb-3">Ver orden</a>
-}
-@if (!propia) {
-    <a asp-action="PorVehiculo" asp-route-vehiculoId="@v.Id" class="btn btn-outline-primary mb-3">Garantías del vehículo</a>
-}
-@if (!propia && g.Activa && await Permisos.TienePermisoAsync(actor, "GARANTIA_ANULAR")) {
-    <form asp-action="Anular" method="post">
-        @Html.AntiForgeryToken()
-        <input name="id" type="hidden" value="@g.Id" />
-        <button type="submit" class="btn btn-danger">Anular garantía</button>
-    </form>
-}
+<div class="mc-actions">
+    <a asp-action="@(propia ? "MisGarantias" : "Index")" class="btn btn-secondary mb-3">Volver</a>
+    @if (await Permisos.TienePermisoAsync(actor, propia ? "CLIENTE_ORDEN_VER" : "ORDEN_VER_DETALLE")) {
+        <a asp-controller="@(propia ? "PortalCliente" : "OrdenTrabajo")" asp-action="@(propia ? "Orden" : "Detalle")" asp-route-id="@g.OrdenTrabajoId" class="btn btn-outline-primary mb-3">Ver orden</a>
+    }
+    @if (!propia) {
+        <a asp-action="PorVehiculo" asp-route-vehiculoId="@v.Id" class="btn btn-outline-primary mb-3">Garantías del vehículo</a>
+    }
+    @if (!propia && g.Activa && await Permisos.TienePermisoAsync(actor, "GARANTIA_ANULAR")) {
+        <form asp-action="Anular" method="post">
+            @Html.AntiForgeryToken()
+            <input name="id" type="hidden" value="@g.Id" />
+            <button type="submit" class="btn btn-danger">Anular garantía</button>
+        </form>
+    }
+</div>
 
 </div>

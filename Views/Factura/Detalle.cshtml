@@ -57,7 +57,7 @@
     }
     @if (!propia && await Permisos.TienePermisoAsync(usuarioId, "ORDEN_VER_DETALLE"))
     {
-        <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-outline-secondary">Ver orden</a>
+        <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-outline-primary">Ver orden</a>
     }
     @if (!propia && await Permisos.TienePermisoAsync(usuarioId, "ORDEN_ENTREGAR") &&
         Model.Estado == EstadoFactura.Pagada && totalPagado >= Model.Total &&

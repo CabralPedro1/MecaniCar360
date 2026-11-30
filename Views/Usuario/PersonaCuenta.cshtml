@@ -13,13 +13,13 @@
        class="btn btn-primary mb-3">Administrar roles</a>
 }
 <p>@(Model.EsPersonal && Model.EsCliente ? "Personal y cliente: combinación de roles existente." : Model.EsCliente ? "Cliente" : "Personal")</p>
-<dl class="row">
-    <dt class="col-sm-3">Nombre</dt><dd class="col-sm-9">@(Model.Nombre ?? "Pendiente")</dd>
-    <dt class="col-sm-3">Apellido</dt><dd class="col-sm-9">@(Model.Apellido ?? "Pendiente")</dd>
-    <dt class="col-sm-3">DNI</dt><dd class="col-sm-9">@(Model.Dni ?? "Pendiente")</dd>
-    <dt class="col-sm-3">Teléfono</dt><dd class="col-sm-9">@(Model.Telefono ?? "Sin informar")</dd>
-    <dt class="col-sm-3">Email de contacto</dt><dd class="col-sm-9">@(Model.Email ?? "Sin informar")</dd>
-    <dt class="col-sm-3">Estado de persona</dt><dd class="col-sm-9">@(Model.PersonaActiva ? "Activa" : "Inactiva")</dd>
+<dl class="mc-facts">
+    <dt>Nombre</dt><dd>@(Model.Nombre ?? "Pendiente")</dd>
+    <dt>Apellido</dt><dd>@(Model.Apellido ?? "Pendiente")</dd>
+    <dt>DNI</dt><dd>@(Model.Dni ?? "Pendiente")</dd>
+    <dt>Teléfono</dt><dd>@(Model.Telefono ?? "Sin informar")</dd>
+    <dt>Email de contacto</dt><dd>@(Model.Email ?? "Sin informar")</dd>
+    <dt>Estado de persona</dt><dd>@(Model.PersonaActiva ? "Activa" : "Inactiva")</dd>
 </dl>
 <h3>Cuenta</h3>
 @if (Model.EsCliente)
@@ -32,11 +32,11 @@
 }
 else
 {
-    <dl class="row">
-        <dt class="col-sm-3">Usuario</dt><dd class="col-sm-9">@Model.Username</dd>
-        <dt class="col-sm-3">Email de acceso</dt><dd class="col-sm-9">@Model.EmailLogin</dd>
-        <dt class="col-sm-3">Metodos de autenticacion</dt><dd class="col-sm-9">@Model.MetodosAutenticacion</dd>
-        <dt class="col-sm-3">Estado de cuenta</dt><dd class="col-sm-9">@(Model.UsuarioActivo == true ? "Activa" : "Inactiva")</dd>
+    <dl class="mc-facts">
+        <dt>Usuario</dt><dd>@Model.Username</dd>
+        <dt>Email de acceso</dt><dd>@Model.EmailLogin</dd>
+        <dt>Metodos de autenticacion</dt><dd>@Model.MetodosAutenticacion</dd>
+        <dt>Estado de cuenta</dt><dd>@(Model.UsuarioActivo == true ? "Activa" : "Inactiva")</dd>
     </dl>
 }
 <h3>Asignaciones de roles</h3>

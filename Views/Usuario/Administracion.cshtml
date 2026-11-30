@@ -34,8 +34,10 @@
     <label for="busqueda-personas" class="form-label">Buscar por nombre, apellido, DNI, usuario o email</label>
     <div class="input-group">
         <input id="busqueda-personas" name="q" value="@busqueda" type="search" class="form-control" />
-        <button type="submit" class="btn btn-primary">Buscar</button>
-        <a asp-action="Administracion" asp-route-seccion="@seccion" class="btn btn-outline-secondary">Limpiar</a>
+        <div class="mc-actions">
+            <button type="submit" class="btn btn-primary">Buscar</button>
+            <a asp-action="Administracion" asp-route-seccion="@seccion" class="btn btn-outline-secondary">Limpiar</a>
+        </div>
     </div>
 </form>
 <section>

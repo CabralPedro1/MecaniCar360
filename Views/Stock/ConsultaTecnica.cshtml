@@ -20,10 +20,12 @@ else
         </table>
     </div>
 }
-@if (ViewData["EsDetalle"] is true)
-{
-    <a asp-action="Index" class="btn btn-secondary">Volver a repuestos</a>
-}
-<a asp-controller="Account" asp-action="Inicio" class="btn btn-outline-secondary">Volver al inicio</a>
+<div class="mc-actions">
+    @if (ViewData["EsDetalle"] is true)
+    {
+        <a asp-action="Index" class="btn btn-secondary">Volver a repuestos</a>
+    }
+    <a asp-controller="Account" asp-action="Inicio" class="btn btn-secondary">Volver al inicio</a>
+</div>
 
 </div>

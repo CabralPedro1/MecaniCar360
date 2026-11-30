@@ -1,18 +1,73 @@
 @model MecaniCar360.Models.ViewModels.InicioOperativoViewModel
-@{ ViewData["Title"] = Model.Titulo; }
+@{
+    ViewData["Title"] = Model.Titulo;
+
+    // Mismas cifras que antes; sólo cambia la presentación.
+    var indicadores = new List<(string Etiqueta, string Valor, string? Nota)>();
+    if (Model.VerTurnos)
+        indicadores.Add(("Turnos de hoy", Model.Turnos.Count.ToString(), null));
+    if (Model.VerOrdenes)
+        indicadores.Add((Model.EsCaja ? "Órdenes finalizadas o rechazadas por revisar" : "Órdenes para atender",
+            Model.Ordenes.Count.ToString(),
+            Model.EsCaja ? "Requiere revisar facturación, pago y condiciones de entrega." : null));
+    if (Model.VerExistencias)
+        indicadores.Add(("Repuestos en mínimo o por debajo",
+            Model.Existencias.Count(r => r.Actual <= r.Minimo).ToString(), null));
+
+    var hayAccesos = Model.Accesos.Any();
+
+    // Todas las tarjetas miden lo mismo: mismo ancho por el reparto de la fila,
+    // mismo alto porque cada una es h-100 dentro de esa fila.
+    var tarjetas = indicadores.Count + (hayAccesos ? 1 : 0) + 1;
+    var columnas = tarjetas switch
+    {
+        <= 2 => "row-cols-1 row-cols-md-2",
+        3 => "row-cols-1 row-cols-lg-3",
+        4 => "row-cols-1 row-cols-md-2 row-cols-xxl-4",
+        _ => "row-cols-1 row-cols-md-2 row-cols-xxl-3"
+    };
+}
 <div class="mc-components">
 <header class="mc-page-header"><h1>@Model.Titulo</h1></header>
 <partial name="_Mensajes" />
-@if (Model.VerTurnos || Model.VerOrdenes || Model.VerExistencias) {
-<section aria-labelledby="resumen-actividad">
-<h2 id="resumen-actividad" class="h5">Actividad</h2>
-<dl class="row mb-0">
-@if (Model.VerTurnos) { <dt class="col-8 col-md-6">Turnos de hoy</dt><dd class="col-4 col-md-6">@Model.Turnos.Count</dd> }
-@if (Model.VerOrdenes) { <dt class="col-8 col-md-6">@(Model.EsCaja ? "Órdenes finalizadas o rechazadas por revisar" : "Órdenes para atender")</dt><dd class="col-4 col-md-6">@Model.Ordenes.Count</dd> }
-@if (Model.VerExistencias) { <dt class="col-8 col-md-6">Repuestos en mínimo o por debajo</dt><dd class="col-4 col-md-6">@Model.Existencias.Count(r => r.Actual <= r.Minimo)</dd> }
-</dl>
-@if (Model.EsCaja && Model.VerOrdenes) { <p class="small text-muted">Una orden finalizada o rechazada requiere revisar facturación, pago y condiciones de entrega.</p> }
-</section>
-}
-@await Component.InvokeAsync("NotificacionesInicio")
+
+<div class="row @columnas g-3">
+
+    @foreach (var indicador in indicadores)
+    {
+        <div class="col">
+            <div class="card h-100"><div class="card-body">
+                <h2 class="h6 text-muted">@indicador.Etiqueta</h2>
+                <p class="h3 mb-0">@indicador.Valor</p>
+                @if (indicador.Nota is not null)
+                {
+                    <p class="small text-muted mt-2 mb-0">@indicador.Nota</p>
+                }
+            </div></div>
+        </div>
+    }
+
+    @if (hayAccesos)
+    {
+        <div class="col">
+            <div class="card h-100"><div class="card-body">
+                <h2 class="h5">Accesos del área</h2>
+                <div class="mc-actions">
+                    @foreach (var acceso in Model.Accesos)
+                    {
+                        <a class="btn btn-outline-primary"
+                           asp-controller="@acceso.Controller" asp-action="@acceso.Action">@acceso.Texto</a>
+                    }
+                </div>
+            </div></div>
+        </div>
+    }
+
+    <div class="col">
+        <div class="card h-100"><div class="card-body">
+            @await Component.InvokeAsync("NotificacionesInicio")
+        </div></div>
+    </div>
+
+</div>
 </div>

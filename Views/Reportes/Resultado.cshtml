@@ -1,20 +1,23 @@
-﻿@model MecaniCar360.Models.ViewModels.ReportesViewModel
+@model MecaniCar360.Models.ViewModels.ReportesViewModel
 @using System.Globalization
 @{ ViewData["Title"] = "Reportes"; var es = CultureInfo.GetCultureInfo("es-AR"); var max = Math.Max(1, Model.Estados.Max(e => e.Cantidad)); }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Reportes MecaniCar360</h1></header>
 <p>Desde @Model.Filtro.Desde?.ToString("dd/MM/yyyy") hasta @Model.Filtro.Hasta?.ToString("dd/MM/yyyy") inclusive.</p>
 <a asp-action="Index">Cambiar período</a>
-<a asp-action="Pdf" asp-route-desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="btn btn-outline-primary">Descargar rendimiento PDF</a>
+<div class="mc-actions">
+    <a asp-action="Pdf" asp-route-desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="btn btn-outline-primary">Descargar rendimiento PDF</a>
+    <a asp-action="Excel" asp-route-desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="btn btn-outline-success">Descargar Excel</a>
+</div>
 <section class="my-4"><h2>Rendimiento del taller</h2>
 <p>@Model.Resumen</p>
 <p class="text-muted">Cohorte: órdenes iniciadas en el período. Los estados y porcentajes reflejan su situación actual, no una reconstrucción histórica al último día. Finalizadas incluye entregadas con fecha de fin.</p>
-<dl class="row">
-<dt class="col-sm-6">Ingresadas</dt><dd class="col-sm-6">@Model.Ingresadas</dd>
-<dt class="col-sm-6">Con finalización registrada</dt><dd class="col-sm-6">@Model.Finalizadas (@Model.PorcentajeFinalizadas.ToString("N1")%)</dd>
-<dt class="col-sm-6">Entregadas</dt><dd class="col-sm-6">@Model.Entregadas (@Model.PorcentajeEntregadas.ToString("N1")%)</dd>
-<dt class="col-sm-6">Actualmente en reparación</dt><dd class="col-sm-6">@Model.EnReparacion</dd>
-<dt class="col-sm-6">Actualmente rechazadas</dt><dd class="col-sm-6">@Model.Rechazadas</dd>
+<dl class="mc-facts">
+<dt>Ingresadas</dt><dd>@Model.Ingresadas</dd>
+<dt>Con finalización registrada</dt><dd>@Model.Finalizadas (@Model.PorcentajeFinalizadas.ToString("N1")%)</dd>
+<dt>Entregadas</dt><dd>@Model.Entregadas (@Model.PorcentajeEntregadas.ToString("N1")%)</dd>
+<dt>Actualmente en reparación</dt><dd>@Model.EnReparacion</dd>
+<dt>Actualmente rechazadas</dt><dd>@Model.Rechazadas</dd>
 </dl>
 <svg viewBox="0 0 700 340" class="w-100" role="img" aria-labelledby="reporte-grafico">
 <title id="reporte-grafico">Distribución actual por estado de las órdenes del período</title>

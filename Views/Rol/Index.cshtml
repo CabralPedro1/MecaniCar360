@@ -110,41 +110,42 @@
                     </td>
 
                     <td>
+                    <div class="mc-actions">
 
-                        <a asp-action="Detalle"
-                           asp-route-id="@rol.Id"
-                           class="btn btn-info btn-sm">
-                            Detalle
-                        </a>
+                            <a asp-action="Detalle"
+                               asp-route-id="@rol.Id"
+                               class="btn btn-info btn-sm">
+                                Detalle
+                            </a>
 
-                        @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
-{
-<a asp-action="Editar"
-                           asp-route-id="@rol.Id"
-                           class="btn btn-warning btn-sm">
-                            Editar
-                        </a>
-}
+                            @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
+    {
+    <a asp-action="Editar"
+                               asp-route-id="@rol.Id"
+                               class="btn btn-warning btn-sm">
+                                Editar
+                            </a>
+    }
 
-                        @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
-{
-<form asp-action="CambiarEstado"
-                              asp-route-id="@rol.Id"
-                              method="post"
-                              class="d-inline">
+                            @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
+    {
+    <form asp-action="CambiarEstado"
+                                  asp-route-id="@rol.Id"
+                                  method="post"
+                                  class="d-inline">
 
-                            @Html.AntiForgeryToken()
+                                @Html.AntiForgeryToken()
 
-                            <button class="btn @(rol.Activo ? "btn-danger" : "btn-success") btn-sm"
-                                    onclick="return confirm('¿Desea @(rol.Activo ? "desactivar" : "activar") este rol?')">
+                                <button class="btn @(rol.Activo ? "btn-danger" : "btn-success") btn-sm"
+                                        onclick="return confirm('¿Desea @(rol.Activo ? "desactivar" : "activar") este rol?')">
 
-                                @(rol.Activo ? "Desactivar" : "Activar")
+                                    @(rol.Activo ? "Desactivar" : "Activar")
 
-                            </button>
+                                </button>
 
-                        </form>
-}
-
+                            </form>
+    }
+                    </div>
                     </td>
 
                 </tr>

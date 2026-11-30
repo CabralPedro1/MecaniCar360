@@ -120,45 +120,46 @@
                 </td>
 
                 <td>
+                <div class="mc-actions">
 
-                    @if (item.Activo)
-                    {
-                        <a asp-action="Detalle"
-                           asp-route-id="@item.Id"
-                           class="btn btn-info btn-sm">
-                            Detalle
-                        </a>
-                    }
+                        @if (item.Activo)
+                        {
+                            <a asp-action="Detalle"
+                               asp-route-id="@item.Id"
+                               class="btn btn-info btn-sm">
+                                Detalle
+                            </a>
+                        }
 
-                    @if (puedeEditar && item.Activo)
-                    {
-                        <a asp-action="Editar"
-                           asp-route-id="@item.Id"
-                           class="btn btn-warning btn-sm">
-                            Editar
-                        </a>
-                    }
+                        @if (puedeEditar && item.Activo)
+                        {
+                            <a asp-action="Editar"
+                               asp-route-id="@item.Id"
+                               class="btn btn-warning btn-sm">
+                                Editar
+                            </a>
+                        }
 
-                    @if (puedeCambiarEstado)
-                    {
-                        <form asp-action="CambiarEstado"
-                              asp-route-id="@item.Id"
-                              method="post"
-                              class="d-inline">
+                        @if (puedeCambiarEstado)
+                        {
+                            <form asp-action="CambiarEstado"
+                                  asp-route-id="@item.Id"
+                                  method="post"
+                                  class="d-inline">
 
-                            @Html.AntiForgeryToken()
+                                @Html.AntiForgeryToken()
 
-                            <button type="submit"
-                                    class="btn @(item.Activo ? "btn-danger" : "btn-success") btn-sm"
-                                    onclick="return confirm('¿Desea @(item.Activo ? "desactivar" : "activar") este repuesto?')">
+                                <button type="submit"
+                                        class="btn @(item.Activo ? "btn-danger" : "btn-success") btn-sm"
+                                        onclick="return confirm('¿Desea @(item.Activo ? "desactivar" : "activar") este repuesto?')">
 
-                                @(item.Activo ? "Desactivar" : "Activar")
+                                    @(item.Activo ? "Desactivar" : "Activar")
 
-                            </button>
+                                </button>
 
-                        </form>
-                    }
-
+                            </form>
+                        }
+                </div>
                 </td>
 
             </tr>

@@ -16,51 +16,51 @@
 
     <div class="card-body">
 
-        <dl class="row">
+        <dl class="mc-facts">
 
-            <dt class="col-sm-3">
+            <dt>
                 Nombre
             </dt>
 
-            <dd class="col-sm-9">
+            <dd>
                 @Model.Nombre
             </dd>
 
-            <dt class="col-sm-3">
+            <dt>
                 Tipo
             </dt>
 
-            <dd class="col-sm-9">
+            <dd>
 
                 @(Model.EsRolCliente ? "Cliente" : "Interno")
 
             </dd>
 
-            <dt class="col-sm-3">
+            <dt>
                 Estado
             </dt>
 
-            <dd class="col-sm-9">
+            <dd>
 
                 @(Model.Activo ? "Activo" : "Inactivo")
 
             </dd>
 
-            <dt class="col-sm-3">
+            <dt>
                 Fecha creación
             </dt>
 
-            <dd class="col-sm-9">
+            <dd>
 
                 @Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")
 
             </dd>
 
-            <dt class="col-sm-3">
+            <dt>
                 Personas asignadas
             </dt>
 
-            <dd class="col-sm-9">
+            <dd>
 
                 @Model.Personas.Count
 
@@ -74,23 +74,25 @@
 
 <div class="mt-3">
 
-    @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
-{
-<a asp-action="Editar"
-       asp-route-id="@Model.Id"
-       class="btn btn-warning">
+    <div class="mc-actions">
+        @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
+    {
+    <a asp-action="Editar"
+           asp-route-id="@Model.Id"
+           class="btn btn-warning">
 
-        Editar
+            Editar
 
-    </a>
-}
+        </a>
+    }
 
-    <a asp-action="Index"
-       class="btn btn-secondary">
+        <a asp-action="Index"
+           class="btn btn-secondary">
 
-        Volver
+            Volver
 
-    </a>
+        </a>
+    </div>
 
 </div>
 </div>

@@ -11,10 +11,12 @@
 <p><strong>Tipo:</strong> @Model.Tipo</p>
 <p><strong>Vehículo previsto:</strong> @(Model.Vehiculo == null ? "Sin especificar" : $"{Model.Vehiculo.Patente} — {Model.Vehiculo.MarcaVisible} {Model.Vehiculo.ModeloVisible}")</p>
 <p><strong>Motivo:</strong> @Model.Motivo</p>
-<a asp-action="MisTurnos" class="btn btn-secondary mb-3">Volver</a>
-@if (Model.IngresoVehiculo?.OrdenTrabajo is {} orden && await Permisos.TienePermisoAsync(actor, "CLIENTE_ORDEN_VER")) {
-    <a asp-action="Orden" asp-route-id="@orden.Id" class="btn btn-outline-primary mb-3">Ver orden de trabajo</a>
-}
+<div class="mc-actions">
+    <a asp-action="MisTurnos" class="btn btn-secondary mb-3">Volver</a>
+    @if (Model.IngresoVehiculo?.OrdenTrabajo is {} orden && await Permisos.TienePermisoAsync(actor, "CLIENTE_ORDEN_VER")) {
+        <a asp-action="Orden" asp-route-id="@orden.Id" class="btn btn-outline-primary mb-3">Ver orden de trabajo</a>
+    }
+</div>
 @if (Model.IngresoVehiculo == null && Model.Estado is EstadoTurno.Pendiente or EstadoTurno.Confirmado && await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CANCELAR")) {
     <form asp-action="CancelarTurno" method="post" class="mc-form-panel">
         @Html.AntiForgeryToken()

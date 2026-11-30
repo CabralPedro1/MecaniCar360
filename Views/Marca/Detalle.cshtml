@@ -14,16 +14,18 @@
     <dt>Estado</dt><dd>@(Model.Activo ? "Activo" : "Inactivo")</dd>
     <dt>Fecha de creación</dt><dd>@Model.FechaCreacion.ToString("dd/MM/yyyy")</dd>
 </dl>
-@if (modificar)
-{
-    @if (Model.Activo) { <a asp-action="Editar" asp-route-id="@Model.Id" class="btn btn-warning">Editar</a> }
-    <form asp-action="CambiarEstado" method="post" class="d-inline">
-        @Html.AntiForgeryToken()
-        <input type="hidden" name="id" value="@Model.Id" />
-        <button type="submit" class="btn btn-outline-secondary">@(Model.Activo ? "Desactivar" : "Activar")</button>
-    </form>
-}
-<a asp-action="Index" class="btn btn-secondary">Volver</a>
+<div class="mc-actions">
+    @if (modificar)
+    {
+        @if (Model.Activo) { <a asp-action="Editar" asp-route-id="@Model.Id" class="btn btn-warning">Editar</a> }
+        <form asp-action="CambiarEstado" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <button type="submit" class="btn btn-outline-secondary">@(Model.Activo ? "Desactivar" : "Activar")</button>
+        </form>
+    }
+    <a asp-action="Index" class="btn btn-secondary">Volver</a>
+</div>
 <h3 class="mt-3">Modelos</h3>
 <a asp-controller="Modelo" asp-action="Index">Administrar modelos</a>
 @if (!Model.Modelos.Any()) { <p>Esta marca no tiene modelos registrados.</p> }
