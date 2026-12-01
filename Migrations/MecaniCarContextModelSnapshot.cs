@@ -2558,13 +2558,13 @@ namespace MecaniCar360.Migrations
                     b.HasOne("MecaniCar360.Models.Proveedor", "Proveedor")
                         .WithMany()
                         .HasForeignKey("ProveedorId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("MecaniCar360.Models.Usuario", "RegistradaPorUsuario")
                         .WithMany()
                         .HasForeignKey("RegistradaPorUsuarioId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("Proveedor");
@@ -2577,13 +2577,13 @@ namespace MecaniCar360.Migrations
                     b.HasOne("MecaniCar360.Models.OrdenCompra", "OrdenCompra")
                         .WithMany("Items")
                         .HasForeignKey("OrdenCompraId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("MecaniCar360.Models.Repuesto", "Repuesto")
                         .WithMany()
                         .HasForeignKey("RepuestoId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.Navigation("OrdenCompra");

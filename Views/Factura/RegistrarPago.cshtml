@@ -31,7 +31,9 @@
 
 <div class="mb-3">
     <label asp-for="PagaCon" class="form-label"></label>
-    <input asp-for="PagaCon" class="form-control" type="number" step="0.01" min="0" />
+    @* type="text" + inputmode: un type="number" se envía con punto decimal y la cultura
+       del servidor lo lee como separador de miles (10.55 -> 1055). Mismo criterio que Monto. *@
+    <input asp-for="PagaCon" class="form-control" type="text" inputmode="decimal" />
     <span class="form-text">Dejar en cero si abona el importe exacto. El vuelto se calcula solo.</span>
     <span asp-validation-for="PagaCon" class="text-danger"></span>
 </div>

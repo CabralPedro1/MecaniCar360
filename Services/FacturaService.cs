@@ -204,8 +204,13 @@ namespace MecaniCar360.Services
                 if (saldoEsperado != saldo)
                     return ServiceResult<Factura>.Error("El saldo cambió. Revise los pagos antes de volver a registrar.");
                 if (monto > saldo) return ServiceResult<Factura>.Error("El monto supera el saldo pendiente.");
-                // Abono del cliente y vuelto: en efectivo puede entregar de más.
-                var abona = pagaCon > 0m ? pagaCon : monto;
+                // El vuelto existe solo en efectivo: con tarjeta o transferencia se debita el
+                // importe exacto, asi que un "abona con" mayor al monto es un error de carga.
+                var esEfectivo = metodoPago == MetodoPago.Efectivo;
+                var abona = esEfectivo && pagaCon > 0m ? pagaCon : monto;
+                if (!esEfectivo && pagaCon > monto)
+                    return ServiceResult<Factura>.Error(
+                        "Sólo en efectivo se registra un importe mayor al monto: no hay vuelto por tarjeta ni transferencia.");
                 if (abona < monto)
                     return ServiceResult<Factura>.Error("El importe con el que abona es menor al monto a pagar.");
 

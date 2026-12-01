@@ -102,6 +102,13 @@ namespace MecaniCar360.Services
             ex is SqlException sql && sql.Number is 1205 or 1222 or 2601 or 2627 or 547 or 8152 or 2628 ||
             ex.InnerException != null && Conflicto(ex.InnerException);
 
+        /// Tope por renglón: evita que una sola orden desborde el stock (int) del repuesto.
+        private const int CantidadMaximaPorRenglon = 1_000_000;
+
+        /// Mismo criterio que FacturaService: positivo, acotado y con dos decimales como máximo.
+        private static bool ImporteValido(decimal monto) =>
+            monto > 0 && monto <= 9999999999999999.99m && decimal.Round(monto, 2) == monto;
+
         /// Numeración correlativa bajo la transacción serializable de la operación.
         private async Task<string> SiguienteNumeroAsync()
         {
@@ -150,7 +157,13 @@ namespace MecaniCar360.Services
             if (!await _permisos.TienePermisoAsync(usuarioSolicitanteId, "COMPRA_CREAR"))
                 return ServiceResult.Error("Acceso denegado.");
             if (cantidad <= 0) return ServiceResult.Error("La cantidad debe ser mayor a cero.");
-            if (precioCompra <= 0) return ServiceResult.Error("El precio de compra debe ser mayor a cero.");
+            // Sin tope, una sola orden puede desbordar el stock (int) del repuesto.
+            if (cantidad > CantidadMaximaPorRenglon)
+                return ServiceResult.Error($"La cantidad no puede superar las {CantidadMaximaPorRenglon:N0} unidades por renglón.");
+            if (!ImporteValido(precioCompra))
+                return ServiceResult.Error("El precio de compra debe ser mayor a cero y tener hasta dos decimales.");
+            if (precioVenta != 0 && !ImporteValido(precioVenta))
+                return ServiceResult.Error("El precio de venta debe tener hasta dos decimales. Dejelo vacio para conservar el actual.");
 
             return await EjecutarAsync(async () =>
             {

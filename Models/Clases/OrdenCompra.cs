@@ -15,7 +15,7 @@ public class OrdenCompra
 
     public EstadoOrdenCompra Estado { get; set; } = EstadoOrdenCompra.Borrador;
 
-    public DateTime Fecha { get; set; } = DateTime.Now;
+    public DateTime Fecha { get; set; } = DateTime.UtcNow;
 
     public int ProveedorId { get; set; }
 

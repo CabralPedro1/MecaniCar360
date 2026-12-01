@@ -144,6 +144,53 @@ public class ComprasDescuentosYNegocioRegresionTests
             declaradas.OrderBy(x => x, StringComparer.Ordinal));
     }
 
+    // --- Verificaciones adicionales pedidas en la revisión --------------------------
+
+    [Theory]
+    [InlineData("Views/OrdenCompra/Detalle.cshtml")]
+    [InlineData("Views/Factura/RegistrarPago.cshtml")]
+    [InlineData("Views/OrdenTrabajo/Detalle.cshtml")]
+    public void FormulariosNuevos_NoUsanInputNumericoParaDecimales(string vista)
+    {
+        // Un <input type="number"> se envía siempre con punto decimal. Con la cultura del
+        // servidor (es-AR) ese punto es separador de miles, así que 10.55 se guarda como 1055.
+        // El criterio del proyecto para importes es type="text" + inputmode="decimal".
+        var fuente = File.ReadAllText(RutaDelProyecto(vista));
+        Assert.DoesNotContain("type=\"number\" step=\"0.01\"", fuente);
+        Assert.DoesNotContain("type=\"number\" min=\"0.01\" step=\"0.01\"", fuente);
+    }
+
+    [Theory]
+    [InlineData(typeof(OrdenCompra))]
+    [InlineData(typeof(OrdenCompraItem))]
+    public void Compras_NingunaRelacionBorraEnCascada(Type entidad)
+    {
+        // Son entidades protegidas por DVH/DVV: una cascada se llevaría filas sin actualizar
+        // el verificador vertical y dejaría la base comprometida. Además destruiría historial
+        // de compras al dar de baja un proveedor, un usuario o un repuesto.
+        using var db = Contexto();
+        var tipo = db.Model.FindEntityType(entidad)!;
+        Assert.All(tipo.GetForeignKeys(), fk => Assert.Equal(DeleteBehavior.Restrict, fk.DeleteBehavior));
+    }
+
+    [Fact]
+    public void Pago_ElVueltoEsSoloEnEfectivo()
+    {
+        // Con tarjeta o transferencia se debita el importe exacto: un "abona con" mayor al
+        // monto es un error de carga, no un vuelto.
+        var fuente = File.ReadAllText(RutaDelProyecto("Services/FacturaService.cs"));
+        Assert.Contains("metodoPago == MetodoPago.Efectivo", fuente);
+        Assert.Contains("no hay vuelto por tarjeta ni transferencia", fuente);
+    }
+
+    [Fact]
+    public void AgregarItem_ValidaCantidadYPrecision()
+    {
+        var fuente = File.ReadAllText(RutaDelProyecto("Services/OrdenCompraService.cs"));
+        Assert.Contains("CantidadMaximaPorRenglon", fuente);
+        Assert.Contains("ImporteValido(precioCompra)", fuente);
+    }
+
     private static MecaniCarContext Contexto() => new(new DbContextOptionsBuilder<MecaniCarContext>()
         .UseSqlServer("Server=127.0.0.1,1;Database=SoloMetadatos;Integrated Security=true;Connect Timeout=1").Options);
 

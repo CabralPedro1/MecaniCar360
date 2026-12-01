@@ -931,6 +931,26 @@ namespace MecaniCar360.Data
                 });
             });
 
+            // Compras: ninguna baja de proveedor, usuario o repuesto puede arrastrarse las
+            // ordenes. Son entidades protegidas por DVH/DVV: un borrado en cascada se llevaria
+            // filas sin actualizar el verificador vertical y dejaria la base comprometida.
+            // Mismo criterio que MovimientoStockLote, y la aplicacion da de baja en logico.
+            modelBuilder.Entity<OrdenCompra>(entity =>
+            {
+                entity.HasOne(o => o.Proveedor).WithMany()
+                    .HasForeignKey(o => o.ProveedorId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(o => o.RegistradaPorUsuario).WithMany()
+                    .HasForeignKey(o => o.RegistradaPorUsuarioId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<OrdenCompraItem>(entity =>
+            {
+                entity.HasOne(i => i.OrdenCompra).WithMany(o => o.Items)
+                    .HasForeignKey(i => i.OrdenCompraId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(i => i.Repuesto).WithMany()
+                    .HasForeignKey(i => i.RepuestoId).OnDelete(DeleteBehavior.Restrict);
+            });
+
             modelBuilder.Entity<MovimientoStockLote>(entity =>
             {
                 entity.HasKey(d => new { d.MovimientoStockId, d.LoteRepuestoId });
