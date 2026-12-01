@@ -1,6 +1,7 @@
 namespace MecaniCar360.Models;
 
-/// Datos del taller que encabezan los comprobantes. Registro único (Id = 1).
+/// Datos del taller que encabezan los comprobantes. Registro único: una sola fila,
+/// con la clave que genera la base.
 public class ConfiguracionNegocio
 {
     public int Id { get; set; }

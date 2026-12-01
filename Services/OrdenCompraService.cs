@@ -131,7 +131,7 @@ namespace MecaniCar360.Services
                     Numero = await SiguienteNumeroAsync(),
                     TipoDocumento = tipoDocumento,
                     Estado = EstadoOrdenCompra.Borrador,
-                    Fecha = DateTime.Now,
+                    Fecha = DateTime.UtcNow,
                     ProveedorId = proveedorId,
                     RegistradaPorUsuarioId = usuarioSolicitanteId,
                     Observaciones = observaciones?.Trim(),
@@ -224,6 +224,17 @@ namespace MecaniCar360.Services
                 if (orden.Items.Count == 0)
                     return ServiceResult.Error("Debe ingresar al menos un repuesto en la compra.");
 
+                // El proveedor y los repuestos se validan al armar el borrador, pero pueden
+                // haberse dado de baja entre el borrador y la confirmacion: si no se revisa de
+                // nuevo, la confirmacion ingresa stock a nombre de alguien inactivo.
+                if (!await _context.Proveedores.AnyAsync(p => p.Id == orden.ProveedorId && p.Activo))
+                    return ServiceResult.Error("El proveedor de la orden ya no está activo.");
+
+                var inactivo = orden.Items.FirstOrDefault(i => i.Repuesto == null || !i.Repuesto.Activo);
+                if (inactivo != null)
+                    return ServiceResult.Error(
+                        $"El repuesto \"{inactivo.Repuesto?.Nombre ?? "de un renglón"}\" ya no está activo.");
+
                 foreach (var item in orden.Items)
                 {
                     // Vínculo proveedor-repuesto: se crea o se actualiza el precio de compra vigente.
@@ -254,7 +265,7 @@ namespace MecaniCar360.Services
                         CantidadIngresada = item.Cantidad,
                         CantidadDisponible = item.Cantidad,
                         PrecioCompra = item.PrecioCompra,
-                        FechaIngreso = DateTime.Now
+                        FechaIngreso = DateTime.UtcNow
                     };
                     _context.LotesRepuesto.Add(lote);
 
@@ -263,7 +274,7 @@ namespace MecaniCar360.Services
                         RepuestoId = item.RepuestoId,
                         ProveedorRepuestoId = vinculo.Id,
                         Cantidad = item.Cantidad,
-                        Fecha = DateTime.Now,
+                        Fecha = DateTime.UtcNow,
                         Tipo = TipoMovimientoStock.IngresoCompra,
                         RealizadoPorUsuarioId = usuarioSolicitanteId,
                         Observaciones = $"Orden de compra {orden.Numero}"
@@ -284,7 +295,7 @@ namespace MecaniCar360.Services
                 }
 
                 orden.Estado = EstadoOrdenCompra.Confirmada;
-                orden.FechaConfirmacion = DateTime.Now;
+                orden.FechaConfirmacion = DateTime.UtcNow;
                 orden.Total = orden.Items.Sum(i => i.Cantidad * i.PrecioCompra);
 
                 _auditoria.RegistrarOperacion("COMPRA_CONFIRMADA", "OrdenCompra", orden.Id, usuarioSolicitanteId,

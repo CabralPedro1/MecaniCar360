@@ -30,7 +30,22 @@
         }
         </tbody>
     </table></div>
-    <p class="fs-5"><strong>Total:</strong> @Model.Total.ToString("C2")</p>
+    <dl class="mc-facts mt-3">
+        <dt>Subtotal</dt>
+        <dd>@Model.Subtotal.ToString("C2")</dd>
+        @if (Model.MontoDescuento > 0)
+        {
+            <dt>Descuento</dt>
+            <dd>
+                @(Model.TipoDescuento == MecaniCar360.Models.Enums.TipoDescuento.Porcentual
+                    ? $"{Model.DescuentoValor:0.##} %"
+                    : Model.DescuentoValor.ToString("C2"))
+                · −@Model.MontoDescuento.ToString("C2")
+            </dd>
+        }
+        <dt>Total</dt>
+        <dd class="fs-5"><strong>@Model.Total.ToString("C2")</strong></dd>
+    </dl>
     @if (verPagos || cobrar)
     {
         <p><strong>Total pagado:</strong> @totalPagado.ToString("C2") · <strong>Saldo:</strong> @saldo.ToString("C2")</p>

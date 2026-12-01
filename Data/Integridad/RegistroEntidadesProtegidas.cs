@@ -25,6 +25,27 @@ public static class RegistroEntidadesProtegidas
         E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha")
     });
     private static EntidadProtegida E<T>(string tabla, string claves, string campos) => new(typeof(T), tabla, claves.Split(','), campos.Split(','));
+
+    /// <summary>
+    /// Transicion de columnas introducida por la migracion
+    /// CategoriasComprasDescuentosYNegocio. Guarda como estaban definidas las entidades
+    /// ANTES del cambio: el DVH se calcula sobre la lista de campos, asi que sin esto no
+    /// hay forma de probar que las filas historicas no fueron adulteradas antes de
+    /// recalcular sus verificadores. No se usa en la verificacion normal.
+    /// </summary>
+    public static class TransicionCompras
+    {
+        public static readonly IReadOnlyList<EntidadProtegida> DefinicionPrevia = Array.AsReadOnly(new[]
+        {
+            E<Factura>("Facturas", "Id", "Id,OrdenTrabajoId,PresupuestoOrigenId,PresupuestoVersionOrigenId,Estado,Total,FechaEmision,NumeroFactura,Observaciones,LinkPago,QRPago"),
+            E<Pago>("Pagos", "Id", "Id,FacturaId,Monto,FechaPago,MetodoPago,Estado,RegistradoPorUsuarioId"),
+            E<Repuesto>("Repuestos", "Id", "Id,SKU,Nombre,Marca,Modelo,Compatibilidad,PrecioVenta,StockActual,StockMinimo,Activo,FechaCreacion")
+        });
+
+        /// Tablas que esta version agrega y que todavia no tienen linea base.
+        public static readonly IReadOnlyList<string> TablasNuevas =
+            Array.AsReadOnly(new[] { "OrdenCompraItems", "OrdenesCompra" });
+    }
     public static void Configurar(ModelBuilder model)
     {
         foreach (var e in Todas)

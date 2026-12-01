@@ -142,6 +142,11 @@ namespace MecaniCar360.Services
                 factura.MontoDescuento = DescuentoStrategyFactory.Crear(tipoDescuento)
                     .CalcularDescuento(factura.Subtotal, descuentoValor);
                 factura.Total = factura.Subtotal - factura.MontoDescuento;
+                // Un descuento del 100 % deja la factura sin saldo. Si quedara "Emitida" no
+                // habria forma de saldarla (un pago de 0 se rechaza) y la entrega del vehiculo,
+                // que exige la factura pagada, quedaria trabada para siempre. Sin nada que
+                // cobrar, la factura nace saldada.
+                if (factura.Total <= 0m) factura.Estado = EstadoFactura.Pagada;
 
                 _context.Facturas.Add(factura);
                 await _context.SaveChangesAsync();
@@ -149,7 +154,9 @@ namespace MecaniCar360.Services
                 _auditoria.RegistrarOperacion("FACTURA_EMITIDA", "Factura", factura.Id, usuarioId, $"Orden #{orden.Id}; factura #{factura.Id}.");
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
-                return ServiceResult<Factura>.Ok(factura, "Factura emitida. Puede registrar el pago.");
+                return ServiceResult<Factura>.Ok(factura, factura.Total <= 0m
+                    ? "Factura emitida sin saldo a cobrar: queda saldada."
+                    : "Factura emitida. Puede registrar el pago.");
             }
             catch (Exception ex) when (Conflicto(ex))
             {

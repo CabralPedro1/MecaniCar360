@@ -61,6 +61,61 @@ public sealed class IntegridadService(MecaniCarContext db)
         await tx.CommitAsync(ct);
     }
 
+    /// <summary>
+    /// Migra la linea base cuando una version cambia la lista de campos de entidades ya
+    /// protegidas. NO reinicializa ni repara: antes de tocar un solo verificador exige que
+    /// toda la historia verifique contra la definicion ANTERIOR. Si una fila fue adulterada,
+    /// aborta y no escribe nada. Operacion tecnica, fuera de todo controlador HTTP.
+    /// </summary>
+    public async Task TransicionarAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default)
+    {
+        if (!confirmarTransicion || !confirmarVentanaSinEscrituras || db.Database.CurrentTransaction != null || db.ChangeTracker.HasChanges())
+            throw new InvalidOperationException("La transicion requiere confirmacion explicita, ventana sin escrituras y contexto nuevo.");
+        await VerificarBackupAsync(archivoBackupServidor, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        await using (var cmd = AlmacenIntegridad.Comando(db, "SELECT COUNT_BIG(*) FROM dbo.DigitosVerificadoresVerticales WITH(TABLOCKX,HOLDLOCK)"))
+            if (Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) == 0)
+                throw new InvalidOperationException("No hay linea base que migrar. Una instalacion nueva usa inicializar.");
+
+        var previas = RegistroEntidadesProtegidas.TransicionCompras.DefinicionPrevia;
+        var cambiadas = previas.Select(e => e.Tabla).ToHashSet(StringComparer.Ordinal);
+        var nuevas = RegistroEntidadesProtegidas.TransicionCompras.TablasNuevas.ToHashSet(StringComparer.Ordinal);
+
+        // 1. La historia tiene que estar intacta: cada entidad se verifica con la definicion
+        //    que tenia cuando se calculo su DVH. Lo unico que se tolera es que las tablas que
+        //    esta version agrega todavia no tengan DVV.
+        var comoEstaba = RegistroEntidadesProtegidas.Todas
+            .Where(e => !cambiadas.Contains(e.Tabla) && !nuevas.Contains(e.Tabla))
+            .Concat(previas)
+            .ToList();
+        var antes = await AlmacenIntegridad.VerificarAsync(db, comoEstaba, ct);
+        var bloqueantes = antes
+            .Where(e => !(nuevas.Contains(e.Entidad) && e.Tipo == "DVV_FALTANTE"))
+            .ToList();
+        if (bloqueantes.Count != 0) throw new IntegridadException(bloqueantes);
+
+        // 2. Recien ahora se recalculan los verificadores con la definicion nueva.
+        foreach (var e in RegistroEntidadesProtegidas.Todas
+                     .Where(e => cambiadas.Contains(e.Tabla) || nuevas.Contains(e.Tabla))
+                     .OrderBy(e => e.Tabla, StringComparer.Ordinal))
+        {
+            var rows = await AlmacenIntegridad.LeerAsync(db, e, ct);
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var dvh = SerializadorCanonico.Dvh(e.Tabla, rows[i].Valores);
+                if (rows[i].Dvh != dvh) await AlmacenIntegridad.GuardarDvhAsync(db, e, rows[i], dvh, ct);
+                rows[i] = rows[i] with { Dvh = dvh };
+            }
+            await AlmacenIntegridad.GuardarDvvAsync(db, e, rows, nuevas.Contains(e.Tabla), ct);
+        }
+
+        // 3. Y tiene que quedar valida con la definicion vigente, o no se confirma nada.
+        var despues = await AlmacenIntegridad.VerificarAsync(db, RegistroEntidadesProtegidas.Todas, ct);
+        if (despues.Count != 0) throw new IntegridadException(despues);
+        await tx.CommitAsync(ct);
+    }
+
     private async Task VerificarBackupAsync(string archivo, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(archivo)) throw new InvalidOperationException("Se requiere backup previo verificado.");

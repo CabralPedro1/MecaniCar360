@@ -9,7 +9,6 @@ namespace MecaniCar360.Services
     /// Datos del taller que encabezan los comprobantes. Registro único.
     public class ConfiguracionNegocioService
     {
-        private const int RegistroUnico = 1;
         private readonly MecaniCarContext _context;
         private readonly PermisoService _permisos;
         private readonly AuditoriaService _auditoria;
@@ -24,10 +23,11 @@ namespace MecaniCar360.Services
         /// Lectura sin permiso: la usan los comprobantes para armar la cabecera.
         public async Task<ConfiguracionNegocio> ObtenerAsync()
         {
+            // La clave es IDENTITY: el registro unico se ubica por orden, no asumiendo Id = 1.
             var actual = await _context.ConfiguracionNegocio.AsNoTracking()
-                .FirstOrDefaultAsync(c => c.Id == RegistroUnico);
+                .OrderBy(c => c.Id).FirstOrDefaultAsync();
 
-            return actual ?? new ConfiguracionNegocio { Id = RegistroUnico, Nombre = "MecaniCar360" };
+            return actual ?? new ConfiguracionNegocio { Nombre = "MecaniCar360" };
         }
 
         public async Task<ServiceResult<ConfiguracionNegocio>> ObtenerParaEdicionAsync(int usuarioSolicitanteId)
@@ -52,10 +52,11 @@ namespace MecaniCar360.Services
             await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             try
             {
-                var actual = await _context.ConfiguracionNegocio.FirstOrDefaultAsync(c => c.Id == RegistroUnico);
+                var actual = await _context.ConfiguracionNegocio.OrderBy(c => c.Id).FirstOrDefaultAsync();
                 if (actual == null)
                 {
-                    actual = new ConfiguracionNegocio { Id = RegistroUnico, Nombre = datos.Nombre.Trim() };
+                    // Sin Id: lo genera la base. Fijarlo rompe el INSERT (IDENTITY_INSERT OFF).
+                    actual = new ConfiguracionNegocio { Nombre = datos.Nombre.Trim() };
                     _context.ConfiguracionNegocio.Add(actual);
                 }
 

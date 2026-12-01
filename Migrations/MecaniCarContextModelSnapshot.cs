@@ -1354,7 +1354,7 @@ namespace MecaniCar360.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<decimal>("Cambio")
+                    b.Property<decimal?>("Cambio")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("DVH")
@@ -1378,7 +1378,7 @@ namespace MecaniCar360.Migrations
                     b.Property<decimal>("Monto")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<decimal>("PagaCon")
+                    b.Property<decimal?>("PagaCon")
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("RegistradoPorUsuarioId")

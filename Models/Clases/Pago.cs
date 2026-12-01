@@ -12,10 +12,11 @@ namespace MecaniCar360.Models
         public decimal Monto { get; set; }
 
         /// Importe con el que abona el cliente.
-        public decimal PagaCon { get; set; }
+        /// Nulo en los pagos anteriores a esta versión: no se registraba con cuánto se abonaba.
+        public decimal? PagaCon { get; set; }
 
         /// Vuelto a entregar (PagaCon - Monto), nunca negativo.
-        public decimal Cambio { get; set; }
+        public decimal? Cambio { get; set; }
         public DateTime FechaPago { get; set; }  
 
         public MetodoPago MetodoPago { get; set; }
