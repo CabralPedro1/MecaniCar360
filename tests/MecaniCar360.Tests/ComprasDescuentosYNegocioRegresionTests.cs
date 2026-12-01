@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Reflection;
 using MecaniCar360.Data;
 using MecaniCar360.Data.Integridad;
 using MecaniCar360.Models;
 using MecaniCar360.Models.Enums;
+using MecaniCar360.Services;
 using MecaniCar360.Patterns.Strategy;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -11,8 +13,15 @@ using Xunit;
 namespace MecaniCar360.Tests;
 
 /// <summary>
-/// Regresiones de los defectos detectados en la revisión de la PR #1. Cada prueba
-/// fija el comportamiento corregido, no la implementación que lo logra.
+/// Regresiones de los defectos detectados en la revisión de la PR #1.
+///
+/// La mayoría ejecuta la regla corregida (estado inicial de la factura, vuelto según el
+/// método de pago, validación de importes, stock resultante). Cuatro no pueden hacerlo
+/// porque lo que fijan es un invariante del código o del marcado, no un comportamiento:
+/// que no reaparezca <c>DateTime.Now</c> en las compras, que el servicio de configuración
+/// no vuelva a fijar la clave, que la confirmación siga revalidando, y que ningún
+/// formulario de importes vuelva a usar <c>input type="number"</c>. Esas van marcadas
+/// como guardas y no pretenden ser otra cosa.
 /// </summary>
 public class ComprasDescuentosYNegocioRegresionTests
 {
@@ -32,14 +41,22 @@ public class ComprasDescuentosYNegocioRegresionTests
         Assert.True(subtotal - descuento >= 0m, "El total nunca queda negativo.");
     }
 
-    [Fact]
-    public void FacturaSinSaldo_NaceSaldada()
+    [Theory]
+    [InlineData("0", EstadoFactura.Pagada)]      // descuento del 100 %: nada que cobrar
+    [InlineData("-5", EstadoFactura.Pagada)]     // defensivo: tampoco deja un saldo negativo abierto
+    [InlineData("0.01", EstadoFactura.Emitida)]
+    [InlineData("1500", EstadoFactura.Emitida)]
+    public void FacturaSinSaldo_NaceSaldada(string totalTexto, EstadoFactura esperado)
     {
-        // Una factura con total 0 no admite pagos (un monto de 0 se rechaza y el saldo ya
-        // es 0), así que si naciera "Emitida" no habría forma de saldarla y la entrega del
-        // vehículo, que exige la factura pagada, quedaría trabada para siempre.
-        var fuente = File.ReadAllText(RutaDelProyecto("Services/FacturaService.cs"));
-        Assert.Contains("if (factura.Total <= 0m) factura.Estado = EstadoFactura.Pagada;", fuente);
+        // Los decimales van como texto: un literal de xUnit llega como double y 0.01 se
+        // convierte a decimal con ruido de coma flotante.
+        var total = decimal.Parse(totalTexto, CultureInfo.InvariantCulture);
+        // Si una factura en cero quedara "Emitida" no habría forma de saldarla (un pago de 0 se
+        // rechaza) y la entrega del vehículo, que exige la factura pagada, quedaría trabada.
+        var estadoInicial = typeof(FacturaService).GetMethod("EstadoInicial",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        Assert.Equal(esperado, (EstadoFactura)estadoInicial.Invoke(null, new object[] { total })!);
     }
 
     // --- Configuración del negocio: la clave la genera la base ----------------------
@@ -144,7 +161,7 @@ public class ComprasDescuentosYNegocioRegresionTests
             declaradas.OrderBy(x => x, StringComparer.Ordinal));
     }
 
-    // --- Verificaciones adicionales pedidas en la revisión --------------------------
+    // --- GUARDAS de código/marcado (no son pruebas de comportamiento) ----------------
 
     [Theory]
     [InlineData("Views/OrdenCompra/Detalle.cshtml")]
@@ -173,22 +190,59 @@ public class ComprasDescuentosYNegocioRegresionTests
         Assert.All(tipo.GetForeignKeys(), fk => Assert.Equal(DeleteBehavior.Restrict, fk.DeleteBehavior));
     }
 
-    [Fact]
-    public void Pago_ElVueltoEsSoloEnEfectivo()
+    [Theory]
+    [InlineData(MetodoPago.Efectivo, "1000", "2000", "2000")]        // entrega de más: hay vuelto
+    [InlineData(MetodoPago.Efectivo, "1000", "0", "1000")]           // no declara: abona lo justo
+    [InlineData(MetodoPago.TarjetaCredito, "1000", "2000", "1000")]  // se debita el importe exacto
+    [InlineData(MetodoPago.TarjetaDebito, "1000", "2000", "1000")]
+    [InlineData(MetodoPago.Transferencia, "1000", "2000", "1000")]
+    public void Pago_ElVueltoEsSoloEnEfectivo(MetodoPago metodo, string montoTexto, string pagaConTexto, string esperadoTexto)
     {
-        // Con tarjeta o transferencia se debita el importe exacto: un "abona con" mayor al
-        // monto es un error de carga, no un vuelto.
-        var fuente = File.ReadAllText(RutaDelProyecto("Services/FacturaService.cs"));
-        Assert.Contains("metodoPago == MetodoPago.Efectivo", fuente);
-        Assert.Contains("no hay vuelto por tarjeta ni transferencia", fuente);
+        decimal D(string t) => decimal.Parse(t, CultureInfo.InvariantCulture);
+        decimal monto = D(montoTexto), pagaCon = D(pagaConTexto), esperado = D(esperadoTexto);
+        var importeAbonado = typeof(FacturaService).GetMethod("ImporteAbonado",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        var admiteVuelto = typeof(FacturaService).GetMethod("AdmiteVuelto",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        Assert.Equal(esperado, (decimal)importeAbonado.Invoke(null, new object[] { metodo, monto, pagaCon })!);
+        Assert.Equal(metodo == MetodoPago.Efectivo,
+            (bool)admiteVuelto.Invoke(null, new object[] { metodo })!);
     }
 
-    [Fact]
-    public void AgregarItem_ValidaCantidadYPrecision()
+    [Theory]
+    [InlineData("0", false)]
+    [InlineData("-1", false)]
+    [InlineData("10.555", false)]     // mas de dos decimales: se truncaria en silencio
+    [InlineData("0.01", true)]
+    [InlineData("9500", true)]
+    public void AgregarItem_ValidaPrecision(string importeTexto, bool esperado)
     {
-        var fuente = File.ReadAllText(RutaDelProyecto("Services/OrdenCompraService.cs"));
-        Assert.Contains("CantidadMaximaPorRenglon", fuente);
-        Assert.Contains("ImporteValido(precioCompra)", fuente);
+        var importe = decimal.Parse(importeTexto, CultureInfo.InvariantCulture);
+        var importeValido = typeof(OrdenCompraService).GetMethod("ImporteValido",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        Assert.Equal(esperado, (bool)importeValido.Invoke(null, new object[] { importe })!);
+    }
+
+    [Theory]
+    [InlineData(0, new[] { 12 }, 12, true)]
+    [InlineData(99_999_990, new[] { 10 }, 100_000_000, true)]        // justo en el techo
+    [InlineData(99_999_990, new[] { 11 }, 100_000_001, false)]       // un paso mas: rechaza
+    [InlineData(0, new[] { 2_000_000_000 }, 2_000_000_000, false)]   // lo que desbordaba antes
+    [InlineData(2_000_000_000, new[] { 2_000_000_000 }, 4_000_000_000L, false)] // suma que desborda int
+    public void Compras_ElStockResultanteNoDesborda(int stockActual, int[] cantidades, long resultanteEsperado, bool admitido)
+    {
+        // El tope por renglon no alcanza: lo que puede desbordar es el stock RESULTANTE, que
+        // suma lo que ya habia mas todos los renglones de la orden.
+        var stockResultante = typeof(OrdenCompraService).GetMethod("StockResultante",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        var admitidoM = typeof(OrdenCompraService).GetMethod("StockResultanteAdmitido",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        var resultante = (long)stockResultante.Invoke(null, new object[] { stockActual, cantidades })!;
+        Assert.Equal(resultanteEsperado, resultante);
+        Assert.Equal(admitido, (bool)admitidoM.Invoke(null, new object[] { resultante })!);
     }
 
     private static MecaniCarContext Contexto() => new(new DbContextOptionsBuilder<MecaniCarContext>()

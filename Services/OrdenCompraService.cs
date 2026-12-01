@@ -105,6 +105,18 @@ namespace MecaniCar360.Services
         /// Tope por renglón: evita que una sola orden desborde el stock (int) del repuesto.
         private const int CantidadMaximaPorRenglon = 1_000_000;
 
+        /// Techo del stock resultante. No es una regla de negocio: es la guarda de desborde,
+        /// holgada respecto de int.MaxValue para que ninguna suma posterior quede al límite.
+        private const int StockMaximoPorRepuesto = 100_000_000;
+
+        /// Stock que quedaria al confirmar. En long: lo que puede desbordar es la suma, no
+        /// cada sumando, y hay que poder verlo antes de aplicarla.
+        private static long StockResultante(int stockActual, IEnumerable<int> cantidades) =>
+            (long)stockActual + cantidades.Sum(c => (long)c);
+
+        private static bool StockResultanteAdmitido(long resultante) =>
+            resultante >= 0 && resultante <= StockMaximoPorRepuesto;
+
         /// Mismo criterio que FacturaService: positivo, acotado y con dos decimales como máximo.
         private static bool ImporteValido(decimal monto) =>
             monto > 0 && monto <= 9999999999999999.99m && decimal.Round(monto, 2) == monto;
@@ -247,6 +259,19 @@ namespace MecaniCar360.Services
                 if (inactivo != null)
                     return ServiceResult.Error(
                         $"El repuesto \"{inactivo.Repuesto?.Nombre ?? "de un renglón"}\" ya no está activo.");
+
+                // El tope por renglon no alcanza: lo que puede desbordar es el stock RESULTANTE,
+                // que suma lo que ya habia mas todos los renglones de esta orden. Se verifica en
+                // long, antes de tocar una sola existencia, para no quedar a mitad de camino.
+                foreach (var grupo in orden.Items.GroupBy(i => i.RepuestoId))
+                {
+                    var repuesto = grupo.First().Repuesto!;
+                    var resultante = StockResultante(repuesto.StockActual, grupo.Select(i => i.Cantidad));
+                    if (!StockResultanteAdmitido(resultante))
+                        return ServiceResult.Error(
+                            $"La compra dejaría el stock de \"{repuesto.Nombre}\" en {resultante:N0} unidades, " +
+                            $"por encima del máximo admitido ({StockMaximoPorRepuesto:N0}).");
+                }
 
                 foreach (var item in orden.Items)
                 {

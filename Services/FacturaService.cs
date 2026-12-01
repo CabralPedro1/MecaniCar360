@@ -142,11 +142,7 @@ namespace MecaniCar360.Services
                 factura.MontoDescuento = DescuentoStrategyFactory.Crear(tipoDescuento)
                     .CalcularDescuento(factura.Subtotal, descuentoValor);
                 factura.Total = factura.Subtotal - factura.MontoDescuento;
-                // Un descuento del 100 % deja la factura sin saldo. Si quedara "Emitida" no
-                // habria forma de saldarla (un pago de 0 se rechaza) y la entrega del vehiculo,
-                // que exige la factura pagada, quedaria trabada para siempre. Sin nada que
-                // cobrar, la factura nace saldada.
-                if (factura.Total <= 0m) factura.Estado = EstadoFactura.Pagada;
+                factura.Estado = EstadoInicial(factura.Total);
 
                 _context.Facturas.Add(factura);
                 await _context.SaveChangesAsync();
@@ -204,11 +200,8 @@ namespace MecaniCar360.Services
                 if (saldoEsperado != saldo)
                     return ServiceResult<Factura>.Error("El saldo cambió. Revise los pagos antes de volver a registrar.");
                 if (monto > saldo) return ServiceResult<Factura>.Error("El monto supera el saldo pendiente.");
-                // El vuelto existe solo en efectivo: con tarjeta o transferencia se debita el
-                // importe exacto, asi que un "abona con" mayor al monto es un error de carga.
-                var esEfectivo = metodoPago == MetodoPago.Efectivo;
-                var abona = esEfectivo && pagaCon > 0m ? pagaCon : monto;
-                if (!esEfectivo && pagaCon > monto)
+                var abona = ImporteAbonado(metodoPago, monto, pagaCon);
+                if (!AdmiteVuelto(metodoPago) && pagaCon > monto)
                     return ServiceResult<Factura>.Error(
                         "Sólo en efectivo se registra un importe mayor al monto: no hay vuelto por tarjeta ni transferencia.");
                 if (abona < monto)
@@ -260,6 +253,20 @@ namespace MecaniCar360.Services
             return await _context.Usuarios.AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == id && u.Activo && u.Persona.Activo);
         }
+
+        /// Una factura sin saldo a cobrar nace saldada: si quedara "Emitida" no habria forma
+        /// de saldarla (un pago de 0 se rechaza) y la entrega del vehiculo, que exige la
+        /// factura pagada, quedaria trabada para siempre.
+        private static EstadoFactura EstadoInicial(decimal total) =>
+            total <= 0m ? EstadoFactura.Pagada : EstadoFactura.Emitida;
+
+        /// El vuelto existe solo en efectivo: con tarjeta o transferencia se debita el importe
+        /// exacto, asi que un "abona con" mayor al monto es un error de carga.
+        private static bool AdmiteVuelto(MetodoPago metodo) => metodo == MetodoPago.Efectivo;
+
+        /// Importe que entrega quien paga: solo en efectivo puede ser mayor al monto.
+        private static decimal ImporteAbonado(MetodoPago metodo, decimal monto, decimal pagaCon) =>
+            AdmiteVuelto(metodo) && pagaCon > 0m ? pagaCon : monto;
 
         private static bool ImporteValido(decimal monto) =>
             monto > 0 && monto <= 9999999999999999.99m && decimal.Round(monto, 2) == monto;
