@@ -68,7 +68,8 @@ public class FormulariosMutacionesTests
     {
         using var connection = new SoloLecturaVacia();
         using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(connection).Options);
-        var controller = new StockController(null!, null!, db, new PermisoService(db));
+        var controller = new StockController(null!, null!, db, new PermisoService(db),
+            new CategoriaService(db, new PermisoService(db), null!));
         Identidad(controller);
         controller.ModelState.AddModelError("cantidad", "Cantidad inválida");
         var result = accion switch
@@ -222,7 +223,8 @@ public class FormulariosMutacionesTests
         using var connection = new SoloLecturaVacia();
         using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(connection).Options);
         var permisos = new PermisoService(db);
-        var controller = new StockController(new StockService(db, permisos, null!, null!), null!, db, permisos);
+        var controller = new StockController(new StockService(db, permisos, null!, null!), null!, db, permisos,
+            new CategoriaService(db, permisos, null!));
         Identidad(controller);
         controller.ModelState.SetModelValue("CodigoProveedor", "Código ingresado", "Código ingresado");
         if (bindingInvalido) controller.ModelState.AddModelError("PrecioCompra", "Precio inválido");

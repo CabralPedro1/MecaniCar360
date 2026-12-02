@@ -137,67 +137,68 @@
                     </td>
 
                     <td>
+                    <div class="mc-actions">
 
-                        <a asp-action="Detalle"
-                           asp-route-id="@persona.Id"
-                           class="btn btn-info btn-sm">
+                            <a asp-action="Detalle"
+                               asp-route-id="@persona.Id"
+                               class="btn btn-info btn-sm">
 
-                            Detalle
+                                Detalle
 
-                        </a>
+                            </a>
 
-                        <a asp-action="Editar"
-                           asp-route-id="@persona.Id"
-                           class="btn btn-warning btn-sm">
+                            <a asp-action="Editar"
+                               asp-route-id="@persona.Id"
+                               class="btn btn-warning btn-sm">
 
-                            Editar
+                                Editar
 
-                        </a>
+                            </a>
 
-                        <a asp-action="AdministrarRoles"
-                           asp-route-id="@persona.Id"
-                           class="btn btn-secondary btn-sm">
+                            <a asp-action="AdministrarRoles"
+                               asp-route-id="@persona.Id"
+                               class="btn btn-secondary btn-sm">
 
-                            Roles
+                                Roles
 
-                        </a>
+                            </a>
 
-                        @if (persona.Activo)
-                        {
-                            <form asp-action="Desactivar"
-                                  asp-route-id="@persona.Id"
-                                  method="post"
-                                  class="d-inline">
+                            @if (persona.Activo)
+                            {
+                                <form asp-action="Desactivar"
+                                      asp-route-id="@persona.Id"
+                                      method="post"
+                                      class="d-inline">
 
-                                @Html.AntiForgeryToken()
+                                    @Html.AntiForgeryToken()
 
-                                <button class="btn btn-danger btn-sm"
-                                        onclick="return confirm('¿Desea desactivar esta persona?')">
+                                    <button class="btn btn-danger btn-sm"
+                                            onclick="return confirm('¿Desea desactivar esta persona?')">
 
-                                    Desactivar
+                                        Desactivar
 
-                                </button>
+                                    </button>
 
-                            </form>
-                        }
-                        else
-                        {
-                            <form asp-action="Activar"
-                                  asp-route-id="@persona.Id"
-                                  method="post"
-                                  class="d-inline">
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="Activar"
+                                      asp-route-id="@persona.Id"
+                                      method="post"
+                                      class="d-inline">
 
-                                @Html.AntiForgeryToken()
+                                    @Html.AntiForgeryToken()
 
-                                <button class="btn btn-success btn-sm">
+                                    <button class="btn btn-success btn-sm">
 
-                                    Activar
+                                        Activar
 
-                                </button>
+                                    </button>
 
-                            </form>
-                        }
-
+                                </form>
+                            }
+                    </div>
                     </td>
 
                 </tr>

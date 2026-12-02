@@ -20,8 +20,10 @@
         @{ ViewData["ModelosUrl"] = Url.Action("ObtenerModelos", "Vehiculo"); }
         <partial name="_ReferenciaVehiculo" for="Vehiculo" />
     </div>
-    <button class="btn btn-primary" type="submit">Guardar</button>
-    <a asp-action="Index" asp-route-personaId="@Model.PersonaId" class="btn btn-secondary">Cancelar</a>
+    <div class="mc-actions">
+        <button class="btn btn-primary" type="submit">Guardar</button>
+        <a asp-action="Index" asp-route-personaId="@Model.PersonaId" class="btn btn-secondary">Cancelar</a>
+    </div>
 </form>
 </div>
 

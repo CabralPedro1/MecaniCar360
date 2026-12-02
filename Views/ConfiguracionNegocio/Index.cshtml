@@ -1,0 +1,59 @@
+@model MecaniCar360.Models.ConfiguracionNegocio
+
+@{
+    ViewData["Title"] = "Datos del negocio";
+}
+
+<div class="mc-components">
+<div class="mc-page-header">
+    <h2>Datos del negocio</h2>
+</div>
+
+@if (TempData["Ok"] != null)
+{
+    <div class="alert alert-success">@TempData["Ok"]</div>
+}
+
+<p class="text-muted">Estos datos encabezan los comprobantes que emite el sistema.</p>
+
+<form asp-action="Index" method="post" enctype="multipart/form-data" class="mc-form-panel col-md-6">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="All" class="text-danger"></div>
+
+    <div class="mb-3">
+        <label asp-for="Nombre" class="form-label">Nombre</label>
+        <input asp-for="Nombre" class="form-control" maxlength="120" required />
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Cuit" class="form-label">CUIT</label>
+        <input asp-for="Cuit" class="form-control" maxlength="20" />
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Direccion" class="form-label">Dirección</label>
+        <input asp-for="Direccion" class="form-control" maxlength="160" />
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Telefono" class="form-label">Teléfono</label>
+        <input asp-for="Telefono" class="form-control" maxlength="40" />
+    </div>
+
+    <div class="mb-3">
+        <label asp-for="Email" class="form-label">Email</label>
+        <input asp-for="Email" class="form-control" maxlength="120" />
+    </div>
+
+    <div class="mb-3">
+        <label for="logo" class="form-label">Logo (hasta 512 KB)</label>
+        <input id="logo" name="logo" type="file" accept="image/*" class="form-control" />
+        @if (Model.Logo is { Length: > 0 })
+        {
+            <img src="@Url.Action("Logo")" alt="Logo actual" class="mt-2" style="max-height:80px" />
+        }
+    </div>
+
+    <button type="submit" class="btn btn-primary">Guardar</button>
+</form>
+</div>

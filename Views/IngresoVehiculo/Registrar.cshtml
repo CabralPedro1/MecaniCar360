@@ -20,12 +20,14 @@
 <p>Turno #@turno.Id - @turno.Estado - @turno.Tipo</p>
 <p><strong>Cliente:</strong> @turno.Cliente.Nombre @turno.Cliente.Apellido - DNI @turno.Cliente.Dni</p>
 <p><strong>Motivo del turno:</strong> @turno.Motivo</p>
-@if (await Permisos.TienePermisoAsync(actor, "PERSONA_MODIFICAR")) {
-    <a asp-controller="Persona" asp-action="Editar" asp-route-id="@turno.ClienteId" target="_blank" rel="noopener" class="btn btn-outline-secondary">Editar datos del cliente (otra pestana)</a>
-}
-@if (await Permisos.TienePermisoAsync(actor, "VEHICULO_CREAR")) {
-    <a asp-controller="Vehiculo" asp-action="Crear" asp-route-personaId="@turno.ClienteId" asp-route-returnUrl="@retorno" class="btn btn-outline-primary">Registrar vehiculo</a>
-}
+<div class="mc-actions">
+    @if (await Permisos.TienePermisoAsync(actor, "PERSONA_MODIFICAR")) {
+        <a asp-controller="Persona" asp-action="Editar" asp-route-id="@turno.ClienteId" target="_blank" rel="noopener" class="btn btn-outline-secondary">Editar datos del cliente (otra pestana)</a>
+    }
+    @if (await Permisos.TienePermisoAsync(actor, "VEHICULO_CREAR")) {
+        <a asp-controller="Vehiculo" asp-action="Crear" asp-route-personaId="@turno.ClienteId" asp-route-returnUrl="@retorno" class="btn btn-outline-primary">Registrar vehiculo</a>
+    }
+</div>
 <p>Realice las correcciones antes de completar la recepcion. Al volver de otra pestana, recargue esta pantalla para revisar los datos actualizados.</p>
 @if (!abierto) {
     <p class="alert alert-warning">El turno no permite un nuevo ingreso.</p>
@@ -47,7 +49,7 @@
     </div>
     @if (puedeEditarVehiculo) {
         @foreach (var v in Model.Vehiculos) {
-            <a asp-controller="Vehiculo" asp-action="Editar" asp-route-id="@v.Id" asp-route-personaId="@turno.ClienteId" asp-route-returnUrl="@retorno" class="btn btn-outline-secondary">Editar @v.Patente</a>
+            <a asp-controller="Vehiculo" asp-action="Editar" asp-route-id="@v.Id" asp-route-personaId="@turno.ClienteId" asp-route-returnUrl="@retorno" class="btn btn-warning">Editar @v.Patente</a>
         }
     }
     <div class="mb-3"><label class="form-label" asp-for="Kilometraje">Kilometraje al ingreso</label><input asp-for="Kilometraje" class="form-control" min="0" required /><span asp-validation-for="Kilometraje" class="text-danger"></span><p id="km-conocido" role="status" class="form-text"></p></div>

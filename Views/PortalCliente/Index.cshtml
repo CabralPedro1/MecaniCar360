@@ -5,5 +5,5 @@
 @if (ViewBag.DatosPendientes is IReadOnlyList<string> pendientes && pendientes.Count > 0) {
     <p class="alert alert-info">Para la atención presencial, complete sus datos desde Mi cuenta: @string.Join(", ", pendientes).</p>
 }
-@await Component.InvokeAsync("NotificacionesInicio")
+<div class="mt-3">@await Component.InvokeAsync("NotificacionesInicio")</div>
 </div>

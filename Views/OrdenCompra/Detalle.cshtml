@@ -1,0 +1,180 @@
+@model MecaniCar360.Models.OrdenCompra
+@using System.Security.Claims
+@using MecaniCar360.Models
+@using MecaniCar360.Models.Enums
+@inject MecaniCar360.Services.PermisosVista Permisos
+
+@{
+    int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
+    var puedeEditar = await Permisos.TienePermisoAsync(actor, "COMPRA_CREAR");
+    var puedeConfirmar = await Permisos.TienePermisoAsync(actor, "COMPRA_CONFIRMAR");
+    var puedeAnular = await Permisos.TienePermisoAsync(actor, "COMPRA_ANULAR");
+    var repuestos = ViewBag.Repuestos as List<Repuesto> ?? new List<Repuesto>();
+    var borrador = Model.Estado == EstadoOrdenCompra.Borrador;
+    ViewData["Title"] = $"Orden de compra {Model.Numero}";
+}
+
+<div class="mc-components">
+<div class="mc-page-header">
+    <h2>Orden de compra @Model.Numero</h2>
+    <a asp-action="Comprobante" asp-route-id="@Model.Id" class="btn btn-outline-dark">Descargar PDF</a>
+</div>
+
+@if (TempData["Ok"] != null)
+{
+    <div class="alert alert-success">@TempData["Ok"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<dl class="mc-facts">
+    <dt>Proveedor</dt>
+    <dd>@Model.Proveedor?.Nombre @Model.Proveedor?.Apellido</dd>
+
+    <dt>Tipo de documento</dt>
+    <dd>@Model.TipoDocumento</dd>
+
+    <dt>Fecha</dt>
+    <dd>@Model.Fecha.ToString("dd/MM/yyyy HH:mm")</dd>
+
+    <dt>Estado</dt>
+    <dd>
+        @switch (Model.Estado)
+        {
+            case EstadoOrdenCompra.Confirmada:
+                <span class="badge bg-success">Confirmada</span>
+                <span class="text-muted">— el stock ya fue actualizado el @Model.FechaConfirmacion?.ToString("dd/MM/yyyy HH:mm")</span>
+                break;
+            case EstadoOrdenCompra.Anulada:
+                <span class="badge bg-danger">Anulada</span>
+                break;
+            default:
+                <span class="badge bg-secondary">Borrador</span>
+                break;
+        }
+    </dd>
+
+    @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
+    {
+        <dt>Observaciones</dt>
+        <dd>@Model.Observaciones</dd>
+    }
+</dl>
+
+<h3 class="h5 mt-4">Repuestos de la orden</h3>
+<div class="table-responsive" role="region" aria-label="Renglones de la orden" tabindex="0">
+<table class="table table-sm table-striped align-middle mc-table">
+    <thead class="mc-table-heading">
+        <tr>
+            <th scope="col">Repuesto</th>
+            <th scope="col">Cantidad</th>
+            <th scope="col">Precio compra</th>
+            <th scope="col">Precio venta</th>
+            <th scope="col">Subtotal</th>
+            <th scope="col"><span class="visually-hidden">Acciones</span></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var i in Model.Items)
+        {
+            <tr>
+                <td>@i.Repuesto?.Nombre</td>
+                <td>@i.Cantidad</td>
+                <td>@i.PrecioCompra.ToString("N2")</td>
+                <td>@i.PrecioVenta.ToString("N2")</td>
+                <td>@((i.Cantidad * i.PrecioCompra).ToString("N2"))</td>
+                <td>
+                    @if (borrador && puedeEditar)
+                    {
+                        <form asp-action="QuitarItem" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="itemId" value="@i.Id" />
+                            <button class="btn btn-outline-danger btn-sm">Quitar</button>
+                        </form>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+    <tfoot>
+        <tr>
+            <th colspan="4" class="text-end">Monto total</th>
+            <th colspan="2">@Model.Total.ToString("N2")</th>
+        </tr>
+    </tfoot>
+</table>
+</div>
+
+@if (!Model.Items.Any())
+{
+    <p class="mc-empty">La orden todavía no tiene repuestos.</p>
+}
+
+@if (borrador && puedeEditar)
+{
+    <h3 class="h5 mt-4">Agregar repuesto</h3>
+    <form asp-action="AgregarItem" method="post" class="mc-form-panel row g-2 align-items-end">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@Model.Id" />
+
+        <div class="col-md-4">
+            <label for="repuestoId" class="form-label">Repuesto</label>
+            <select id="repuestoId" name="repuestoId" class="form-select" required>
+                <option value="">— Seleccione —</option>
+                @foreach (var r in repuestos)
+                {
+                    <option value="@r.Id">@r.SKU — @r.Nombre (stock @r.StockActual)</option>
+                }
+            </select>
+        </div>
+
+        <div class="col-md-2">
+            <label for="cantidad" class="form-label">Cantidad</label>
+            <input id="cantidad" name="cantidad" type="number" min="1" value="1" class="form-control" required />
+        </div>
+
+        <div class="col-md-2">
+            <label for="precioCompra" class="form-label">Precio compra</label>
+            <input id="precioCompra" name="precioCompra" type="text" inputmode="decimal" class="form-control" required />
+        </div>
+
+        <div class="col-md-2">
+            <label for="precioVenta" class="form-label">Precio venta</label>
+            <input id="precioVenta" name="precioVenta" type="text" inputmode="decimal" class="form-control" />
+        </div>
+
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-primary w-100">Agregar</button>
+        </div>
+    </form>
+}
+
+<div class="mc-actions mt-4">
+    <a asp-action="Index" class="btn btn-secondary">Volver</a>
+
+    @if (borrador && puedeConfirmar && Model.Items.Any())
+    {
+        <form asp-action="Confirmar" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <button class="btn btn-success"
+                    onclick="return confirm('Al confirmar se ingresan los repuestos al stock. ¿Continúa?')">
+                Confirmar e ingresar al stock
+            </button>
+        </form>
+    }
+
+    @if (borrador && puedeAnular)
+    {
+        <form asp-action="Anular" method="post" class="d-inline">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            <button class="btn btn-outline-danger"
+                    onclick="return confirm('¿Anular la orden?')">Anular</button>
+        </form>
+    }
+</div>
+</div>

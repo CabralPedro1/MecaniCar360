@@ -66,11 +66,13 @@ public class StockPresupuestoRegresionTests
     [InlineData(true, true)]
     public async Task Stock_RechazoConservaModeloYExponeError(bool editar, bool modelStateInvalido)
     {
-        using var conexion = new ConexionLectura(new DataTable(), new DataTable());
+        // Tres resultados: el formulario ahora consulta tambien las categorias activas.
+        using var conexion = new ConexionLectura(new DataTable(), new DataTable(), new DataTable());
         using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(conexion).Options);
         var permisos = new PermisoService(db);
         var stock = new StockService(db, permisos, null!, null!);
-        var controller = new StockController(stock, new ProveedorService(db, permisos, null!), db, permisos)
+        var controller = new StockController(stock, new ProveedorService(db, permisos, null!), db, permisos,
+            new CategoriaService(db, permisos, null!))
         { ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() } };
         var modelo = new Repuesto { Id = 7, SKU = "  ORIGINAL  ", Nombre = "Ingresado", PrecioVenta = 12.50m, StockMinimo = 3 };
         if (modelStateInvalido) controller.ModelState.AddModelError("Nombre", "Nombre inválido");

@@ -82,6 +82,38 @@ La inicialización requiere tabla DVV vacía y todas las columnas DVH sin inicia
 
 La base de desarrollo no fue migrada ni inicializada por esta implementación. El nuevo binario responderá 503 sobre el esquema anterior hasta realizar este procedimiento. No usar su arranque como mecanismo de actualización de la línea base.
 
+## Transición de versión: cuando cambia la lista de columnas protegidas
+
+El DVH se calcula sobre la **lista de campos** declarada en `RegistroEntidadesProtegidas`. Agregarle una columna a una entidad ya protegida invalida el verificador de todas sus filas históricas, y la inicialización no sirve para repararlo: rechaza una línea base existente, a propósito.
+
+La migración `CategoriasComprasDescuentosYNegocio` es el primer caso. Agrega columnas a `Facturas`, `Pagos` y `Repuestos`, y suma dos entidades nuevas (`OrdenesCompra`, `OrdenCompraItems`) que todavía no tienen línea base. Para eso existe `transicionar`.
+
+`RegistroEntidadesProtegidas.TransicionCompras` conserva **cómo estaban definidas esas entidades antes del cambio**. Sin ese dato no habría forma de probar que una fila histórica no fue adulterada antes de recalcular su verificador.
+
+El procedimiento, con la aplicación y los demás escritores detenidos, es el mismo que el de inicialización salvo el tercer paso:
+
+1. Backup FULL con CHECKSUM verificado de la base destino.
+2. Aplicar **todas** las migraciones pendientes mediante EF, fuera del arranque web.
+3. Ejecutar la transición y verificar:
+
+   ```powershell
+   dotnet run --project tools/Integridad/Integridad.csproj -- transicionar --proyecto . --backup "<ruta del backup>" --confirmar-transicion --sin-escrituras
+   dotnet run --project tools/Integridad/Integridad.csproj -- verificar --proyecto .
+   ```
+
+4. Sólo habilitar la aplicación con `INTEGRIDAD=Valida` y código de salida 0.
+
+**El orden importa:** primero todas las migraciones, después la transición. Una migración que escribe en una tabla protegida —`DatosHistoricosDeFacturasYPagos` rellena subtotales y limpia `PagaCon`— cambia valores sin tocar el DVH, así que la transición tiene que correr después de la última.
+
+La operación, en orden:
+
+1. Exige que ya exista una línea base. Una instalación nueva usa `inicializar`, no esto.
+2. **Verifica toda la historia con la definición anterior.** Lo único tolerado es que las dos tablas nuevas no tengan DVV todavía. Si una fila no cierra, aborta sin escribir nada: no sirve para tapar una adulteración.
+3. Recalcula DVH y DVV de las entidades cambiadas y crea la línea base de las nuevas.
+4. Vuelve a verificar con la definición vigente y sólo entonces confirma la transacción.
+
+Una versión futura que vuelva a cambiar columnas protegidas debe declarar su propia definición previa de la misma forma. La prueba `Transicion_NoDejaAfueraNingunaEntidadQueHayaCambiado` falla si alguien lo olvida.
+
 ## Startup, bloqueo e incidentes
 
 El proceso comienza NoVerificada. Verifica esquema requerido y versión/DVH/DVV antes de ejecutar InicializadorBD. Si falla, no ejecuta seed y queda Comprometida; si pasa, ejecuta el inicializador normal con mantenimiento centralizado y vuelve a verificar antes de marcar Valida.

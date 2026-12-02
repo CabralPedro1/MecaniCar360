@@ -249,8 +249,15 @@ namespace MecaniCar360.Services
                 .Include(f => f.Items).Include(f => f.Pagos)
                 .Include(f => f.PresupuestoVersionOrigen).ThenInclude(v => v!.Presupuesto)
                 .FirstOrDefaultAsync(f => f.OrdenTrabajoId == orden.Id);
-            if (factura == null || factura.Estado != EstadoFactura.Pagada || factura.Total <= 0 ||
-                factura.Pagos.Where(p => p.Estado == EstadoPago.Pagado).Sum(p => p.Monto) < factura.Total)
+            // La garantia cubre el trabajo hecho, no el importe cobrado: una reparacion bonificada
+            // al 100 % se entrego con los mismos repuestos y la misma mano de obra, y sus items
+            // de factura son los mismos. Exigir Total > 0 la dejaba sin garantia posible, justo
+            // en el caso en que el taller mas interes tiene en responder por lo que hizo.
+            // Lo que se sigue exigiendo es que no quede saldo -- con Total 0 y 0 cobrado se
+            // cumple -- y el cobro de diagnostico/rechazo queda excluido mas abajo, por no
+            // tener version de presupuesto aprobada.
+            if (factura == null || !CobroHabilitaGarantia(factura.Estado, factura.Total,
+                    factura.Pagos.Where(p => p.Estado == EstadoPago.Pagado).Sum(p => p.Monto)))
                 return ServiceResult<DatosCreacion>.Error("La factura debe estar completamente pagada.");
             var version = factura.PresupuestoVersionOrigen;
             if (!factura.PresupuestoVersionOrigenId.HasValue || version == null ||
@@ -258,6 +265,12 @@ namespace MecaniCar360.Services
                 return ServiceResult<DatosCreacion>.Error("No corresponde garantía para el cobro de diagnóstico/rechazo.");
             return ServiceResult<DatosCreacion>.Ok(new DatosCreacion(factura, ingreso.FechaEgreso.Value));
         }
+
+        /// Condición de cobro para habilitar la garantía: factura pagada y sin saldo pendiente.
+        /// No exige importe: una reparación bonificada al 100 % queda en cero y la garantía
+        /// corresponde igual.
+        private static bool CobroHabilitaGarantia(EstadoFactura estado, decimal total, decimal pagado) =>
+            estado == EstadoFactura.Pagada && pagado >= total;
 
         public async Task<ServiceResult<List<Garantia>>> ObtenerPorVehiculoPropioAsync(int vehiculoId, int usuarioId)
         {

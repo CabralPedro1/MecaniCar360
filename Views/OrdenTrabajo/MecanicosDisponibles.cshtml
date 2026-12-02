@@ -15,22 +15,25 @@ else { <p>Seleccione una orden desde el listado para iniciar su asignacion.</p> 
 else {
 <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Mecanico</th><th scope="col">Acciones</th></tr></thead><tbody>
 @foreach (var mecanico in Model) {
-<tr><td>@mecanico.Apellido, @mecanico.Nombre</td><td><div class="mc-actions">
-@if (ordenId.HasValue) {
-<form asp-action="AsignarMecanico" method="post">
-@Html.AntiForgeryToken()
-<input type="hidden" name="ordenTrabajoId" value="@ordenId" />
-<input type="hidden" name="mecanicoId" value="@mecanico.Id" />
-<button type="submit" class="btn btn-primary">Asignar</button>
-</form>
-}
-@if (verOrdenes) { <a class="btn btn-outline-primary" asp-action="DeMecanico" asp-route-mecanicoId="@mecanico.Id">Ver ordenes activas</a> }
-</div></td></tr>
+<tr><td>@mecanico.Apellido, @mecanico.Nombre</td><td>
+    <div class="mc-actions">    <div class="mc-actions">
+    @if (ordenId.HasValue) {
+    <form asp-action="AsignarMecanico" method="post">
+    @Html.AntiForgeryToken()
+    <input type="hidden" name="ordenTrabajoId" value="@ordenId" />
+    <input type="hidden" name="mecanicoId" value="@mecanico.Id" />
+    <button type="submit" class="btn btn-primary">Asignar</button>
+    </form>
+    }
+    @if (verOrdenes) { <a class="btn btn-outline-primary" asp-action="DeMecanico" asp-route-mecanicoId="@mecanico.Id">Ver ordenes activas</a> }
+    </div>
+    </div>
+    </td></tr>
 }
 </tbody></table></div>
 }
 @if (ordenId.HasValue && await Permisos.TienePermisoAsync(usuarioId, "ORDEN_VER_DETALLE")) {
-<a class="btn btn-outline-secondary" asp-action="Detalle" asp-route-id="@ordenId">Volver a la orden</a>
+<a class="btn btn-secondary" asp-action="Detalle" asp-route-id="@ordenId">Volver a la orden</a>
 }
 @if (verOrdenes) { <a asp-action="Index" class="btn btn-secondary">Ordenes</a> }
 

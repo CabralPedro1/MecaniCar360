@@ -46,50 +46,52 @@
 
                 <!-- TURNOS -->
                 <td>
-                    @if (h.Turnos.Any())
-                    {
-                        foreach (var t in h.Turnos)
+                <div class="mc-actions">
+                        @if (h.Turnos.Any())
                         {
-                            <div class="card mb-2">
-                                <div class="card-body p-2">
+                            foreach (var t in h.Turnos)
+                            {
+                                <div class="card mb-2">
+                                    <div class="card-body p-2">
 
-                                    <strong>🚗 @(t.Vehiculo?.Patente ?? "Atención inmediata")</strong><br />
-                                    👤 @t.Cliente.Nombre<br />
-                                    ⏰ @t.FechaInicio.ToString("HH:mm")
+                                        <strong>🚗 @(t.Vehiculo?.Patente ?? "Atención inmediata")</strong><br />
+                                        👤 @t.Cliente.Nombre<br />
+                                        ⏰ @t.FechaInicio.ToString("HH:mm")
 
-                                    <div><span class="mc-state">@MecaniCar360.Helpers.PresentacionTurno.Estado(t.Estado)</span></div>
-                                    <div class="mt-2 mc-actions">
-                                        <a asp-action="Detalle" asp-route-id="@t.Id" class="btn btn-sm btn-outline-primary">Detalle</a>
+                                        <div><span class="mc-state">@MecaniCar360.Helpers.PresentacionTurno.Estado(t.Estado)</span></div>
+                                        <div class="mt-2 mc-actions">
+                                            <a asp-action="Detalle" asp-route-id="@t.Id" class="btn btn-sm btn-info">Detalle</a>
 
-                                        @if (t.IngresoVehiculo?.OrdenTrabajo != null)
-                                        {
-                                            <!-- YA TIENE ORDEN -->
-                                            <a href="/OrdenTrabajo/Detalle/@t.IngresoVehiculo.OrdenTrabajo.Id"
-                                               class="btn btn-sm btn-dark">
-                                                Ver Orden
-                                            </a>
-                                        }
-                                        else
-                                        {
-                                            <!-- INGRESAR VEHICULO -->
-                                            <a asp-controller="IngresoVehiculo"
-                                               asp-action="Registrar"
-                                               asp-route-turnoId="@t.Id"
-                                               class="btn btn-sm btn-success">
-                                                Ingresar
-                                            </a>
-                                        }
+                                            @if (t.IngresoVehiculo?.OrdenTrabajo != null)
+                                            {
+                                                <!-- YA TIENE ORDEN -->
+                                                <a href="/OrdenTrabajo/Detalle/@t.IngresoVehiculo.OrdenTrabajo.Id"
+                                                   class="btn btn-sm btn-dark">
+                                                    Ver Orden
+                                                </a>
+                                            }
+                                            else
+                                            {
+                                                <!-- INGRESAR VEHICULO -->
+                                                <a asp-controller="IngresoVehiculo"
+                                                   asp-action="Registrar"
+                                                   asp-route-turnoId="@t.Id"
+                                                   class="btn btn-sm btn-success">
+                                                    Ingresar
+                                                </a>
+                                            }
+
+                                        </div>
 
                                     </div>
-
                                 </div>
-                            </div>
+                            }
                         }
-                    }
-                    else
-                    {
-                        <span class="text-muted mc-empty">Sin turnos</span>
-                    }
+                        else
+                        {
+                            <span class="text-muted mc-empty">Sin turnos</span>
+                        }
+                </div>
                 </td>
 
                 <!-- CAPACIDAD -->

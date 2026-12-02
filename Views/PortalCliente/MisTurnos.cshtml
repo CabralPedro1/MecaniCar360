@@ -5,10 +5,12 @@
 <div class="mc-components">
 <header class="mc-page-header"><h1>Mis turnos</h1></header>
 <partial name="_Mensajes" />
-<div class="mb-3"><a asp-action="Index" class="btn btn-secondary">Volver al portal</a>
-@if (await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CREAR") && await Permisos.TienePermisoAsync(actor, "CLIENTE_VEHICULO_VER")) {
-    <a asp-action="NuevoTurno" class="btn btn-primary">Solicitar turno</a>
-}</div>
+<div class="mb-3"><div class="mc-actions">
+    <a asp-action="Index" class="btn btn-secondary">Volver al portal</a>
+    @if (await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CREAR") && await Permisos.TienePermisoAsync(actor, "CLIENTE_VEHICULO_VER")) {
+        <a asp-action="NuevoTurno" class="btn btn-primary">Solicitar turno</a>
+    }
+</div></div>
 @if (Model.Count == 0) { <p class="alert alert-info">Todavía no tiene turnos.</p> }
 else {
 <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-striped mc-table">

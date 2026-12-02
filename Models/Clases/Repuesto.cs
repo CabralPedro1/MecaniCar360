@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace MecaniCar360.Models
 {
@@ -25,6 +25,11 @@ namespace MecaniCar360.Models
 
         [Required]
         public decimal PrecioVenta { get; set; }
+
+        /// R06: clasificación del repuesto.
+        public int? CategoriaId { get; set; }
+
+        public Categoria? Categoria { get; set; }
 
         public int StockActual { get; set; }
 

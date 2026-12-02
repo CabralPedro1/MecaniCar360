@@ -146,7 +146,8 @@ namespace MecaniCar360.Services
                 var nuevo = new Repuesto
                 {
                     SKU = repuesto.SKU.Trim().ToUpperInvariant(), Nombre = repuesto.Nombre.Trim(), Marca = repuesto.Marca,
-                    Modelo = repuesto.Modelo, Compatibilidad = repuesto.Compatibilidad, PrecioVenta = repuesto.PrecioVenta,
+                    Modelo = repuesto.Modelo, Compatibilidad = repuesto.Compatibilidad, CategoriaId = repuesto.CategoriaId,
+                    PrecioVenta = repuesto.PrecioVenta,
                     StockMinimo = repuesto.StockMinimo, StockActual = 0, Activo = true, FechaCreacion = DateTime.UtcNow
                 };
                 _context.Repuestos.Add(nuevo);
@@ -169,7 +170,8 @@ namespace MecaniCar360.Services
                 var existente = estado.Data!.Repuesto;
                 existente.SKU = repuesto.SKU.Trim().ToUpperInvariant(); existente.Nombre = repuesto.Nombre.Trim();
                 existente.Marca = repuesto.Marca; existente.Modelo = repuesto.Modelo;
-                existente.Compatibilidad = repuesto.Compatibilidad; existente.PrecioVenta = repuesto.PrecioVenta;
+                existente.Compatibilidad = repuesto.Compatibilidad; existente.CategoriaId = repuesto.CategoriaId;
+                existente.PrecioVenta = repuesto.PrecioVenta;
                 existente.StockMinimo = repuesto.StockMinimo;
                 _auditoria.RegistrarOperacion("REPUESTO_MODIFICADO", "Repuesto", existente.Id, usuarioSolicitanteId);
                 return ServiceResult.Ok("Repuesto actualizado correctamente.");

@@ -8,21 +8,23 @@
 
 <div class="mc-components">
 <header class="mc-page-header"><h2>Detalle de usuario</h2></header>
-<dl class="row">
-    <dt class="col-sm-3">Usuario</dt>
-    <dd class="col-sm-9">@Model.Username</dd>
-    <dt class="col-sm-3">Email</dt>
-    <dd class="col-sm-9">@Model.EmailLogin</dd>
-    <dt class="col-sm-3">Persona</dt>
-    <dd class="col-sm-9">@Model.Persona.Apellido, @Model.Persona.Nombre</dd>
-    <dt class="col-sm-3">Estado</dt>
-    <dd class="col-sm-9">@(Model.Activo ? "Activo" : "Inactivo")</dd>
-    <dt class="col-sm-3">Primer login</dt>
-    <dd class="col-sm-9">@(Model.PrimerLogin ? "Pendiente" : "Completado")</dd>
+<dl class="mc-facts">
+    <dt>Usuario</dt>
+    <dd>@Model.Username</dd>
+    <dt>Email</dt>
+    <dd>@Model.EmailLogin</dd>
+    <dt>Persona</dt>
+    <dd>@Model.Persona.Apellido, @Model.Persona.Nombre</dd>
+    <dt>Estado</dt>
+    <dd>@(Model.Activo ? "Activo" : "Inactivo")</dd>
+    <dt>Primer login</dt>
+    <dd>@(Model.PrimerLogin ? "Pendiente" : "Completado")</dd>
 </dl>
-@if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor) && await Permisos.TienePermisoAsync(actor, "USUARIO_MODIFICAR"))
-{
-<a asp-action="Editar" asp-route-id="@Model.Id" class="btn btn-warning">Editar</a>
-}
-<a asp-action="Index" class="btn btn-secondary">Volver</a>
+<div class="mc-actions">
+    @if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor) && await Permisos.TienePermisoAsync(actor, "USUARIO_MODIFICAR"))
+    {
+    <a asp-action="Editar" asp-route-id="@Model.Id" class="btn btn-warning">Editar</a>
+    }
+    <a asp-action="Index" class="btn btn-secondary">Volver</a>
+</div>
 </div>

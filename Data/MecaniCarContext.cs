@@ -135,6 +135,14 @@ namespace MecaniCar360.Data
         public DbSet<Repuesto> Repuestos { get; set; }
         public DbSet<RepuestoModeloCompatible> RepuestoModelosCompatibles { get; set; }
         public DbSet<Proveedor> Proveedores { get; set; }
+
+        public DbSet<Categoria> Categorias { get; set; }
+
+        public DbSet<ConfiguracionNegocio> ConfiguracionNegocio { get; set; }
+
+        public DbSet<OrdenCompra> OrdenesCompra { get; set; }
+
+        public DbSet<OrdenCompraItem> OrdenCompraItems { get; set; }
         public DbSet<ProveedorRepuesto> ProveedorRepuestos { get; set; }
         public DbSet<MovimientoStock> MovimientosStock { get; set; }
         public DbSet<LoteRepuesto> LotesRepuesto { get; set; }
@@ -921,6 +929,26 @@ namespace MecaniCar360.Data
                     t.HasCheckConstraint("CK_LotesRepuesto_PrecioCompra", "[PrecioCompra] > 0");
                     t.HasCheckConstraint("CK_LotesRepuesto_CodigoLote", "LEN(LTRIM(RTRIM([CodigoLote]))) > 0");
                 });
+            });
+
+            // Compras: ninguna baja de proveedor, usuario o repuesto puede arrastrarse las
+            // ordenes. Son entidades protegidas por DVH/DVV: un borrado en cascada se llevaria
+            // filas sin actualizar el verificador vertical y dejaria la base comprometida.
+            // Mismo criterio que MovimientoStockLote, y la aplicacion da de baja en logico.
+            modelBuilder.Entity<OrdenCompra>(entity =>
+            {
+                entity.HasOne(o => o.Proveedor).WithMany()
+                    .HasForeignKey(o => o.ProveedorId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(o => o.RegistradaPorUsuario).WithMany()
+                    .HasForeignKey(o => o.RegistradaPorUsuarioId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<OrdenCompraItem>(entity =>
+            {
+                entity.HasOne(i => i.OrdenCompra).WithMany(o => o.Items)
+                    .HasForeignKey(i => i.OrdenCompraId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(i => i.Repuesto).WithMany()
+                    .HasForeignKey(i => i.RepuestoId).OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<MovimientoStockLote>(entity =>

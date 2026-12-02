@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+using System.Globalization;
+using MecaniCar360.Models;
 using MecaniCar360.Models.ViewModels;
 using PdfSharp.Drawing;
 using PdfSharp.Fonts;
@@ -42,6 +43,62 @@ public static class ReportePdf
         y += 15;
         Linea("Los valores en cero representan ausencia de órdenes en ese estado.");
         Linea("Las finalizadas incluyen las entregadas con fecha de fin registrada.");
+        using var stream = new MemoryStream(); doc.Save(stream, false); return stream.ToArray();
+    }
+
+    /// Comprobante de una orden de compra, encabezado con los datos del negocio.
+    public static byte[] OrdenCompra(OrdenCompra orden, ConfiguracionNegocio negocio)
+    {
+        var ar = CultureInfo.GetCultureInfo("es-AR");
+        using var doc = new PdfDocument();
+        doc.Info.Title = $"Orden de compra {orden.Numero}";
+        var page = doc.AddPage(); page.Size = PdfSharp.PageSize.A4;
+        using var g = XGraphics.FromPdfPage(page);
+        var normal = new XFont("Arial", 11);
+        var chica = new XFont("Arial", 9);
+        var titulo = new XFont("Arial", 20, XFontStyleEx.Bold);
+        var negrita = new XFont("Arial", 12, XFontStyleEx.Bold);
+        double y = 50;
+
+        // Cabecera con los datos configurables del taller.
+        g.DrawString(negocio.Nombre, titulo, XBrushes.Black, new XPoint(40, y));
+        g.DrawString(orden.TipoDocumento.ToString().ToUpper(), negrita, XBrushes.Black, new XPoint(420, y));
+        y += 20;
+        if (!string.IsNullOrWhiteSpace(negocio.Cuit))
+        { g.DrawString($"CUIT: {negocio.Cuit}", chica, XBrushes.Black, new XPoint(40, y)); }
+        g.DrawString($"N° {orden.Numero}", negrita, XBrushes.Black, new XPoint(420, y));
+        y += 14;
+        if (!string.IsNullOrWhiteSpace(negocio.Direccion))
+        { g.DrawString($"Dirección: {negocio.Direccion}", chica, XBrushes.Black, new XPoint(40, y)); y += 14; }
+        if (!string.IsNullOrWhiteSpace(negocio.Telefono) || !string.IsNullOrWhiteSpace(negocio.Email))
+        { g.DrawString($"{negocio.Telefono} {negocio.Email}".Trim(), chica, XBrushes.Black, new XPoint(40, y)); y += 14; }
+
+        y += 10;
+        g.DrawLine(XPens.Black, 40, y, 555, y); y += 20;
+
+        g.DrawString($"Fecha: {orden.Fecha:dd/MM/yyyy}", normal, XBrushes.Black, new XPoint(40, y)); y += 18;
+        g.DrawString($"Proveedor: {orden.Proveedor?.Nombre} {orden.Proveedor?.Apellido}".TrimEnd(), normal, XBrushes.Black, new XPoint(40, y)); y += 18;
+        g.DrawString($"Estado: {orden.Estado}", normal, XBrushes.Black, new XPoint(40, y)); y += 26;
+
+        g.DrawString("Repuesto", negrita, XBrushes.Black, new XPoint(40, y));
+        g.DrawString("Cant.", negrita, XBrushes.Black, new XPoint(330, y));
+        g.DrawString("P. compra", negrita, XBrushes.Black, new XPoint(390, y));
+        g.DrawString("Subtotal", negrita, XBrushes.Black, new XPoint(480, y));
+        y += 6; g.DrawLine(XPens.Gray, 40, y, 555, y); y += 16;
+
+        foreach (var i in orden.Items)
+        {
+            g.DrawString(i.Repuesto?.Nombre ?? $"#{i.RepuestoId}", normal, XBrushes.Black, new XPoint(40, y));
+            g.DrawString(i.Cantidad.ToString(), normal, XBrushes.Black, new XPoint(330, y));
+            g.DrawString(i.PrecioCompra.ToString("N2", ar), normal, XBrushes.Black, new XPoint(390, y));
+            g.DrawString((i.Cantidad * i.PrecioCompra).ToString("N2", ar), normal, XBrushes.Black, new XPoint(480, y));
+            y += 20;
+        }
+
+        y += 6; g.DrawLine(XPens.Black, 40, y, 555, y); y += 20;
+        g.DrawString("Monto total", negrita, XBrushes.Black, new XPoint(330, y));
+        g.DrawString(orden.Total.ToString("N2", ar), negrita, XBrushes.Black, new XPoint(480, y));
+
         using var stream = new MemoryStream(); doc.Save(stream, false); return stream.ToArray();
     }
 }

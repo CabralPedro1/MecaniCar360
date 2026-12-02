@@ -4,10 +4,12 @@
 @{ var f = Model.Familias.Single(x => x.Id == (int)ViewBag.FamiliaId); }
 <div class="mc-components">
 <header class="mc-page-header"><h1>@f.Nombre</h1></header><p>@f.Descripcion</p><p>Estado: @(f.Activo ? "Activa" : "Inactiva")</p>
-@if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
-{
-<a asp-action="Editar" asp-route-id="@f.Id" class="btn btn-primary">Editar datos</a>
-} <a asp-action="Index" class="btn btn-secondary">Volver</a>
+<div class="mc-actions">
+    @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
+    {
+    <a asp-action="Editar" asp-route-id="@f.Id" class="btn btn-primary">Editar datos</a>
+    } <a asp-action="Index" class="btn btn-secondary">Volver</a>
+</div>
 <h2 class="mt-3">Patentes directas</h2>
 <ul>@foreach (var p in Model.Patentes.Where(p => f.Patentes.Any(fp => fp.PatenteId == p.Id))) {
 <li>@p.Nombre — @p.Descripcion

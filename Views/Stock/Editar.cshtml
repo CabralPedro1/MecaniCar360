@@ -1,4 +1,5 @@
-﻿@model MecaniCar360.Models.Repuesto
+@model MecaniCar360.Models.Repuesto
+@using Microsoft.AspNetCore.Mvc.Rendering
 
 @{
     ViewData["Title"] = "Editar Repuesto";
@@ -45,6 +46,15 @@
     </div>
 
     <div class="mb-3">
+        <label asp-for="CategoriaId" class="form-label">Categoría</label>
+        <select asp-for="CategoriaId" class="form-select"
+                asp-items="@(new SelectList((System.Collections.IEnumerable)(ViewBag.Categorias ?? new List<MecaniCar360.Models.Categoria>()), "Id", "Nombre"))">
+            <option value="">— Sin categoría —</option>
+        </select>
+        <span asp-validation-for="CategoriaId" class="text-danger"></span>
+    </div>
+
+    <div class="mb-3">
         <label asp-for="PrecioVenta" class="form-label"></label>
         <input asp-for="PrecioVenta" class="form-control" />
         <span asp-validation-for="PrecioVenta" class="text-danger"></span>
@@ -56,13 +66,15 @@
         <span asp-validation-for="StockMinimo" class="text-danger"></span>
     </div>
 
-    <button class="btn btn-success">
-        Guardar
-    </button>
+    <div class="mc-actions">
+        <button class="btn btn-primary">
+            Guardar
+        </button>
 
-    <a asp-action="Index" class="btn btn-secondary">
-        Volver
-    </a>
+        <a asp-action="Index" class="btn btn-secondary">
+            Volver
+        </a>
+    </div>
 
 </form>
 

@@ -196,10 +196,36 @@
                             </td>
 
                             <td>
+                            <div class="mc-actions">
 
-                                @if (!item.Principal)
-                                {
-                                    <form asp-action="CambiarProveedorPrincipal"
+                                    @if (!item.Principal)
+                                    {
+                                        <form asp-action="CambiarProveedorPrincipal"
+                                              method="post"
+                                              class="d-inline">
+
+                                            @Html.AntiForgeryToken()
+
+                                            <input type="hidden"
+                                                   name="proveedorRepuestoId"
+                                                   value="@item.Id" />
+
+                                            <button type="submit"
+                                                    class="btn btn-warning btn-sm">
+                                                Principal
+                                            </button>
+
+                                        </form>
+                                    }
+
+                                    <button class="btn btn-info btn-sm"
+                                            type="button"
+                                            data-bs-toggle="collapse"
+                                            data-bs-target="#editar-@item.Id">
+                                        Editar precio
+                                    </button>
+
+                                    <form asp-action="EliminarProveedor"
                                           method="post"
                                           class="d-inline">
 
@@ -210,38 +236,13 @@
                                                value="@item.Id" />
 
                                         <button type="submit"
-                                                class="btn btn-warning btn-sm">
-                                            Principal
+                                                class="btn btn-danger btn-sm"
+                                                onclick="return confirm('¿Está seguro de quitar este proveedor del repuesto?');">
+                                            Eliminar
                                         </button>
 
                                     </form>
-                                }
-
-                                <button class="btn btn-info btn-sm"
-                                        type="button"
-                                        data-bs-toggle="collapse"
-                                        data-bs-target="#editar-@item.Id">
-                                    Editar precio
-                                </button>
-
-                                <form asp-action="EliminarProveedor"
-                                      method="post"
-                                      class="d-inline">
-
-                                    @Html.AntiForgeryToken()
-
-                                    <input type="hidden"
-                                           name="proveedorRepuestoId"
-                                           value="@item.Id" />
-
-                                    <button type="submit"
-                                            class="btn btn-danger btn-sm"
-                                            onclick="return confirm('¿Está seguro de quitar este proveedor del repuesto?');">
-                                        Eliminar
-                                    </button>
-
-                                </form>
-
+                            </div>
                             </td>
 
                         </tr>

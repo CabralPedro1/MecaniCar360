@@ -21,12 +21,15 @@ else {
 <td>#@ingreso.Id</td><td>@ingreso.FechaIngreso.ToString("dd/MM/yyyy HH:mm")</td>
 <td>@ingreso.Vehiculo.Patente — @ingreso.Vehiculo.MarcaVisible @ingreso.Vehiculo.ModeloVisible</td>
 <td>@ingreso.Turno.Cliente.Nombre @ingreso.Turno.Cliente.Apellido</td><td>@(ingreso.ClienteEspera ? "Sí" : "No")</td>
-<td><div class="mc-actions">
-<a asp-action="Detalle" asp-route-id="@ingreso.Id" class="btn btn-sm btn-info">Detalle de ingreso</a>
-@if (verOrden && ingreso.OrdenTrabajo != null) {
-<a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@ingreso.OrdenTrabajo.Id" class="btn btn-sm btn-primary">Ver orden #@ingreso.OrdenTrabajo.Id</a>
-}
-</div></td></tr>
+<td>
+    <div class="mc-actions">    <div class="mc-actions">
+    <a asp-action="Detalle" asp-route-id="@ingreso.Id" class="btn btn-sm btn-info">Detalle de ingreso</a>
+    @if (verOrden && ingreso.OrdenTrabajo != null) {
+    <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@ingreso.OrdenTrabajo.Id" class="btn btn-sm btn-primary">Ver orden #@ingreso.OrdenTrabajo.Id</a>
+    }
+    </div>
+    </div>
+    </td></tr>
 }
 </tbody></table></div>
 }

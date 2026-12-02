@@ -81,43 +81,45 @@
                 </td>
 
                 <td>
+                <div class="mc-actions">
 
-                    <a asp-action="Detalle"
-                       asp-route-id="@item.Id"
-                       class="btn btn-info btn-sm">
-                        Detalle
-                    </a>
-
-                    @if (puedeEditar)
-                    {
-                        <a asp-action="Editar"
+                        <a asp-action="Detalle"
                            asp-route-id="@item.Id"
-                           class="btn btn-warning btn-sm">
-                            Editar
+                           class="btn btn-info btn-sm">
+                            Detalle
                         </a>
-                    }
 
-                    @if (puedeCambiarEstado)
-                    {
-                        <form asp-action="CambiarEstado"
-                              method="post"
-                              class="d-inline">
+                        @if (puedeEditar)
+                        {
+                            <a asp-action="Editar"
+                               asp-route-id="@item.Id"
+                               class="btn btn-warning btn-sm">
+                                Editar
+                            </a>
+                        }
 
-                            @Html.AntiForgeryToken()
+                        @if (puedeCambiarEstado)
+                        {
+                            <form asp-action="CambiarEstado"
+                                  method="post"
+                                  class="d-inline">
 
-                            <input type="hidden"
-                                   name="id"
-                                   value="@item.Id" />
+                                @Html.AntiForgeryToken()
 
-                            <button class="btn @(item.Activo ? "btn-danger" : "btn-success") btn-sm"
-                                    onclick="return confirm('¿Está seguro que desea @(item.Activo ? "desactivar" : "activar") este proveedor?')">
+                                <input type="hidden"
+                                       name="id"
+                                       value="@item.Id" />
 
-                                @(item.Activo ? "Desactivar" : "Activar")
+                                <button class="btn @(item.Activo ? "btn-danger" : "btn-success") btn-sm"
+                                        onclick="return confirm('¿Está seguro que desea @(item.Activo ? "desactivar" : "activar") este proveedor?')">
 
-                            </button>
+                                    @(item.Activo ? "Desactivar" : "Activar")
 
-                        </form>
-                    }
+                                </button>
+
+                            </form>
+                        }
+                </div>
                 </td>
 
             </tr>

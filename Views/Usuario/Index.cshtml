@@ -49,18 +49,20 @@
             <td>@usuario.Persona.Apellido, @usuario.Persona.Nombre</td>
             <td>@(usuario.Activo ? "Activo" : "Inactivo")</td>
             <td>
-                <a asp-action="Detalle" asp-route-id="@usuario.Id" class="btn btn-info btn-sm">Detalle</a>
-                @if (puedeEditar)
-                {
-                    <a asp-action="Editar" asp-route-id="@usuario.Id" class="btn btn-warning btn-sm">Editar</a>
-                }
-                @if (puedeCambiarEstado)
-                {
-                    <form asp-action="CambiarEstado" asp-route-id="@usuario.Id" method="post" class="d-inline">
-                        @Html.AntiForgeryToken()
-                        <button type="submit" class="btn btn-secondary btn-sm">@(usuario.Activo ? "Desactivar" : "Activar")</button>
-                    </form>
-                }
+            <div class="mc-actions">
+                    <a asp-action="Detalle" asp-route-id="@usuario.Id" class="btn btn-info btn-sm">Detalle</a>
+                    @if (puedeEditar)
+                    {
+                        <a asp-action="Editar" asp-route-id="@usuario.Id" class="btn btn-warning btn-sm">Editar</a>
+                    }
+                    @if (puedeCambiarEstado)
+                    {
+                        <form asp-action="CambiarEstado" asp-route-id="@usuario.Id" method="post" class="d-inline">
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn btn-secondary btn-sm">@(usuario.Activo ? "Desactivar" : "Activar")</button>
+                        </form>
+                    }
+            </div>
             </td>
         </tr>
     }

@@ -13,16 +13,39 @@ public static class RegistroEntidadesProtegidas
         E<Persona>("Personas", "Id", "Id,Nombre,Apellido,Dni,Telefono,Email,Activo"),
         E<Rol>("Roles", "Id", "Id,Nombre,EsRolCliente,FechaCreacion,Activo"),
         E<PersonaRol>("PersonaRoles", "PersonaId,RolId", "PersonaId,RolId,FechaAlta,FechaBaja,OtorgadoPorUsuarioId"),
-        E<Factura>("Facturas", "Id", "Id,OrdenTrabajoId,PresupuestoOrigenId,PresupuestoVersionOrigenId,Estado,Total,FechaEmision,NumeroFactura,Observaciones,LinkPago,QRPago"),
+        E<Factura>("Facturas", "Id", "Id,OrdenTrabajoId,PresupuestoOrigenId,PresupuestoVersionOrigenId,Estado,Total,Subtotal,TipoDescuento,DescuentoValor,MontoDescuento,FechaEmision,NumeroFactura,Observaciones,LinkPago,QRPago"),
         E<FacturaItem>("FacturaItems", "Id", "Id,FacturaId,Descripcion,Cantidad,PrecioUnitario"),
-        E<Pago>("Pagos", "Id", "Id,FacturaId,Monto,FechaPago,MetodoPago,Estado,RegistradoPorUsuarioId"),
-        E<Repuesto>("Repuestos", "Id", "Id,SKU,Nombre,Marca,Modelo,Compatibilidad,PrecioVenta,StockActual,StockMinimo,Activo,FechaCreacion"),
+        E<Pago>("Pagos", "Id", "Id,FacturaId,Monto,PagaCon,Cambio,FechaPago,MetodoPago,Estado,RegistradoPorUsuarioId"),
+        E<Repuesto>("Repuestos", "Id", "Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockActual,StockMinimo,Activo,FechaCreacion"),
         E<LoteRepuesto>("LotesRepuesto", "Id", "Id,CodigoLote,RepuestoId,ProveedorRepuestoId,CantidadIngresada,CantidadDisponible,PrecioCompra,FechaIngreso"),
         E<MovimientoStock>("MovimientosStock", "Id", "Id,RepuestoId,ProveedorRepuestoId,Cantidad,Fecha,Tipo,RealizadoPorUsuarioId,OrdenTrabajoId,Observaciones"),
         E<MovimientoStockLote>("MovimientosStockLote", "MovimientoStockId,LoteRepuestoId", "MovimientoStockId,LoteRepuestoId,Cantidad"),
+        E<OrdenCompra>("OrdenesCompra", "Id", "Id,Numero,TipoDocumento,Estado,Fecha,ProveedorId,RegistradaPorUsuarioId,Total,Observaciones,FechaConfirmacion"),
+        E<OrdenCompraItem>("OrdenCompraItems", "Id", "Id,OrdenCompraId,RepuestoId,Cantidad,PrecioCompra,PrecioVenta"),
         E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha")
     });
     private static EntidadProtegida E<T>(string tabla, string claves, string campos) => new(typeof(T), tabla, claves.Split(','), campos.Split(','));
+
+    /// <summary>
+    /// Transicion de columnas introducida por la migracion
+    /// CategoriasComprasDescuentosYNegocio. Guarda como estaban definidas las entidades
+    /// ANTES del cambio: el DVH se calcula sobre la lista de campos, asi que sin esto no
+    /// hay forma de probar que las filas historicas no fueron adulteradas antes de
+    /// recalcular sus verificadores. No se usa en la verificacion normal.
+    /// </summary>
+    public static class TransicionCompras
+    {
+        public static readonly IReadOnlyList<EntidadProtegida> DefinicionPrevia = Array.AsReadOnly(new[]
+        {
+            E<Factura>("Facturas", "Id", "Id,OrdenTrabajoId,PresupuestoOrigenId,PresupuestoVersionOrigenId,Estado,Total,FechaEmision,NumeroFactura,Observaciones,LinkPago,QRPago"),
+            E<Pago>("Pagos", "Id", "Id,FacturaId,Monto,FechaPago,MetodoPago,Estado,RegistradoPorUsuarioId"),
+            E<Repuesto>("Repuestos", "Id", "Id,SKU,Nombre,Marca,Modelo,Compatibilidad,PrecioVenta,StockActual,StockMinimo,Activo,FechaCreacion")
+        });
+
+        /// Tablas que esta version agrega y que todavia no tienen linea base.
+        public static readonly IReadOnlyList<string> TablasNuevas =
+            Array.AsReadOnly(new[] { "OrdenCompraItems", "OrdenesCompra" });
+    }
     public static void Configurar(ModelBuilder model)
     {
         foreach (var e in Todas)

@@ -26,7 +26,7 @@ public class StockIdempotenciaTests
     [InlineData("RegistrarAjuste")]
     public void Formularios_ConservanClaveRechazadaYGeneranClavesIndependientes(string accion)
     {
-        var controller = new MecaniCar360.Controllers.StockController(null!, null!, null!, null!);
+        var controller = new MecaniCar360.Controllers.StockController(null!, null!, null!, null!, null!);
         var preparar = controller.GetType().GetMethod("PrepararClavesMovimiento", BindingFlags.Instance | BindingFlags.NonPublic)!;
         preparar.Invoke(controller, null);
         var acciones = new[] { "RegistrarIngreso", "RegistrarSalida", "RegistrarAjuste" };
@@ -151,7 +151,7 @@ public class StockIdempotenciaTests
         Assert.All(entidad.GetForeignKeys(), fk => Assert.Equal(DeleteBehavior.NoAction, fk.DeleteBehavior));
         Assert.Equal("binary(32)", entidad.FindProperty("HuellaSolicitud")!.GetColumnType());
         Assert.Null(entidad.FindProperty("DVH"));
-        Assert.Equal(12, RegistroEntidadesProtegidas.Todas.Count);
+        Assert.Equal(14, RegistroEntidadesProtegidas.Todas.Count);
         Assert.Equal(System.Data.ConnectionState.Closed, db.Database.GetDbConnection().State);
     }
 }

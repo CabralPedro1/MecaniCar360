@@ -539,10 +539,28 @@
                 Model.EstadoActual is EstadoOrden.Finalizado or EstadoOrden.Rechazado)
             {
                 <p>La orden finalizada se factura desde la última versión aprobada. La rechazada cobra solamente diagnóstico/revisión.</p>
-                <form asp-controller="Factura" asp-action="Emitir" method="post">
+                <form asp-controller="Factura" asp-action="Emitir" method="post" class="row g-2 align-items-end">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="ordenTrabajoId" value="@Model.Id" />
-                    <button type="submit" class="btn btn-success">Emitir factura</button>
+
+                    <div class="col-md-4">
+                        <label for="tipoDescuento" class="form-label">Descuento</label>
+                        <select id="tipoDescuento" name="tipoDescuento" class="form-select">
+                            <option value="0">Sin descuento</option>
+                            <option value="1">Fijo</option>
+                            <option value="2">Porcentual</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label for="descuentoValor" class="form-label">Valor</label>
+                        <input id="descuentoValor" name="descuentoValor" type="text" inputmode="decimal"
+                               value="0" class="form-control" />
+                    </div>
+
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-success w-100">Emitir factura</button>
+                    </div>
                 </form>
             }
         </div>

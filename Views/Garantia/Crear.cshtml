@@ -29,11 +29,13 @@
 <button class="btn btn-primary mb-3" type="submit">Crear garantía</button>
 </form>
 }
-@if (await Permisos.TienePermisoAsync(actor, "ORDEN_VER_DETALLE")) {
-    <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-secondary">Volver a la orden</a>
-}
-@if (await Permisos.TienePermisoAsync(actor, "GARANTIA_VER")) {
-    <a asp-action="Index" class="btn btn-outline-secondary">Ver garantías</a>
-}
+<div class="mc-actions">
+    @if (await Permisos.TienePermisoAsync(actor, "ORDEN_VER_DETALLE")) {
+        <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-secondary">Volver a la orden</a>
+    }
+    @if (await Permisos.TienePermisoAsync(actor, "GARANTIA_VER")) {
+        <a asp-action="Index" class="btn btn-outline-secondary">Ver garantías</a>
+    }
+</div>
 
 </div>

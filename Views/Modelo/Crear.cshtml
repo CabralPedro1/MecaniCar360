@@ -23,8 +23,10 @@
         </select>
         <span asp-validation-for="MarcaId" class="text-danger"></span>
     </div>
-    <button type="submit" class="btn btn-primary">Guardar</button>
-    @if (consultar) { <a asp-action="Index" class="btn btn-secondary">Volver</a> }
+    <div class="mc-actions">
+        <button type="submit" class="btn btn-primary">Guardar</button>
+        @if (consultar) { <a asp-action="Index" class="btn btn-secondary">Volver</a> }
+    </div>
 </form>
 </div>
 
