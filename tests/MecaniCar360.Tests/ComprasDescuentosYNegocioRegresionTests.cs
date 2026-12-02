@@ -16,12 +16,14 @@ namespace MecaniCar360.Tests;
 /// Regresiones de los defectos detectados en la revisión de la PR #1.
 ///
 /// La mayoría ejecuta la regla corregida (estado inicial de la factura, vuelto según el
-/// método de pago, validación de importes, stock resultante). Cuatro no pueden hacerlo
-/// porque lo que fijan es un invariante del código o del marcado, no un comportamiento:
+/// método de pago, validación de importes y de descuentos, stock resultante, vínculo
+/// proveedor-repuesto, cobro que habilita garantía). Cinco no pueden hacerlo porque lo que
+/// fijan es un invariante del código, del marcado o de un script, no un comportamiento:
 /// que no reaparezca <c>DateTime.Now</c> en las compras, que el servicio de configuración
-/// no vuelva a fijar la clave, que la confirmación siga revalidando, y que ningún
-/// formulario de importes vuelva a usar <c>input type="number"</c>. Esas van marcadas
-/// como guardas y no pretenden ser otra cosa.
+/// no vuelva a fijar la clave, que la confirmación siga revalidando, que ningún formulario
+/// de importes vuelva a usar <c>input type="number"</c>, y que la evidencia de concurrencia
+/// no vuelva a poder declarar éxito sin haber creado órdenes. Esas van marcadas como
+/// guardas y no pretenden ser otra cosa.
 /// </summary>
 public class ComprasDescuentosYNegocioRegresionTests
 {
@@ -243,6 +245,120 @@ public class ComprasDescuentosYNegocioRegresionTests
         var resultante = (long)stockResultante.Invoke(null, new object[] { stockActual, cantidades })!;
         Assert.Equal(resultanteEsperado, resultante);
         Assert.Equal(admitido, (bool)admitidoM.Invoke(null, new object[] { resultante })!);
+    }
+
+    // --- Segunda revisión: importes del circuito de facturación ---------------------
+
+    [Theory]
+    // Sin descuento normaliza a cero: lo guardado es lo aplicado, no lo que haya quedado
+    // escrito en el campo "Valor" cuando la selección lo volvió irrelevante.
+    [InlineData(TipoDescuento.SinDescuento, "0", "0")]
+    [InlineData(TipoDescuento.SinDescuento, "500", "0")]
+    [InlineData(TipoDescuento.Porcentual, "100", "100")]
+    [InlineData(TipoDescuento.Porcentual, "10.01", "10.01")]
+    [InlineData(TipoDescuento.Porcentual, "0", null)]           // no es un descuento
+    [InlineData(TipoDescuento.Porcentual, "-5", null)]
+    [InlineData(TipoDescuento.Porcentual, "100.01", null)]      // no hay más del 100 %
+    [InlineData(TipoDescuento.Porcentual, "33.333", null)]      // la columna guarda 33.33
+    [InlineData(TipoDescuento.Fijo, "1500.50", "1500.50")]
+    [InlineData(TipoDescuento.Fijo, "10.555", null)]
+    [InlineData(TipoDescuento.Fijo, "0", null)]
+    [InlineData(TipoDescuento.Fijo, "10000000000000000", null)] // no entra en decimal(18,2)
+    [InlineData((TipoDescuento)7, "10", null)]                  // fuera del enum: ni 500 ni descuento
+    public void Descuento_SeValidaRangoYPrecisionAntesDeCalcular(
+        TipoDescuento tipo, string valorTexto, string? esperadoTexto)
+    {
+        // Los decimales van como texto: un literal de xUnit llega como double.
+        var valor = decimal.Parse(valorTexto, CultureInfo.InvariantCulture);
+        var normalizar = typeof(FacturaService).GetMethod("DescuentoNormalizado",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        var obtenido = (decimal?)normalizar.Invoke(null, new object[] { tipo, valor });
+
+        if (esperadoTexto == null)
+        {
+            Assert.Null(obtenido);
+            return;
+        }
+        var esperado = decimal.Parse(esperadoTexto, CultureInfo.InvariantCulture);
+        Assert.Equal(esperado, obtenido);
+        // Y el valor que se guarda reproduce el descuento que se aplicó: es el mismo.
+        Assert.Equal(DescuentoStrategyFactory.Crear(tipo).CalcularDescuento(2000m, obtenido!.Value),
+                     DescuentoStrategyFactory.Crear(tipo).CalcularDescuento(2000m, esperado));
+    }
+
+    [Theory]
+    [InlineData("0", true)]            // no declara con cuánto abona
+    [InlineData("1500", true)]
+    [InlineData("1500.50", true)]
+    [InlineData("-1", false)]
+    [InlineData("100.001", false)]     // la columna guardaría 100.00 y el vuelto cambiaría
+    [InlineData("10000000000000000", false)]
+    public void PagaCon_SeValidaRangoYPrecision(string importeTexto, bool esperado)
+    {
+        var importe = decimal.Parse(importeTexto, CultureInfo.InvariantCulture);
+        var importeDeCaja = typeof(FacturaService).GetMethod("ImporteDeCaja",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        Assert.Equal(esperado, (bool)importeDeCaja.Invoke(null, new object[] { importe })!);
+    }
+
+    // --- Segunda revisión: garantía de una reparación bonificada al 100 % -----------
+
+    [Theory]
+    [InlineData(EstadoFactura.Pagada, "0", "0", true)]        // 100 % de descuento: corresponde
+    [InlineData(EstadoFactura.Pagada, "1000", "1000", true)]
+    [InlineData(EstadoFactura.Pagada, "1000", "400", false)]  // quedó saldo: no habilita
+    [InlineData(EstadoFactura.Emitida, "1000", "1000", false)]
+    [InlineData(EstadoFactura.Anulada, "0", "0", false)]
+    public void Garantia_NoDependeDelImporteSinoDeQueNoQuedeSaldo(
+        EstadoFactura estado, string totalTexto, string pagadoTexto, bool esperado)
+    {
+        decimal D(string t) => decimal.Parse(t, CultureInfo.InvariantCulture);
+        // Exigir Total > 0 dejaba sin garantía posible a la reparación bonificada, que se
+        // entregó con los mismos repuestos y la misma mano de obra que una cobrada.
+        var habilita = typeof(GarantiaService).GetMethod("CobroHabilitaGarantia",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+
+        Assert.Equal(esperado, (bool)habilita.Invoke(null,
+            new object[] { estado, D(totalTexto), D(pagadoTexto) })!);
+    }
+
+    // --- Segunda revisión: vínculo proveedor-repuesto dado de baja -------------------
+
+    [Fact]
+    public void ConfirmarCompra_RechazaElVinculoDesvinculadoYAdmiteElInexistente()
+    {
+        var desvinculado = typeof(OrdenCompraService).GetMethod("VinculoDesvinculado",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        ProveedorRepuesto? Primero(params ProveedorRepuesto[] v) =>
+            (ProveedorRepuesto?)desvinculado.Invoke(null, new object[] { v });
+
+        // Sin vínculos: la confirmación lo crea (primer ingreso de ese repuesto al proveedor).
+        Assert.Null(Primero());
+        Assert.Null(Primero(new ProveedorRepuesto { RepuestoId = 1, Activo = true }));
+        // Dado de baja: desvincular es una decisión comercial y la compra no la revierte.
+        var baja = Primero(new ProveedorRepuesto { RepuestoId = 1, Activo = true },
+                           new ProveedorRepuesto { RepuestoId = 2, Activo = false });
+        Assert.NotNull(baja);
+        Assert.Equal(2, baja!.RepuestoId);
+    }
+
+    // --- Segunda revisión: la evidencia de concurrencia no puede dar falso positivo ---
+
+    [Fact]
+    public void ScriptDeConcurrencia_ExigeOrdenesNuevasYRespuestasEsperadas()
+    {
+        // GUARDA DE CÓDIGO, no de comportamiento: el script corre contra la aplicación
+        // levantada. Fija que no vuelva a declarar éxito sin comprobar que se crearon
+        // órdenes, que las respuestas fueron las esperadas y que la aplicación escribe en
+        // la misma base que el script consulta.
+        var script = File.ReadAllText(RutaDelProyecto(Path.Combine("scripts", "verificar-concurrencia-compras.ps1")));
+
+        Assert.Contains("$creadas -ne $Simultaneas", script);
+        Assert.Contains("RespuestasEsperadas", script);
+        Assert.Contains("la aplicacion no escribe en la base", script);
+        Assert.DoesNotContain("$ok1 = ($r.total -eq $r.distintos)", script);
     }
 
     private static MecaniCarContext Contexto() => new(new DbContextOptionsBuilder<MecaniCarContext>()

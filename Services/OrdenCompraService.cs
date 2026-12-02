@@ -117,6 +117,16 @@ namespace MecaniCar360.Services
         private static bool StockResultanteAdmitido(long resultante) =>
             resultante >= 0 && resultante <= StockMaximoPorRepuesto;
 
+        /// Primer vínculo proveedor-repuesto dado de baja, si hay alguno; null si ninguno bloquea.
+        /// Un vínculo inexistente no bloquea: la confirmación lo crea, que es el caso del
+        /// primer ingreso de un repuesto por ese proveedor.
+        private static ProveedorRepuesto? VinculoDesvinculado(IEnumerable<ProveedorRepuesto> vinculos) =>
+            vinculos.FirstOrDefault(v => !v.Activo);
+
+        /// Nombre del repuesto de un renglón, para que el mensaje diga de cuál se trata.
+        private static string NombreDeRepuesto(OrdenCompra orden, int repuestoId) =>
+            orden.Items.FirstOrDefault(i => i.RepuestoId == repuestoId)?.Repuesto?.Nombre ?? "un renglón";
+
         /// Mismo criterio que FacturaService: positivo, acotado y con dos decimales como máximo.
         private static bool ImporteValido(decimal monto) =>
             monto > 0 && monto <= 9999999999999999.99m && decimal.Round(monto, 2) == monto;
@@ -273,11 +283,27 @@ namespace MecaniCar360.Services
                             $"por encima del máximo admitido ({StockMaximoPorRepuesto:N0}).");
                 }
 
+                // El vinculo proveedor-repuesto tambien puede haberse dado de baja entre el
+                // borrador y la confirmacion. Desvincular es una decision comercial (deja
+                // FechaBaja y saca el Principal): si la confirmacion lo reusara tal cual,
+                // la compra entraria por una relacion que el taller ya habia cerrado, y el
+                // alta por la pantalla de Stock -- el unico camino que la reactiva y lo
+                // audita -- quedaria salteado. Se verifica antes de tocar existencias.
+                var repuestosDeLaOrden = orden.Items.Select(i => i.RepuestoId).Distinct().ToList();
+                var vinculos = await _context.ProveedorRepuestos
+                    .Where(pr => pr.ProveedorId == orden.ProveedorId && repuestosDeLaOrden.Contains(pr.RepuestoId))
+                    .ToListAsync();
+
+                var desvinculado = VinculoDesvinculado(vinculos);
+                if (desvinculado != null)
+                    return ServiceResult.Error(
+                        $"La relación comercial con el proveedor para \"{NombreDeRepuesto(orden, desvinculado.RepuestoId)}\" " +
+                        "está desvinculada. Reactívela desde el repuesto antes de confirmar la compra.");
+
                 foreach (var item in orden.Items)
                 {
                     // Vínculo proveedor-repuesto: se crea o se actualiza el precio de compra vigente.
-                    var vinculo = await _context.ProveedorRepuestos
-                        .FirstOrDefaultAsync(pr => pr.ProveedorId == orden.ProveedorId && pr.RepuestoId == item.RepuestoId);
+                    var vinculo = vinculos.FirstOrDefault(v => v.RepuestoId == item.RepuestoId);
 
                     if (vinculo == null)
                     {
@@ -289,6 +315,7 @@ namespace MecaniCar360.Services
                         };
                         _context.ProveedorRepuestos.Add(vinculo);
                         await _context.SaveChangesAsync();
+                        vinculos.Add(vinculo);
                     }
                     else
                     {

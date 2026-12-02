@@ -80,6 +80,16 @@ namespace MecaniCar360.Services
         {
             if (await UsuarioAsync(usuarioId, "FACTURA_CREAR") == null)
                 return ServiceResult<Factura>.Error("No tiene permiso para emitir facturas.");
+            // El tipo llega por binding desde un desplegable: un valor fuera del enum no lo
+            // rechaza nadie y la fabrica de estrategias lo contesta con NotImplementedException,
+            // es decir un 500 en vez de un mensaje.
+            if (!Enum.IsDefined(tipoDescuento))
+                return ServiceResult<Factura>.Error("Seleccione un tipo de descuento válido.");
+            var descuento = DescuentoNormalizado(tipoDescuento, descuentoValor);
+            if (descuento == null)
+                return ServiceResult<Factura>.Error(tipoDescuento == TipoDescuento.Porcentual
+                    ? "El porcentaje de descuento debe ser mayor a cero, hasta 100 y con hasta dos decimales."
+                    : "El descuento debe ser mayor a cero y tener hasta dos decimales.");
             await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             try
             {
@@ -137,10 +147,19 @@ namespace MecaniCar360.Services
                 }
                 // Patrón Strategy: el descuento lo resuelve la estrategia elegida.
                 factura.Subtotal = factura.Total;
+                // La estrategia fija acota el descuento al subtotal, asi que un valor mayor
+                // igual produce una factura valida -- pero deja guardado un DescuentoValor que
+                // no explica el MontoDescuento aplicado. Para que el comprobante se pueda
+                // reconstruir desde lo que quedo escrito, se rechaza en vez de recortarse.
+                if (tipoDescuento == TipoDescuento.Fijo && descuento.Value > factura.Subtotal)
+                    return ServiceResult<Factura>.Error(
+                        $"El descuento fijo ({descuento.Value:N2}) supera el subtotal de la factura " +
+                        $"({factura.Subtotal:N2}). Use un descuento del 100 % para no cobrar nada.");
                 factura.TipoDescuento = tipoDescuento;
-                factura.DescuentoValor = descuentoValor;
+                // El MISMO valor normalizado calcula y se guarda.
+                factura.DescuentoValor = descuento.Value;
                 factura.MontoDescuento = DescuentoStrategyFactory.Crear(tipoDescuento)
-                    .CalcularDescuento(factura.Subtotal, descuentoValor);
+                    .CalcularDescuento(factura.Subtotal, descuento.Value);
                 factura.Total = factura.Subtotal - factura.MontoDescuento;
                 factura.Estado = EstadoInicial(factura.Total);
 
@@ -175,6 +194,12 @@ namespace MecaniCar360.Services
                 return ServiceResult<Factura>.Error("No tiene permiso para registrar pagos.");
             if (!Enum.IsDefined(metodoPago)) return ServiceResult<Factura>.Error("Método de pago inválido.");
             if (!ImporteValido(monto)) return ServiceResult<Factura>.Error("Ingrese un monto positivo con hasta dos decimales.");
+            // "Paga con" solo se comparaba contra el monto: ni rango ni precision. Un importe
+            // con mas de dos decimales se guarda redondeado por la columna decimal(18,2) --
+            // el vuelto deja de ser el calculado -- y uno fuera de rango no da un mensaje,
+            // da un desborde aritmetico de SQL Server, que llega como 500.
+            if (!ImporteDeCaja(pagaCon))
+                return ServiceResult<Factura>.Error("El importe con el que abona no puede ser negativo y admite hasta dos decimales.");
             var ordenId = await _context.Facturas.Where(f => f.Id == facturaId)
                 .Select(f => (int?)f.OrdenTrabajoId).FirstOrDefaultAsync();
             if (!ordenId.HasValue) return ServiceResult<Factura>.Error("Factura no encontrada.");
@@ -268,8 +293,29 @@ namespace MecaniCar360.Services
         private static decimal ImporteAbonado(MetodoPago metodo, decimal monto, decimal pagaCon) =>
             AdmiteVuelto(metodo) && pagaCon > 0m ? pagaCon : monto;
 
+        /// Tope de las columnas de importe: decimal(18,2). Lo que no entra ahi no lo rechaza
+        /// la base con un mensaje util: lo rechaza con un desborde aritmetico.
+        private const decimal ImporteMaximo = 9999999999999999.99m;
+
+        private static bool DosDecimales(decimal valor) => decimal.Round(valor, 2) == valor;
+
         private static bool ImporteValido(decimal monto) =>
-            monto > 0 && monto <= 9999999999999999.99m && decimal.Round(monto, 2) == monto;
+            monto > 0 && monto <= ImporteMaximo && DosDecimales(monto);
+
+        /// Importe que entrega quien paga: cero (no se declaro) o positivo, dentro de la columna.
+        private static bool ImporteDeCaja(decimal monto) =>
+            monto >= 0 && monto <= ImporteMaximo && DosDecimales(monto);
+
+        /// Valor de descuento que se usa para calcular Y para guardar; null si no es valido.
+        /// "Sin descuento" normaliza a cero: lo que queda guardado es lo que se aplico, no lo
+        /// que haya quedado escrito en un campo que la seleccion volvio irrelevante.
+        private static decimal? DescuentoNormalizado(TipoDescuento tipo, decimal valor) => tipo switch
+        {
+            TipoDescuento.SinDescuento => 0m,
+            TipoDescuento.Porcentual => valor > 0m && valor <= 100m && DosDecimales(valor) ? valor : null,
+            TipoDescuento.Fijo => valor > 0m && valor <= ImporteMaximo && DosDecimales(valor) ? valor : null,
+            _ => null
+        };
 
         private static bool Conflicto(Exception ex) =>
             ex is SqlException sql && sql.Number is 1205 or 1222 or 2601 or 2627 ||
