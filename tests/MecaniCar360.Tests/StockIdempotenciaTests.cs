@@ -151,7 +151,7 @@ public class StockIdempotenciaTests
         Assert.All(entidad.GetForeignKeys(), fk => Assert.Equal(DeleteBehavior.NoAction, fk.DeleteBehavior));
         Assert.Equal("binary(32)", entidad.FindProperty("HuellaSolicitud")!.GetColumnType());
         Assert.Null(entidad.FindProperty("DVH"));
-        Assert.Equal(14, RegistroEntidadesProtegidas.Todas.Count);
+        Assert.Equal(15, RegistroEntidadesProtegidas.Todas.Count);
         Assert.Equal(System.Data.ConnectionState.Closed, db.Database.GetDbConnection().State);
     }
 }

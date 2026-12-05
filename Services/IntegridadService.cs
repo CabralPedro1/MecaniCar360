@@ -116,6 +116,64 @@ public sealed class IntegridadService(MecaniCarContext db)
         await tx.CommitAsync(ct);
     }
 
+    // Transición exclusiva de auditoría sobre una instalación que ya completó la transición de compras.
+    public async Task TransicionarAuditoriaAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default)
+    {
+        if (!confirmarTransicion || !confirmarVentanaSinEscrituras || db.Database.CurrentTransaction != null || db.ChangeTracker.HasChanges())
+            throw new InvalidOperationException("La transicion requiere confirmacion explicita, ventana sin escrituras y contexto nuevo.");
+        await VerificarBackupAsync(archivoBackupServidor, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        await using (var cmd = AlmacenIntegridad.Comando(db, "SELECT COUNT_BIG(*) FROM dbo.DigitosVerificadoresVerticales WITH(TABLOCKX,HOLDLOCK)"))
+            if (Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) == 0)
+                throw new InvalidOperationException("No hay linea base que migrar. Una instalacion nueva usa inicializar.");
+
+        // La definición anterior no cubría los metadatos nuevos. No legitimarlos por accidente.
+        await using (var guard = AlmacenIntegridad.Comando(db, @"
+SELECT (SELECT COUNT_BIG(*) FROM dbo.SesionesAuditoria) +
+       (SELECT COUNT_BIG(*) FROM dbo.Auditorias WHERE FechaUtc IS NOT NULL OR Resultado IS NOT NULL OR SesionAuditoriaId IS NOT NULL) +
+       (SELECT COUNT_BIG(*) FROM dbo.DigitosVerificadoresVerticales WHERE NombreEntidad = 'SesionesAuditoria')"))
+            if (Convert.ToInt64(await guard.ExecuteScalarAsync(ct)) != 0)
+                throw new InvalidOperationException("Transición rechazada: existen metadatos nuevos o una transición previa. No se sobrescriben.");
+
+        var previas = RegistroEntidadesProtegidas.TransicionAuditoria.DefinicionPrevia;
+        var cambiadas = previas.Select(e => e.Tabla).ToHashSet(StringComparer.Ordinal);
+        var nuevas = RegistroEntidadesProtegidas.TransicionAuditoria.TablasNuevas.ToHashSet(StringComparer.Ordinal);
+
+        // 1. La historia tiene que estar intacta: cada entidad se verifica con la definicion
+        //    que tenia cuando se calculo su DVH. Lo unico que se tolera es que las tablas que
+        //    esta version agrega todavia no tengan DVV.
+        var comoEstaba = RegistroEntidadesProtegidas.Todas
+            .Where(e => !cambiadas.Contains(e.Tabla) && !nuevas.Contains(e.Tabla))
+            .Concat(previas)
+            .ToList();
+        var antes = await AlmacenIntegridad.VerificarAsync(db, comoEstaba, ct);
+        var bloqueantes = antes
+            .Where(e => !(nuevas.Contains(e.Entidad) && e.Tipo == "DVV_FALTANTE"))
+            .ToList();
+        if (bloqueantes.Count != 0) throw new IntegridadException(bloqueantes);
+
+        // 2. Recien ahora se recalculan los verificadores con la definicion nueva.
+        foreach (var e in RegistroEntidadesProtegidas.Todas
+                     .Where(e => cambiadas.Contains(e.Tabla) || nuevas.Contains(e.Tabla))
+                     .OrderBy(e => e.Tabla, StringComparer.Ordinal))
+        {
+            var rows = await AlmacenIntegridad.LeerAsync(db, e, ct);
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var dvh = SerializadorCanonico.Dvh(e.Tabla, rows[i].Valores);
+                if (rows[i].Dvh != dvh) await AlmacenIntegridad.GuardarDvhAsync(db, e, rows[i], dvh, ct);
+                rows[i] = rows[i] with { Dvh = dvh };
+            }
+            await AlmacenIntegridad.GuardarDvvAsync(db, e, rows, nuevas.Contains(e.Tabla), ct);
+        }
+
+        // 3. Y tiene que quedar valida con la definicion vigente, o no se confirma nada.
+        var despues = await AlmacenIntegridad.VerificarAsync(db, RegistroEntidadesProtegidas.Todas, ct);
+        if (despues.Count != 0) throw new IntegridadException(despues);
+        await tx.CommitAsync(ct);
+    }
+
     private async Task VerificarBackupAsync(string archivo, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(archivo)) throw new InvalidOperationException("Se requiere backup previo verificado.");

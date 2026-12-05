@@ -43,7 +43,7 @@ namespace MecaniCar360
             // MVC
             // =====================================
 
-            builder.Services.AddControllersWithViews();
+            builder.Services.AddControllersWithViews(options => options.ModelBinderProviders.Insert(0, new DecimalFormularioBinderProvider()));
 
             builder.Services.AddRateLimiter(options =>
             {
@@ -146,6 +146,11 @@ namespace MecaniCar360
                                 .Select(u => new { u.SecurityStamp }).SingleOrDefaultAsync();
                             var vigente = usuario != null && string.Equals(usuario.SecurityStamp, stamp, StringComparison.Ordinal);
 
+                            Guid? sesionId = null;
+                            try { sesionId = MecaniCar360.Models.SesionAuditoria.LeerId(context.Principal); }
+                            catch (UnauthorizedAccessException) { vigente = false; }
+                            vigente = vigente && sesionId.HasValue && await db.SesionesAuditoria.AsNoTracking()
+                                .AnyAsync(s => s.Id == sesionId && s.UsuarioId == usuarioId && s.CierreUtc == null);
                             if (!vigente)
                             {
                                 context.RejectPrincipal();

@@ -46,7 +46,7 @@ public class OrdenTomaAtomicidadTests
             "await using var tx =", "BeginTransactionAsync(System.Data.IsolationLevel.Serializable)",
             "FromSqlInterpolated(", "WITH (UPDLOCK, HOLDLOCK)", "ReloadAsync()",
             "if (orden == null)", "if (orden.FechaFin.HasValue)", "if (orden.MecanicoId.HasValue)",
-            "EstadoOrden.Pendiente", "orden.MecanicoId =", "_auditoria.RegistrarOperacion(\"MECANICO_ASIGNADO\"",
+            "EstadoOrden.Pendiente", "orden.MecanicoId =", "_auditoria.RegistrarOperacion(\"ORDEN_TOMADA\"",
             "await _context.SaveChangesAsync();", "await tx.CommitAsync();", "return ServiceResult.Ok(");
         Assert.Equal(1, toma.Split("SaveChangesAsync()", StringSplitOptions.None).Length - 1);
         Assert.Equal(1, toma.Split("RegistrarOperacion(", StringSplitOptions.None).Length - 1);

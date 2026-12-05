@@ -1,0 +1,13 @@
+@model MecaniCar360.Models.ViewModels.SesionAuditoriaDetalle
+@{ ViewData["Title"] = "Detalle de sesión"; }
+<div class="mc-components"><h1>Detalle de sesión</h1><partial name="~/Views/Auditoria/_Navegacion.cshtml" />
+<dl class="mc-facts"><dt>Sesión</dt><dd>@Model.Sesion.Id</dd><dt>Usuario</dt><dd>@Model.Sesion.Usuario #@Model.Sesion.UsuarioId</dd>
+<dt>Perfiles al inicio</dt><dd>@Model.Sesion.RolesInicio</dd><dt>Inicio UTC</dt><dd>@Model.Sesion.InicioUtc.ToString("dd/MM/yyyy HH:mm:ss")</dd>
+<dt>Estado</dt><dd>@Model.Sesion.Estado</dd><dt>Cierre UTC</dt><dd>@(Model.Sesion.CierreUtc?.ToString("dd/MM/yyyy HH:mm:ss") ?? "Sin cierre registrado") @Model.Sesion.MotivoCierre</dd></dl>
+<p>Cronología completa, del evento más antiguo al más reciente. No se filtran las operaciones dentro de esta sesión. @Model.Total eventos.</p>
+<partial name="~/Views/Auditoria/_Eventos.cshtml" model="Model.Eventos" />
+<nav aria-label="Páginas de la cronología">
+@if(Model.Pagina > 1){<a asp-action="Sesion" asp-route-id="@Model.Sesion.Id" asp-route-pagina="@(Model.Pagina-1)">Anterior</a>}
+<span>Página @Model.Pagina de @Model.Paginas</span>
+@if(Model.Pagina < Model.Paginas){<a asp-action="Sesion" asp-route-id="@Model.Sesion.Id" asp-route-pagina="@(Model.Pagina+1)">Siguiente</a>}
+</nav><a asp-action="Sesiones">Volver a sesiones</a></div>

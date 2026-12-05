@@ -1,4 +1,4 @@
-﻿namespace MecaniCar360.Models.ViewModels;
+namespace MecaniCar360.Models.ViewModels;
 
 public sealed class DashboardViewModel
 {
@@ -11,7 +11,6 @@ public sealed class DashboardViewModel
     public decimal FacturadoMes { get; set; }
     public decimal SaldoPendiente { get; set; }
     public List<DashboardMes> Meses { get; set; } = new();
-    public List<AuditoriaConsultaViewModel> Actividad { get; set; } = new();
     public List<DashboardAcceso> Accesos { get; set; } = new();
 }
 public sealed record DashboardMes(DateTime Mes, int Cantidad);

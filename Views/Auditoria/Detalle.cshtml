@@ -1,12 +1,15 @@
 @model MecaniCar360.Models.ViewModels.AuditoriaConsultaViewModel
 @{ ViewData["Title"] = "Detalle de auditoría"; }
 <div class="mc-components">
-<h1>Detalle de auditoría</h1>
+<h1>Detalle de auditoría</h1><partial name="~/Views/Auditoria/_Navegacion.cshtml" />
 <dl class="mc-facts">
 <dt>Evento</dt><dd>@Model.Id</dd>
-<dt>Fecha/hora registrada</dt><dd>@Model.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</dd>
+<dt>Fecha/hora registrada</dt><dd>@Model.FechaPresentacion.ToString("dd/MM/yyyy HH:mm:ss") @Model.BaseFecha</dd>
 <dt>Usuario</dt><dd>@(Model.Actor ?? "Sin actor registrado") @Model.UsuarioId</dd>
-<dt>Operación</dt><dd>@Model.Accion</dd>
+<dt>Módulo</dt><dd>@Model.Modulo</dd>
+<dt>Operación</dt><dd>@Model.Etiqueta (@Model.Accion)</dd>
+<dt>Resultado</dt><dd>@(Model.Resultado ?? "No informado (histórico)")</dd>
+<dt>Sesión</dt><dd>@if(Model.SesionAuditoriaId.HasValue){<a asp-action="Sesion" asp-route-id="@Model.SesionAuditoriaId">@Model.SesionAuditoriaId</a>}else{<span>Sin sesión registrada</span>}</dd>
 <dt>Entidad</dt><dd>@Model.Entidad #@Model.EntidadId</dd>
 <dt>Descripción</dt><dd>@(Model.Descripcion ?? "Sin descripción")</dd>
 </dl>

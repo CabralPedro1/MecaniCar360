@@ -1,30 +1,26 @@
-@model MecaniCar360.Models.ViewModels.AuditoriaPaginaViewModel
-@{ ViewData["Title"] = "Auditoría"; }
+@using MecaniCar360.Models.ViewModels
+@model AuditoriaPaginaViewModel
+@{ ViewData["Title"] = "Auditoría por operación"; }
 <div class="mc-components">
-<header class="mc-page-header"><h1>Auditoría</h1></header>
+<header class="mc-page-header"><h1>Auditoría por operación</h1></header>
+<partial name="~/Views/Auditoria/_Navegacion.cshtml" />
 <form method="get" asp-action="Index" class="row g-3 mb-3">
-    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
-    <div class="col-sm-6 col-lg-3"><label for="Desde" class="form-label">Desde</label><input id="Desde" name="Desde" type="date" value="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" class="form-control" /></div>
-    <div class="col-sm-6 col-lg-3"><label for="Hasta" class="form-label">Hasta (inclusive)</label><input id="Hasta" name="Hasta" type="date" value="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="form-control" /></div>
-    <div class="col-sm-6 col-lg-3"><label for="UsuarioId" class="form-label">ID de usuario</label><input id="UsuarioId" name="UsuarioId" type="number" min="1" value="@Model.Filtro.UsuarioId" class="form-control" /></div>
-    <div class="col-sm-6 col-lg-3"><label for="Accion" class="form-label">Operación (código exacto)</label><input id="Accion" name="Accion" maxlength="100" value="@Model.Filtro.Accion" class="form-control" placeholder="TURNO_CREADO" /></div>
-    <div class="col-12"><div class="mc-actions">
-        <button type="submit" class="btn btn-primary">Filtrar</button> <a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtros</a>
-    </div></div>
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="col-sm-6 col-lg-3"><label for="Modulo" class="form-label">Módulo</label><select id="Modulo" name="Modulo" class="form-select"><option value="">Todos</option>@foreach(var m in CatalogoAuditoria.Modulos){<option value="@m" selected="@(Model.Filtro.Modulo == m)">@m</option>}</select></div>
+<div class="col-sm-6 col-lg-3"><label for="Accion" class="form-label">Tipo de operación</label><select id="Accion" name="Accion" class="form-select"><option value="">Todas</option>@foreach(var o in CatalogoAuditoria.Operaciones){<option value="@o.Codigo" selected="@(Model.Filtro.Accion == o.Codigo)">@o.Etiqueta — @o.Codigo</option>}</select></div>
+<div class="col-sm-6 col-lg-3"><label for="UsuarioId" class="form-label">ID de usuario</label><input id="UsuarioId" name="UsuarioId" type="number" min="1" value="@Model.Filtro.UsuarioId" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="Resultado" class="form-label">Resultado</label><select id="Resultado" name="Resultado" class="form-select"><option value="">Todos, incluidos históricos</option>@foreach(var e in new[]{"Exito","Rechazado","Fallo"}){<option value="@e" selected="@(Model.Filtro.Resultado == e)">@e</option>}</select></div>
+<div class="col-sm-6 col-lg-3"><label for="Desde" class="form-label">Desde</label><input id="Desde" name="Desde" type="date" value="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="Hasta" class="form-label">Hasta (inclusive)</label><input id="Hasta" name="Hasta" type="date" value="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="Entidad" class="form-label">Entidad (nombre exacto)</label><input id="Entidad" name="Entidad" maxlength="100" value="@Model.Filtro.Entidad" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="EntidadId" class="form-label">Identificador de entidad</label><input id="EntidadId" name="EntidadId" type="number" min="1" value="@Model.Filtro.EntidadId" class="form-control" /></div>
+<div class="col-12 mc-actions"><button type="submit" class="btn btn-primary">Filtrar</button><a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtros</a></div>
 </form>
-<p>Fechas según el registro histórico local. @Model.Total eventos encontrados.</p>
-@if (ViewData.ModelState.IsValid && Model.Registros.Count == 0) { <p>No hay registros para los filtros seleccionados.</p> }
-@if (Model.Registros.Count > 0) {
-<div class="table-responsive" role="region" aria-label="Eventos de auditoría" tabindex="0"><table class="table mc-table">
-<thead><tr><th scope="col">Fecha/hora</th><th scope="col">Usuario</th><th scope="col">Operación</th><th scope="col">Entidad</th><th scope="col">Consulta</th></tr></thead>
-<tbody>@foreach (var r in Model.Registros) {
-<tr><td>@r.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@(r.Actor ?? "Sin actor registrado") @if(r.UsuarioId.HasValue) { <span>(#@r.UsuarioId)</span> }</td><td>@r.Accion</td><td>@r.Entidad #@r.EntidadId</td><td><a asp-action="Detalle" asp-route-id="@r.Id" aria-label="Ver detalle del evento @r.Id">Ver detalle</a></td></tr>
-}</tbody></table></div>
+<p>Fechas nuevas en UTC; históricos en su hora local original, sin conversión supuesta. Los filtros y el orden usan la fecha indicada en cada fila. @Model.Total eventos.</p>
+@if(ViewData.ModelState.IsValid){<partial name="~/Views/Auditoria/_Eventos.cshtml" model="Model.Registros" />}
 <nav aria-label="Páginas de auditoría">
-    @if (Model.Filtro.Pagina > 1) { <a asp-action="Index" asp-route-Pagina="@(Model.Filtro.Pagina - 1)" asp-route-Desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" asp-route-UsuarioId="@Model.Filtro.UsuarioId" asp-route-Accion="@Model.Filtro.Accion">Anterior</a> }
-    <span>Página @Model.Filtro.Pagina de @Model.Paginas</span>
-    @if (Model.Filtro.Pagina < Model.Paginas) { <a asp-action="Index" asp-route-Pagina="@(Model.Filtro.Pagina + 1)" asp-route-Desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-Hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" asp-route-UsuarioId="@Model.Filtro.UsuarioId" asp-route-Accion="@Model.Filtro.Accion">Siguiente</a> }
-</nav>
-}
-<a asp-controller="Account" asp-action="Inicio">Volver al inicio</a>
+@if(Model.Filtro.Pagina > 1){<a asp-action="Index" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina - 1)">Anterior</a>}
+<span>Página @Model.Filtro.Pagina de @Model.Paginas</span>
+@if(Model.Filtro.Pagina < Model.Paginas){<a asp-action="Index" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina + 1)">Siguiente</a>}
+</nav><a asp-controller="Account" asp-action="Inicio">Volver al inicio</a>
 </div>

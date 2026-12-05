@@ -61,7 +61,7 @@ public sealed class RecepcionAgendaService(MecaniCarContext db, PermisoService p
                 turno.Estado = EstadoTurno.ClienteAusente;
                 db.TurnoEstados.Add(new TurnoEstadoHistorial { TurnoId = id, Estado = EstadoTurno.ClienteAusente,
                     FechaCambio = ahora, UsuarioId = null, Observaciones = "Ausencia automática por vencimiento de tolerancia." });
-                db.Auditorias.Add(new Auditoria { Accion = "CLIENTE_AUSENTE_AUTOMATICO", Entidad = "Turno", EntidadId = id,
+                db.Auditorias.Add(new Auditoria { Accion = "CLIENTE_AUSENTE_AUTOMATICO", FechaUtc = DateTime.UtcNow, Resultado = "Exito", Entidad = "Turno", EntidadId = id,
                     UsuarioId = null, Fecha = ahora, Descripcion = "Sistema: venció la tolerancia sin recepción." });
                 cantidad++;
             }

@@ -12,6 +12,13 @@ public sealed class AuditoriaConsultaViewModel
     public string Entidad { get; set; } = "";
     public int? EntidadId { get; set; }
     public string? Descripcion { get; set; }
+    public Guid? SesionAuditoriaId { get; set; }
+    public DateTime? FechaUtc { get; set; }
+    public string? Resultado { get; set; }
+    public DateTime FechaPresentacion => FechaUtc ?? Fecha;
+    public string BaseFecha => FechaUtc.HasValue ? "UTC" : "local histórica";
+    public string Modulo => CatalogoAuditoria.Describir(Accion).Modulo;
+    public string Etiqueta => CatalogoAuditoria.Describir(Accion).Etiqueta;
 }
 
 public sealed class CalificacionViewModel
@@ -27,7 +34,17 @@ public sealed class AuditoriaFiltroViewModel : IValidatableObject
     [DataType(DataType.Date)] public DateTime? Hasta { get; set; }
     [Range(1, int.MaxValue)] public int? UsuarioId { get; set; }
     [StringLength(100)] public string? Accion { get; set; }
+    [StringLength(40)] public string? Modulo { get; set; }
+    [StringLength(100)] public string? Entidad { get; set; }
+    [Range(1, int.MaxValue)] public int? EntidadId { get; set; }
+    [RegularExpression("Exito|Rechazado|Fallo")] public string? Resultado { get; set; }
     public int Pagina { get; set; } = 1;
+    public Dictionary<string, string> Rutas(int pagina) => new()
+    {
+        ["Pagina"] = pagina.ToString(), ["Desde"] = Desde?.ToString("yyyy-MM-dd") ?? "", ["Hasta"] = Hasta?.ToString("yyyy-MM-dd") ?? "",
+        ["UsuarioId"] = UsuarioId?.ToString() ?? "", ["Accion"] = Accion ?? "", ["Modulo"] = Modulo ?? "",
+        ["Entidad"] = Entidad ?? "", ["EntidadId"] = EntidadId?.ToString() ?? "", ["Resultado"] = Resultado ?? ""
+    };
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {
         if (Desde?.Date > Hasta?.Date)

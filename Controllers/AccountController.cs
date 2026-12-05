@@ -66,6 +66,13 @@ namespace MecaniCar360.Controllers
 
             var identity = _accountService.CrearIdentity(resultado);
             var principal = new ClaimsPrincipal(identity);
+            var sesionId = await _auditoria.IniciarSesionAuditadaAsync(principal);
+            if (!sesionId.HasValue)
+            {
+                ViewBag.Error = "El inicio de sesión no está disponible. Intente más tarde.";
+                return View();
+            }
+            identity.AddClaim(new Claim(MecaniCar360.Models.SesionAuditoria.Claim, sesionId.Value.ToString("N")));
 
             await HttpContext.SignInAsync(
                 CookieAuthenticationDefaults.AuthenticationScheme,
@@ -73,7 +80,6 @@ namespace MecaniCar360.Controllers
 
             HttpContext.User = principal;
             _sessionManager.IniciarSesion();
-            await _auditoria.RegistrarLoginExitosoAsync();
 
             if (resultado.Usuario!.PrimerLogin)
                 return RedirectToAction(nameof(CompletarDatos));
@@ -197,6 +203,9 @@ namespace MecaniCar360.Controllers
 
         private async Task RenovarSesionAsync(ClaimsIdentity identity)
         {
+            // Primer ingreso/cambio de contraseña renuevan stamp, pero no inventan otra sesión.
+            var id = MecaniCar360.Models.SesionAuditoria.LeerId(User);
+            if (id.HasValue) identity.AddClaim(new Claim(MecaniCar360.Models.SesionAuditoria.Claim, id.Value.ToString("N")));
             var principal = new ClaimsPrincipal(identity);
             await HttpContext.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme, principal);
             HttpContext.User = principal;

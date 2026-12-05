@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 
 namespace MecaniCar360.Models
 {
@@ -23,5 +23,10 @@ namespace MecaniCar360.Models
         public string? Descripcion { get; set; }
 
         public DateTime Fecha { get; set; } = DateTime.Now;
+        // NULL identifica los registros históricos; no se reconstruyen sesiones ni fechas.
+        public DateTime? FechaUtc { get; set; }
+        [MaxLength(24)] public string? Resultado { get; set; }
+        public Guid? SesionAuditoriaId { get; set; }
+        public SesionAuditoria? SesionAuditoria { get; set; }
     }
 }
