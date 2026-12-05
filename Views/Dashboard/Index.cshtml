@@ -1,4 +1,4 @@
-﻿@model MecaniCar360.Models.ViewModels.DashboardViewModel
+@model MecaniCar360.Models.ViewModels.DashboardViewModel
 @using System.Globalization
 @{
     ViewData["Title"] = "Dashboard administrativo";
@@ -46,17 +46,6 @@
 <tbody><tr>@foreach (var m in Model.Meses) { <td>@m.Cantidad</td> }</tr></tbody>
 </table></div>
 </div></section>
-<section class="mb-4">
-<h2 class="h4">Actividad reciente</h2>
-@if (Model.Actividad.Count == 0) { <p>No hay actividad disponible para mostrar.</p> }
-else {
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Fecha</th><th scope="col">Actor</th><th scope="col">Acción</th><th scope="col">Recurso</th></tr></thead><tbody>
-@foreach (var a in Model.Actividad) {
-<tr><td>@a.Fecha.ToString("dd/MM/yyyy HH:mm")</td><td>@(a.Actor ?? "Sin actor registrado")</td><td>@a.Accion</td><td>@a.Entidad #@a.EntidadId</td></tr>
-}
-</tbody></table></div>
-}
-</section>
 <section><h2 class="h4">Accesos rápidos</h2><div class="mc-actions">
 @foreach (var a in Model.Accesos) { <a class="btn btn-outline-primary" asp-controller="@a.Controller" asp-action="@a.Action">@a.Nombre</a> }
 </div></section>

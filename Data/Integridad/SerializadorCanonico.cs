@@ -13,6 +13,7 @@ public static class SerializadorCanonico
         var texto = valor switch
         {
             string s => s,
+            Guid g => g.ToString("N"),
             bool b => b ? "1" : "0",
             decimal d => (d == 0 ? 0m : d).ToString("0.00", Cultura),
             DateTime d => d.ToString("yyyy-MM-ddTHH:mm:ss.fffffff", Cultura),
@@ -26,7 +27,7 @@ public static class SerializadorCanonico
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             "MC360|DVH|1|" + Token(entidad) + "|" + string.Join("|", valores.Select(Token)))));
 
-    // Rows MUST arrive in numeric SQL primary-key order. Compound key is a framed token per component.
+    // Rows MUST arrive in SQL primary-key order (including uniqueidentifier). Compound key is a framed token per component.
     public static string Dvv(string entidad, long cantidad, IEnumerable<(object?[] Claves, string? Dvh)> filas)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

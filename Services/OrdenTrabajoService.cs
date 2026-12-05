@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Data;
+using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
@@ -457,7 +457,7 @@ namespace MecaniCar360.Services
             orden.MecanicoId =
                 mecanicoId;
 
-            _auditoria.RegistrarOperacion("MECANICO_ASIGNADO", "OrdenTrabajo", orden.Id, usuarioSolicitanteId, $"Mecánico #{orden.MecanicoId}.");
+            _auditoria.RegistrarOperacion("ORDEN_TOMADA", "OrdenTrabajo", orden.Id, usuarioSolicitanteId, $"Mecánico #{orden.MecanicoId}.");
             await _context.SaveChangesAsync();
 
             await tx.CommitAsync();

@@ -53,7 +53,7 @@ public static class E2ESafeCopy
         while(!String.IsNullOrEmpty(current)) {
             uint tag=Tag(current);
             if(tag!=0 && (!allowCloud || !AllowedTag(tag)))throw Rejected(root,current,tag);
-            current=Path.GetDirectoryName(current);
+            var next=Path.GetDirectoryName(current); if(String.IsNullOrEmpty(next))break; current=next;
         }
         using(var h=Open(path,0,7,0x02000000))
             if(!Final(h).Equals(path,StringComparison.OrdinalIgnoreCase))
@@ -76,7 +76,7 @@ public static class E2ESafeCopy
     }
     public static void Copy(string root,string source,string destination) {
         Validate(root,source,true);
-        string parent=Path.GetDirectoryName(Path.GetFullPath(destination));
+        var parent=Path.GetDirectoryName(Path.GetFullPath(destination)); if(String.IsNullOrEmpty(parent))throw new ArgumentException("Destino sin directorio padre.","destination");
         // Caller creates only new destination directories; no reparse points allowed there.
         Validate(parent,parent,false);
         using(var h=Open(source,0x80000000,1,0)) {

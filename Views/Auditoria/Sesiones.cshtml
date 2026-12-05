@@ -1,0 +1,25 @@
+@using MecaniCar360.Models.ViewModels
+@model SesionesAuditoriaPagina
+@{ ViewData["Title"] = "Auditoría por sesión"; }
+<div class="mc-components"><header class="mc-page-header"><h1>Auditoría por sesión</h1></header>
+<partial name="~/Views/Auditoria/_Navegacion.cshtml" />
+<form method="get" asp-action="Sesiones" class="row g-3 mb-3">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="col-sm-6 col-lg-3"><label for="UsuarioId" class="form-label">ID de usuario</label><input id="UsuarioId" name="UsuarioId" type="number" min="1" value="@Model.Filtro.UsuarioId" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="Desde" class="form-label">Inicio desde (UTC)</label><input id="Desde" name="Desde" type="date" value="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="Hasta" class="form-label">Inicio hasta (UTC, inclusive)</label><input id="Hasta" name="Hasta" type="date" value="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="Estado" class="form-label">Estado</label><select id="Estado" name="Estado" class="form-select"><option value="">Todos</option><option value="SinCierre" selected="@(Model.Filtro.Estado == "SinCierre")">Sin cierre registrado</option><option value="Cerrada" selected="@(Model.Filtro.Estado == "Cerrada")">Cierre registrado</option></select></div>
+<div class="col-sm-6"><label for="Accion" class="form-label">Contiene la operación</label><select id="Accion" name="Accion" class="form-select"><option value="">Cualquiera</option>@foreach(var o in CatalogoAuditoria.Operaciones){<option value="@o.Codigo" selected="@(Model.Filtro.Accion == o.Codigo)">@o.Etiqueta</option>}</select></div>
+<div class="col-12 mc-actions"><button type="submit" class="btn btn-primary">Filtrar</button><a asp-action="Sesiones" class="btn btn-outline-secondary">Limpiar filtros</a></div>
+</form>
+<p>Una sesión sin cierre no demuestra presencia en tiempo real. El filtro encuentra sesiones con al menos un evento coincidente; su detalle muestra la cronología completa.</p>
+@if(Model.Sesiones.Count == 0 && ViewData.ModelState.IsValid){<p>No hay sesiones para los filtros seleccionados. Los eventos históricos sin sesión siguen en Por operación.</p>}
+@if(Model.Sesiones.Count > 0){
+<div class="table-responsive" role="region" aria-label="Sesiones de auditoría" tabindex="0"><table class="table mc-table"><thead><tr><th scope="col">Usuario</th><th scope="col">Perfiles al inicio</th><th scope="col">Inicio UTC</th><th scope="col">Cierre UTC</th><th scope="col">Estado</th><th scope="col">Consulta</th></tr></thead><tbody>
+@foreach(var s in Model.Sesiones){<tr><td>@s.Usuario #@s.UsuarioId</td><td>@s.RolesInicio</td><td>@s.InicioUtc.ToString("dd/MM/yyyy HH:mm:ss")</td><td>@(s.CierreUtc?.ToString("dd/MM/yyyy HH:mm:ss") ?? "—")</td><td>@s.Estado</td><td><a asp-action="Sesion" asp-route-id="@s.Id">Ver sesión</a></td></tr>}
+</tbody></table></div>}
+<nav aria-label="Páginas de sesiones">
+@if(Model.Filtro.Pagina > 1){<a asp-action="Sesiones" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina - 1)">Anterior</a>}
+<span>Página @Model.Filtro.Pagina de @Model.Paginas</span>
+@if(Model.Filtro.Pagina < Model.Paginas){<a asp-action="Sesiones" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina + 1)">Siguiente</a>}
+</nav><a asp-controller="Account" asp-action="Inicio">Volver al inicio</a></div>

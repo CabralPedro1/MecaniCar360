@@ -83,7 +83,7 @@ public class CatalogosExcepcionesTests
         Assert.All(entidad.GetForeignKeys(), fk => Assert.Equal(DeleteBehavior.Restrict, fk.DeleteBehavior));
         Assert.Null(entidad.FindProperty("DVH"));
         Assert.DoesNotContain(RegistroEntidadesProtegidas.Todas, e => e.Tipo == typeof(RepuestoModeloCompatible));
-        Assert.Equal(14, RegistroEntidadesProtegidas.Todas.Count);
+        Assert.Equal(15, RegistroEntidadesProtegidas.Todas.Count);
         Assert.Equal("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockActual,StockMinimo,Activo,FechaCreacion", string.Join(",", RegistroEntidadesProtegidas.Todas.Single(e => e.Tipo == typeof(Repuesto)).Campos));
         var sql = Filtrar(db.Repuestos, db.RepuestoModelosCompatibles, 2).ToQueryString();
         Assert.Contains("EXISTS", sql); Assert.Contains("ModeloId", sql);

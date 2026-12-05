@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
@@ -165,11 +165,15 @@ namespace MecaniCar360.Services
                 if (!Editable(orden)) return ErrorEstado();
                 var presupuesto = await PresupuestoEditableAsync(presupuestoId);
                 if (presupuesto == null || !Enum.IsDefined(presupuesto.Estado)) return ErrorEstado();
+                var totalAntes = presupuesto.Total;
+                var itemsAntes = presupuesto.Items.Count;
                 var resultado = await editar(presupuesto);
                 if (!resultado.Exitoso) return ServiceResult<PresupuestoOperacion>.Error(resultado.Mensaje);
                 presupuesto.Total = presupuesto.CalcularTotal();
                 presupuesto.Estado = EstadoPresupuesto.Modificado;
                 presupuesto.FechaUltimaModificacion = DateTime.Now;
+                _auditoria.RegistrarOperacion("PRESUPUESTO_MODIFICADO", "Presupuesto", presupuesto.Id, usuarioId,
+                    FormattableString.Invariant($"Ítems: {itemsAntes} -> {presupuesto.Items.Count}; total: {totalAntes:0.00} -> {presupuesto.Total:0.00}."));
                 return ServiceResult<PresupuestoOperacion>.Ok(new PresupuestoOperacion(orden.Id), "Borrador actualizado. Debe enviarse para una nueva decisión.");
             });
         }

@@ -161,6 +161,7 @@ namespace MecaniCar360.Data
         // =============================
 
         public DbSet<Auditoria> Auditorias { get; set; }
+        public DbSet<SesionAuditoria> SesionesAuditoria { get; set; }
         public DbSet<Notificacion> Notificaciones { get; set; }
 
         // =============================
@@ -174,6 +175,26 @@ namespace MecaniCar360.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            // Tipos monetarios históricos explícitos, sin reducir rango ni escala.
+            // DescuentoValor admite porcentaje o importe fijo: conserva el rango monetario.
+            modelBuilder.Entity<Factura>().Property(x => x.Total).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Factura>().Property(x => x.Subtotal).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Factura>().Property(x => x.DescuentoValor).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Factura>().Property(x => x.MontoDescuento).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<FacturaItem>().Property(x => x.PrecioUnitario).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<OrdenCompra>().Property(x => x.Total).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<OrdenCompraItem>().Property(x => x.PrecioCompra).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<OrdenCompraItem>().Property(x => x.PrecioVenta).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<OrdenTrabajo>().Property(x => x.CostoDiagnostico).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Pago>().Property(x => x.Monto).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Pago>().Property(x => x.PagaCon).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Pago>().Property(x => x.Cambio).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Presupuesto>().Property(x => x.Total).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<PresupuestoItem>().Property(x => x.PrecioUnitario).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<PresupuestoHistorial>().Property(x => x.TotalAnterior).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Repuesto>().Property(x => x.PrecioVenta).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<ProveedorRepuesto>().Property(x => x.PrecioCompraActual).HasColumnType("decimal(18,2)");
+
             modelBuilder.Entity<OperacionStockIdempotente>(e =>
             {
                 e.ToTable("OperacionesStockIdempotentes", t =>
@@ -963,6 +984,29 @@ namespace MecaniCar360.Data
             });
 
             modelBuilder.Entity<Auditoria>().HasIndex(a => a.Fecha);
+            modelBuilder.Entity<SesionAuditoria>(e =>
+            {
+                e.HasKey(s => s.Id);
+                e.Property(s => s.Id).ValueGeneratedNever();
+                e.HasAlternateKey(s => new { s.Id, s.UsuarioId });
+                e.HasOne(s => s.Usuario).WithMany().HasForeignKey(s => s.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(s => new { s.UsuarioId, s.InicioUtc });
+                e.ToTable("SesionesAuditoria", t => t.HasCheckConstraint("CK_SesionesAuditoria_Cierre",
+                    "([CierreUtc] IS NULL AND [MotivoCierre] IS NULL) OR ([CierreUtc] IS NOT NULL AND [CierreUtc] >= [InicioUtc] AND [MotivoCierre] IS NOT NULL)"));
+            });
+            modelBuilder.Entity<Auditoria>(e =>
+            {
+                e.HasOne(a => a.SesionAuditoria).WithMany(s => s.Eventos)
+                    .HasForeignKey(a => new { a.SesionAuditoriaId, a.UsuarioId })
+                    .HasPrincipalKey(s => new { s.Id, s.UsuarioId }).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(a => new { a.SesionAuditoriaId, a.FechaUtc, a.Id });
+                e.HasIndex(a => new { a.Accion, a.FechaUtc, a.Id });
+                e.ToTable("Auditorias", t =>
+                {
+                    t.HasCheckConstraint("CK_Auditorias_Sesion", "[SesionAuditoriaId] IS NULL OR ([UsuarioId] IS NOT NULL AND [FechaUtc] IS NOT NULL)");
+                    t.HasCheckConstraint("CK_Auditorias_Resultado", "[Resultado] IS NULL OR [Resultado] IN ('Exito','Rechazado','Fallo')");
+                });
+            });
 
 
             // =============================

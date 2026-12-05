@@ -166,7 +166,7 @@ namespace MecaniCar360.Services
                 _context.Facturas.Add(factura);
                 await _context.SaveChangesAsync();
                 await _notificaciones.ClienteAsync(orden.Id, "Factura emitida", TipoRecursoNotificacion.FacturaPropia, factura.Id);
-                _auditoria.RegistrarOperacion("FACTURA_EMITIDA", "Factura", factura.Id, usuarioId, $"Orden #{orden.Id}; factura #{factura.Id}.");
+                _auditoria.RegistrarOperacion("FACTURA_EMITIDA", "Factura", factura.Id, usuarioId, ResumenEconomico(factura));
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
                 return ServiceResult<Factura>.Ok(factura, factura.Total <= 0m
@@ -320,5 +320,7 @@ namespace MecaniCar360.Services
         private static bool Conflicto(Exception ex) =>
             ex is SqlException sql && sql.Number is 1205 or 1222 or 2601 or 2627 ||
             ex.InnerException != null && Conflicto(ex.InnerException);
+        internal static string ResumenEconomico(Factura factura) => FormattableString.Invariant(
+            $"Factura #{factura.Id}; subtotal: {factura.Subtotal:0.00}; descuento {factura.TipoDescuento}: {factura.DescuentoValor:0.00}; descontado: {factura.MontoDescuento:0.00}; total: {factura.Total:0.00}.");
     }
 }

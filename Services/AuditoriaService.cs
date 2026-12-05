@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MecaniCar360.Services
 {
-    public sealed class AuditoriaService
+    public sealed partial class AuditoriaService
     {
         private readonly MecaniCarContext _context;
         private readonly IHttpContextAccessor _accessor;
@@ -33,6 +33,7 @@ namespace MecaniCar360.Services
                 throw new UnauthorizedAccessException("La identidad de auditoría no coincide con el solicitante.");
 
             var registro = Crear(accion, entidad, entidadId, actor, descripcion);
+            registro.SesionAuditoriaId = SesionAuditoria.LeerId(_accessor.HttpContext?.User);
             _context.Auditorias.Add(registro);
             return registro;
         }
@@ -56,7 +57,7 @@ namespace MecaniCar360.Services
         public Task RegistrarLoginFallidoAsync() => RegistrarSesionAsync("LOGIN_FALLIDO", null);
         public Task RegistrarLoginGoogleFallidoAsync() => RegistrarSesionAsync("LOGIN_GOOGLE_FALLIDO", null);
         public Task RegistrarVinculacionGoogleRechazadaAsync() => RegistrarSesionAsync("GOOGLE_VINCULACION_RECHAZADA", ObtenerActor());
-        public Task RegistrarLogoutAsync() => RegistrarSesionAsync("LOGOUT", ObtenerActor());
+        public Task RegistrarLogoutAsync() => CerrarSesionAuditadaAsync();
 
         private int? ObtenerActor()
         {
@@ -101,17 +102,25 @@ namespace MecaniCar360.Services
 
         internal static IQueryable<Auditoria> Filtrar(IQueryable<Auditoria> query, Models.ViewModels.AuditoriaFiltroViewModel filtro)
         {
-            if (filtro.Desde.HasValue) { var desde = filtro.Desde.Value.Date; query = query.Where(a => a.Fecha >= desde); }
+            if (filtro.Desde.HasValue) { var desde = filtro.Desde.Value.Date; query = query.Where(a => (a.FechaUtc ?? a.Fecha) >= desde); }
             if (filtro.Hasta.HasValue && filtro.Hasta.Value.Date < DateTime.MaxValue.Date)
-            { var fin = filtro.Hasta.Value.Date.AddDays(1); query = query.Where(a => a.Fecha < fin); }
+            { var fin = filtro.Hasta.Value.Date.AddDays(1); query = query.Where(a => (a.FechaUtc ?? a.Fecha) < fin); }
             if (filtro.UsuarioId.HasValue) query = query.Where(a => a.UsuarioId == filtro.UsuarioId);
             if (!string.IsNullOrWhiteSpace(filtro.Accion))
             { var accion = filtro.Accion.Trim(); query = query.Where(a => a.Accion == accion); }
+            if (!string.IsNullOrWhiteSpace(filtro.Modulo))
+            {
+                var codigos = Models.ViewModels.CatalogoAuditoria.Codigos(filtro.Modulo);
+                query = query.Where(a => codigos.Contains(a.Accion));
+            }
+            if (!string.IsNullOrWhiteSpace(filtro.Entidad)) query = query.Where(a => a.Entidad == filtro.Entidad);
+            if (filtro.EntidadId.HasValue) query = query.Where(a => a.EntidadId == filtro.EntidadId);
+            if (!string.IsNullOrWhiteSpace(filtro.Resultado)) query = query.Where(a => a.Resultado == filtro.Resultado);
             return query;
         }
 
         internal static IQueryable<Auditoria> Paginar(IQueryable<Auditoria> query, int pagina) =>
-            query.OrderByDescending(a => a.Fecha).ThenByDescending(a => a.Id)
+            query.OrderByDescending(a => a.FechaUtc ?? a.Fecha).ThenByDescending(a => a.Id)
                 .Skip((pagina - 1) * Models.ViewModels.AuditoriaPaginaViewModel.TamanoPagina)
                 .Take(Models.ViewModels.AuditoriaPaginaViewModel.TamanoPagina);
 
@@ -120,7 +129,8 @@ namespace MecaniCar360.Services
             {
                 Id = a.Id, UsuarioId = a.UsuarioId, Fecha = a.Fecha,
                 Actor = a.Usuario == null ? null : a.Usuario.Username,
-                Accion = a.Accion, Entidad = a.Entidad, EntidadId = a.EntidadId, Descripcion = a.Descripcion
+                Accion = a.Accion, Entidad = a.Entidad, EntidadId = a.EntidadId, Descripcion = a.Descripcion,
+                SesionAuditoriaId = a.SesionAuditoriaId, FechaUtc = a.FechaUtc, Resultado = a.Resultado
             });
 
         public async Task<Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaConsultaViewModel>> DetalleAsync(int usuarioId, int id)
@@ -199,10 +209,13 @@ namespace MecaniCar360.Services
                 string.IsNullOrWhiteSpace(entidad) || entidad.Length > 100 ||
                 descripcion?.Length > 2000)
                 throw new ArgumentException("Datos de auditoría inválidos.");
+            var utc = DateTime.UtcNow;
             return new Auditoria
             {
                 UsuarioId = actor, Accion = accion, Entidad = entidad,
-                EntidadId = entidadId, Descripcion = descripcion, Fecha = DateTime.Now
+                EntidadId = entidadId, Descripcion = descripcion, Fecha = utc.ToLocalTime(), FechaUtc = utc,
+                Resultado = accion is "LOGIN_FALLIDO" or "LOGIN_GOOGLE_FALLIDO" or "GOOGLE_VINCULACION_RECHAZADA"
+                    ? "Rechazado" : accion.EndsWith("ENVIO_FALLIDO", StringComparison.Ordinal) ? "Fallo" : "Exito"
             };
         }
     }

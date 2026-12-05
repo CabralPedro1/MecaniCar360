@@ -134,7 +134,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 | CU-057 | Calificar trabajo recibido | Postventa | I |
 | CU-058 | Consultar resumen de actividad por perfil | Consulta transversal y supervisión | I |
 | CU-059 | Gestionar bandeja de notificaciones | Consulta transversal y supervisión | I |
-| CU-060 | Consultar auditoría | Consulta transversal y supervisión | I |
+| CU-060 | Consultar auditoría | Consulta transversal y supervisión | I; aceptación específica aprobada 05/12/2026 |
 | CU-061 | Obtener reportes de gestión | Consulta transversal y supervisión | I |
 | CU-062 | Respaldar base y evidencias | Operación técnica | I |
 | CU-063 | Restaurar base y evidencias | Operación técnica | I |
@@ -941,15 +941,15 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Actor principal:** ADMIN. **Secundarios:** —.
 - **Objetivo:** Examinar eventos de actividad mediante filtros.
 - **Precondiciones:** Patente de auditoría.
-- **Flujo principal:** Abrir `/Auditoria/Index`; filtrar por fechas inclusivas, ID de usuario y código exacto de operación; recorrer páginas de 25 eventos ordenados por fecha/ID descendentes; abrir `/Auditoria/Detalle/{id}`.
+- **Flujo principal:** Abrir `/Auditoria/Index` (Por operación); combinar módulo, tipo de operación, usuario, fechas, entidad/ID y resultado; recorrer páginas de 25 eventos con filtros conservados y fecha/ID descendentes; abrir `/Auditoria/Detalle/{id}`. En `/Auditoria/Sesiones`, filtrar usuario, fechas UTC, estado y operación contenida; `/Auditoria/Sesion/{id}` muestra la cronología completa, paginada de forma ascendente. Los eventos históricos no reciben sesiones ni resultados inventados. Ver [persistencia, transición y cierre validado](auditoria-sesiones.md).
 - **Alternativas relevantes:** Filtro inválido o sin coincidencias: resultado controlado; no exponer secretos.
 - **Postcondiciones:** Eventos consultados sin alteración del registro.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: AD05.
-- **Implementación:** AuditoriaController.Index/Detalle; AuditoriaService.
-- **Vistas/interfaz:** Auditoria/Index y Auditoria/Detalle.
-- **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
+- **Implementación:** AuditoriaController.Index/Detalle/Sesiones/Sesion; AuditoriaService.
+- **Vistas/interfaz:** Auditoria/Index, Detalle, Sesiones y Sesion.
+- **Estado:** implementado y validado para el alcance de auditoría por sesión y operación; cierre del 05/12/2026 documentado en [auditoría](auditoria-sesiones.md).
 
-Nota de implementación: las fechas conservan la convención histórica local. La consulta y el detalle exigen AUDITORIA_VER en controlador y servicio, no permiten editar/eliminar eventos. La aceptación real en navegador continúa pendiente.
+Nota de implementación: las fechas conservan la convención histórica local. La consulta y el detalle exigen AUDITORIA_VER en controlador y servicio, no permiten editar/eliminar eventos. La aceptación específica en Chromium se completó el 05/12/2026; véase el registro de cierre en auditoria-sesiones.md.
 
 #### CU-061 — Obtener reportes de gestión
 
