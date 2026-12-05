@@ -54,6 +54,12 @@ namespace MecaniCar360.Controllers
         [Permiso("COMPRA_CREAR")]
         public async Task<IActionResult> Crear(int proveedorId, TipoDocumentoCompra tipoDocumento, string? observaciones)
         {
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = "Los datos de la compra no son válidos.";
+                ViewBag.Proveedores = await _service.ProveedoresActivosAsync();
+                return View();
+            }
             var resultado = await _service.CrearAsync(proveedorId, tipoDocumento, observaciones, SolicitanteId());
             if (!resultado.Exitoso)
             {
@@ -68,9 +74,14 @@ namespace MecaniCar360.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Permiso("COMPRA_CREAR")]
-        public async Task<IActionResult> AgregarItem(int id, int repuestoId, int cantidad, decimal precioCompra, decimal precioVenta)
+        public async Task<IActionResult> AgregarItem(int id, int repuestoId, int cantidad, decimal precioCompra, decimal? precioVenta)
         {
-            var resultado = await _service.AgregarItemAsync(id, repuestoId, cantidad, precioCompra, precioVenta, SolicitanteId());
+            if (!ModelState.IsValid)
+            {
+                TempData["Error"] = "Los datos del ítem no son válidos. Revise cantidades e importes.";
+                return RedirectToAction(nameof(Detalle), new { id });
+            }
+            var resultado = await _service.AgregarItemAsync(id, repuestoId, cantidad, precioCompra, precioVenta ?? 0m, SolicitanteId());
             TempData[resultado.Exitoso ? "Ok" : "Error"] = resultado.Mensaje;
             return RedirectToAction(nameof(Detalle), new { id });
         }

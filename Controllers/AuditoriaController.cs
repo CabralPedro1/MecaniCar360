@@ -33,4 +33,26 @@ public sealed class AuditoriaController(AuditoriaService auditoria) : Controller
         if (!r.Exitoso) return Forbid();
         return r.Data == null ? NotFound() : View(r.Data);
     }
+
+    [HttpGet, Permiso("AUDITORIA_VER")]
+    public async Task<IActionResult> Sesiones([FromQuery] SesionAuditoriaFiltro filtro)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor)) return Forbid();
+        var r = await auditoria.SesionesAsync(actor, filtro);
+        if (!r.Exitoso && r.Mensaje == "Acceso denegado.") return Forbid();
+        if (!ModelState.IsValid || !r.Exitoso)
+        {
+            if (ModelState.IsValid) ModelState.AddModelError("", r.Mensaje);
+            return View(new SesionesAuditoriaPagina { Filtro = filtro });
+        }
+        return View(r.Data);
+    }
+    [HttpGet, Permiso("AUDITORIA_VER")]
+    public async Task<IActionResult> Sesion(Guid id, int pagina = 1)
+    {
+        if (!int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor)) return Forbid();
+        var r = await auditoria.SesionAsync(actor, id, pagina);
+        if (!r.Exitoso) return Forbid();
+        return r.Data == null ? NotFound() : View(r.Data);
+    }
 }

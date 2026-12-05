@@ -5,9 +5,9 @@ using Microsoft.Extensions.Configuration;
 
 var comando = args.FirstOrDefault();
 string? Valor(string clave) { var i = Array.IndexOf(args, clave); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
-if (comando is not ("verificar" or "inicializar" or "transicionar"))
+if (comando is not ("verificar" or "inicializar" or "transicionar" or "transicionar-auditoria"))
 {
-    Console.Error.WriteLine("Uso: verificar|inicializar|transicionar --proyecto <raiz> [--backup <ruta SQL> --confirmar-linea-base|--confirmar-transicion --sin-escrituras]. transicionar migra la linea base cuando una version cambia las columnas protegidas; exige que la historia verifique con la definicion anterior. Conexion: configuracion del proyecto/ConnectionStrings__DefaultConnection; nunca pasar secretos por argumentos.");
+    Console.Error.WriteLine("Uso: verificar|inicializar|transicionar|transicionar-auditoria --proyecto <raiz> [--backup <ruta SQL> --confirmar-linea-base|--confirmar-transicion --sin-escrituras]. transicionar migra la linea base cuando una version cambia las columnas protegidas; exige que la historia verifique con la definicion anterior. Conexion: configuracion del proyecto/ConnectionStrings__DefaultConnection; nunca pasar secretos por argumentos.");
     return 2;
 }
 try
@@ -25,6 +25,8 @@ try
         await servicio.InicializarAsync(Valor("--backup") ?? "", args.Contains("--confirmar-linea-base"), args.Contains("--sin-escrituras"));
     if (comando == "transicionar")
         await servicio.TransicionarAsync(Valor("--backup") ?? "", args.Contains("--confirmar-transicion"), args.Contains("--sin-escrituras"));
+    if (comando == "transicionar-auditoria")
+        await servicio.TransicionarAuditoriaAsync(Valor("--backup") ?? "", args.Contains("--confirmar-transicion"), args.Contains("--sin-escrituras"));
     var resultado = await servicio.VerificarAsync();
     Console.WriteLine("INTEGRIDAD=" + resultado.Estado);
     foreach (var e in resultado.Errores.Take(100)) Console.WriteLine($"{e.Entidad} | {e.Clave ?? "-"} | {e.Tipo}");

@@ -130,7 +130,7 @@ public class ComprasDescuentosYNegocioRegresionTests
         // Toda definición previa describe una entidad que sigue protegida hoy...
         foreach (var antes in previas)
         {
-            var ahora = Assert.Single(RegistroEntidadesProtegidas.Todas.Where(e => e.Tabla == antes.Tabla));
+            var ahora = Assert.Single(RegistroEntidadesProtegidas.Todas, e => e.Tabla == antes.Tabla);
             // ...y sólo se le agregaron columnas: ninguna desapareció ni se renombró.
             Assert.All(antes.Campos, c => Assert.Contains(c, ahora.Campos));
             Assert.True(ahora.Campos.Length > antes.Campos.Length,

@@ -22,7 +22,8 @@ public static class RegistroEntidadesProtegidas
         E<MovimientoStockLote>("MovimientosStockLote", "MovimientoStockId,LoteRepuestoId", "MovimientoStockId,LoteRepuestoId,Cantidad"),
         E<OrdenCompra>("OrdenesCompra", "Id", "Id,Numero,TipoDocumento,Estado,Fecha,ProveedorId,RegistradaPorUsuarioId,Total,Observaciones,FechaConfirmacion"),
         E<OrdenCompraItem>("OrdenCompraItems", "Id", "Id,OrdenCompraId,RepuestoId,Cantidad,PrecioCompra,PrecioVenta"),
-        E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha")
+        E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha,FechaUtc,Resultado,SesionAuditoriaId"),
+        E<SesionAuditoria>("SesionesAuditoria", "Id", "Id,UsuarioId,RolesInicio,InicioUtc,CierreUtc,MotivoCierre")
     });
     private static EntidadProtegida E<T>(string tabla, string claves, string campos) => new(typeof(T), tabla, claves.Split(','), campos.Split(','));
 
@@ -45,6 +46,14 @@ public static class RegistroEntidadesProtegidas
         /// Tablas que esta version agrega y que todavia no tienen linea base.
         public static readonly IReadOnlyList<string> TablasNuevas =
             Array.AsReadOnly(new[] { "OrdenCompraItems", "OrdenesCompra" });
+    }
+    public static class TransicionAuditoria
+    {
+        public static readonly IReadOnlyList<EntidadProtegida> DefinicionPrevia = Array.AsReadOnly(new[]
+        {
+            E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha")
+        });
+        public static readonly IReadOnlyList<string> TablasNuevas = Array.AsReadOnly(new[] { "SesionesAuditoria" });
     }
     public static void Configurar(ModelBuilder model)
     {

@@ -51,6 +51,7 @@ internal static class CoordinadorIntegridad
                     }
                 }
             }
+            await ValidacionSesionesAuditoria.VerificarAsync(db, ct).ConfigureAwait(false);
             var count = await guardarBase().ConfigureAwait(false);
             foreach (var t in affected.OrderBy(t => t.Tabla, StringComparer.Ordinal))
             {

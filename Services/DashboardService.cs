@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Data;
+using MecaniCar360.Data;
 using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
 using MecaniCar360.Models.ViewModels;
@@ -46,12 +46,6 @@ public sealed class DashboardService(MecaniCarContext db, PermisoService permiso
             .Select(g => new { g.Key.Year, g.Key.Month, Cantidad = g.Count() }).ToListAsync();
         model.Meses = Enumerable.Range(0, 6).Select(n => inicio.AddMonths(n))
             .Select(m => new DashboardMes(m, grupos.SingleOrDefault(g => g.Year == m.Year && g.Month == m.Month)?.Cantidad ?? 0)).ToList();
-        if (await permisos.TienePermisoAsync(actor, "AUDITORIA_VER"))
-            model.Actividad = await db.Auditorias.AsNoTracking()
-                .Where(a => a.Entidad != "Sesion")
-                .OrderByDescending(a => a.Fecha).ThenByDescending(a => a.Id).Take(8)
-                .Select(a => new AuditoriaConsultaViewModel { Fecha = a.Fecha, Actor = a.Usuario == null ? null : a.Usuario.Username,
-                    Accion = a.Accion, Entidad = a.Entidad, EntidadId = a.EntidadId }).ToListAsync();
         foreach (var a in new[] {
             ("Turnos", "Turno", "Index", "TURNO_VER"), ("Órdenes", "OrdenTrabajo", "Index", "ORDEN_VER"),
             ("Clientes", "Persona", "Clientes", "PERSONA_VER"), ("Stock", "Stock", "Index", "STOCK_VER"),
