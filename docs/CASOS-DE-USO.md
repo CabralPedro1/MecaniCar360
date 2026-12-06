@@ -949,7 +949,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Vistas/interfaz:** Auditoria/Index, Detalle, Sesiones y Sesion.
 - **Estado:** implementado y validado para el alcance de auditoría por sesión y operación; cierre del 05/12/2026 documentado en [auditoría](auditoria-sesiones.md).
 
-Nota de implementación: las fechas conservan la convención histórica local. La consulta y el detalle exigen AUDITORIA_VER en controlador y servicio, no permiten editar/eliminar eventos. La aceptación específica en Chromium se completó el 05/12/2026; véase el registro de cierre en auditoria-sesiones.md.
+Nota de implementación: los eventos nuevos se consultan por su fecha UTC; los históricos conservan su fecha local. La fecha base de cada registro se muestra en pantalla. La consulta y el detalle exigen AUDITORIA_VER en controlador y servicio, no permiten editar/eliminar eventos. La aceptación específica en Chromium se completó el 05/12/2026; véase el registro de cierre en auditoria-sesiones.md.
 
 #### CU-061 — Obtener reportes de gestión
 
