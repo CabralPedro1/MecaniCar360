@@ -1,4 +1,9 @@
+@{
+    var accion = ViewContext.RouteData.Values["action"]?.ToString();
+    var porSesion = accion is "Sesiones" or "Sesion";
+    var porOperacion = accion is "Index" or "Detalle";
+}
 <nav class="nav nav-pills mb-3" aria-label="Consultas de auditoría">
-<a class="nav-link" asp-controller="Auditoria" asp-action="Sesiones">Por sesión</a>
-<a class="nav-link" asp-controller="Auditoria" asp-action="Index">Por operación</a>
+<a class="nav-link @(porSesion ? "active" : "")" aria-current="@(porSesion ? "page" : null)" asp-controller="Auditoria" asp-action="Sesiones">Por sesión</a>
+<a class="nav-link @(porOperacion ? "active" : "")" aria-current="@(porOperacion ? "page" : null)" asp-controller="Auditoria" asp-action="Index">Por operación</a>
 </nav>

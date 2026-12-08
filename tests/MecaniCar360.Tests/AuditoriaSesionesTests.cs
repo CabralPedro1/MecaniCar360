@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Security.Claims;
+using System.Text.RegularExpressions;
 using MecaniCar360.Controllers;
 using MecaniCar360.Data;
 using MecaniCar360.Data.Integridad;
@@ -177,5 +178,37 @@ public class AuditoriaSesionesTests
         Assert.Equal(CatalogoAuditoria.Operaciones.Count,CatalogoAuditoria.Operaciones.Select(o=>o.Codigo).Distinct().Count());
         Assert.NotEqual(CatalogoAuditoria.Describir("ORDEN_TOMADA").Etiqueta,CatalogoAuditoria.Describir("MECANICO_ASIGNADO").Etiqueta);
         Assert.Null(typeof(DashboardViewModel).GetProperty("Actividad"));
+    }
+    [Fact]
+    public void CodigosDeAuditoriaEmitidosEstanEnElCatalogo() {
+        var root=new DirectoryInfo(AppContext.BaseDirectory);
+        while(root is not null && !File.Exists(Path.Combine(root.FullName,"MecaniCar360.csproj"))) root=root.Parent;
+        var projectRoot=root?.FullName ?? throw new InvalidOperationException("No se encontró la raíz del proyecto.");
+        var files=new[]{"Services","Controllers","Data"}
+            .SelectMany(directory=>Directory.GetFiles(Path.Combine(projectRoot,directory),"*.cs",SearchOption.AllDirectories));
+        var patterns=new[]{
+            @"RegistrarOperacion\s*\(\s*""([A-Z][A-Z0-9_]*)""",
+            @"RegistrarOnboarding\s*\(\s*""([A-Z][A-Z0-9_]*)""",
+            @"RegistrarSesionAsync\s*\(\s*""([A-Z][A-Z0-9_]*)""",
+            @"RegistrarBootstrapAdmin\s*\([^,]+,\s*""([A-Z][A-Z0-9_]*)""",
+            @"Auditoria\s*\{[^}]*?\bAccion\s*=\s*""([A-Z][A-Z0-9_]*)"""
+        };
+        var emitted=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var file in files) {
+            var source=File.ReadAllText(file);
+            foreach(var pattern in patterns)
+                foreach(Match match in Regex.Matches(source,pattern,RegexOptions.Singleline))
+                    emitted.Add(match.Groups[1].Value);
+            if(Path.GetFileName(file).StartsWith("AuditoriaService",StringComparison.Ordinal)) {
+                foreach(Match match in Regex.Matches(source,@"Crear\s*\(\s*""([A-Z][A-Z0-9_]*)"""))
+                    emitted.Add(match.Groups[1].Value);
+                foreach(Match match in Regex.Matches(source,@"\?\s*""([A-Z][A-Z0-9_]*)""\s*:\s*""([A-Z][A-Z0-9_]*)"""))
+                { emitted.Add(match.Groups[1].Value); emitted.Add(match.Groups[2].Value); }
+            }
+        }
+        var catalog=CatalogoAuditoria.Operaciones.Select(o=>o.Codigo).ToHashSet(StringComparer.Ordinal);
+        var missing=emitted.Where(code=>!catalog.Contains(code)).OrderBy(code=>code,StringComparer.Ordinal).ToArray();
+        Assert.NotEmpty(emitted);
+        Assert.Empty(missing);
     }
 }
