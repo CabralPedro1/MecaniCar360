@@ -205,10 +205,24 @@ public class AuditoriaSesionesTests
                 foreach(Match match in Regex.Matches(source,@"\?\s*""([A-Z][A-Z0-9_]*)""\s*:\s*""([A-Z][A-Z0-9_]*)"""))
                 { emitted.Add(match.Groups[1].Value); emitted.Add(match.Groups[2].Value); }
             }
+            foreach (Match call in Regex.Matches(
+                source,
+                @"Registrar(?:Operacion|Onboarding|SesionAsync)\s*\(\s*([^,]{0,140}?)\s*,",
+                RegexOptions.Singleline))
+            {
+                foreach (Match ternario in Regex.Matches(
+                    call.Groups[1].Value,
+                    @"\?\s*""([A-Z][A-Z0-9_]*)""\s*:\s*""([A-Z][A-Z0-9_]*)"""))
+                {
+                    emitted.Add(ternario.Groups[1].Value);
+                    emitted.Add(ternario.Groups[2].Value);
+                }
+            }
         }
         var catalog=CatalogoAuditoria.Operaciones.Select(o=>o.Codigo).ToHashSet(StringComparer.Ordinal);
         var missing=emitted.Where(code=>!catalog.Contains(code)).OrderBy(code=>code,StringComparer.Ordinal).ToArray();
         Assert.NotEmpty(emitted);
+        Assert.Equal(102,emitted.Count);
         Assert.Empty(missing);
     }
 }

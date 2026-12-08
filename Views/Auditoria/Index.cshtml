@@ -10,13 +10,13 @@
 <div class="col-sm-6 col-lg-3"><label for="Accion" class="form-label">Tipo de operación</label><select id="Accion" name="Accion" class="form-select"><option value="">Todas</option>@foreach(var o in CatalogoAuditoria.Operaciones){<option value="@o.Codigo" selected="@(Model.Filtro.Accion == o.Codigo)">@o.Etiqueta — @o.Codigo</option>}</select></div>
 <div class="col-sm-6 col-lg-3"><label for="UsuarioId" class="form-label">ID de usuario</label><input id="UsuarioId" name="UsuarioId" type="number" min="1" value="@Model.Filtro.UsuarioId" class="form-control" /></div>
 <div class="col-sm-6 col-lg-3"><label for="Resultado" class="form-label">Resultado</label><select id="Resultado" name="Resultado" class="form-select"><option value="">Todos, incluidos históricos</option>@foreach(var e in new[]{"Exito","Rechazado","Fallo"}){<option value="@e" selected="@(Model.Filtro.Resultado == e)">@e</option>}</select></div>
-<div class="col-sm-6 col-lg-3"><label for="Desde" class="form-label">Desde (UTC)</label><input id="Desde" name="Desde" type="date" value="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" class="form-control" /></div>
-<div class="col-sm-6 col-lg-3"><label for="Hasta" class="form-label">Hasta (UTC, inclusive)</label><input id="Hasta" name="Hasta" type="date" value="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="Desde" class="form-label">Desde (fecha del evento)</label><input id="Desde" name="Desde" type="date" value="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+<div class="col-sm-6 col-lg-3"><label for="Hasta" class="form-label">Hasta (fecha del evento, inclusive)</label><input id="Hasta" name="Hasta" type="date" value="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="form-control" /></div>
 <div class="col-sm-6 col-lg-3"><label for="Entidad" class="form-label">Entidad (nombre exacto)</label><input id="Entidad" name="Entidad" maxlength="100" value="@Model.Filtro.Entidad" class="form-control" /></div>
 <div class="col-sm-6 col-lg-3"><label for="EntidadId" class="form-label">Identificador de entidad</label><input id="EntidadId" name="EntidadId" type="number" min="1" value="@Model.Filtro.EntidadId" class="form-control" /></div>
 <div class="col-12 mc-actions"><button type="submit" class="btn btn-primary">Filtrar</button><a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtros</a></div>
 </form>
-<p>Fechas nuevas en UTC; históricos en su hora local original, sin conversión supuesta. Los filtros y el orden usan la fecha indicada en cada fila. @Model.Total eventos.</p>
+<p>Los filtros y el orden usan FechaUtc para eventos nuevos y Fecha local para registros históricos. Cada fila indica qué base temporal se utilizó. @Model.Total eventos.</p>
 @if(ViewData.ModelState.IsValid){<partial name="~/Views/Auditoria/_Eventos.cshtml" model="Model.Registros" />}
 <nav aria-label="Páginas de auditoría">
 @if(Model.Filtro.Pagina > 1){<a asp-action="Index" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina - 1)">Anterior</a>}
