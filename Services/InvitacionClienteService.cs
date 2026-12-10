@@ -17,8 +17,6 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
 {
     public const string InvitacionNoDisponible = "La invitacion no esta disponible. Solicite una nueva al taller.";
 
-    private Task<bool> EsClienteAsync(int id) => db.PersonaRoles.AsNoTracking().AnyAsync(pr =>
-        pr.PersonaId == id && pr.FechaBaja == null && pr.Rol.Activo && pr.Rol.Nombre == RolesSistema.CLIENTE);
     private async Task<bool> PuedeEmitirAsync(int actor) =>
         await permisos.TienePermisoAsync(actor, "USUARIO_CREAR") &&
         await permisos.TienePermisoAsync(actor, "PERSONA_VER");
