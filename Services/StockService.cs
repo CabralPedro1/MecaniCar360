@@ -184,12 +184,6 @@ namespace MecaniCar360.Services
                 .FirstOrDefaultAsync(r => r.Id == id && r.Activo);
         }
 
-        private async Task<Proveedor?> ObtenerProveedorActivoAsync(int id)
-        {
-            return await _context.Proveedores
-                .FirstOrDefaultAsync(p => p.Id == id && p.Activo);
-        }
-
         private async Task<ProveedorRepuesto?> ObtenerRelacionProveedorCompletaAsync(int id)
         {
             return await _context.ProveedorRepuestos
