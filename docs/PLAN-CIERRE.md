@@ -7,7 +7,7 @@
 
 ### Revisión documental — 25/11/2026
 
-Referencia local `c10d0ee`: auditoría ampliada, acceso local sin Google, turnos Confirmados automáticamente, semaforización informativa, excepciones de vehículo/compatibilidad y herramientas E2E presentes. Inventario de código: 23 migraciones; aplicación efectiva en cada base no consultada. Resultado previo comunicado: 785 tests no SQL aprobados y build con 4 advertencias E2E.SafeCopy; no se repitieron aquí. Auditoría manual, circuito E2E completo y aceptación por perfil permanecen pendientes salvo acta específica.
+Referencia local `c10d0ee`: auditoría ampliada, acceso local sin Google, turnos Confirmados automáticamente, semaforización informativa, excepciones de vehículo/compatibilidad y herramientas E2E presentes. Inventario actual del repositorio: 27 migraciones; aplicación efectiva en cada base no consultada. Resultado previo comunicado: 785 tests no SQL aprobados y build con 4 advertencias E2E.SafeCopy; no se repitieron aquí. Auditoría manual, circuito E2E completo y aceptación por perfil permanecen pendientes salvo acta específica.
 
 Patrones y límites académicos: [PATRONES-Y-DEFENSA.md](PATRONES-Y-DEFENSA.md). No hay evidencia suficiente para asignar commits a cuatro iteraciones ni atribuir responsabilidades individuales; completar con entregas oficiales, sin inferirlas de fechas de Git. La política propuesta de ramas/PR está en [README](../README.md#trabajo-colaborativo); protección remota no verificada.
 

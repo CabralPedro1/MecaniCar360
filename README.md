@@ -35,10 +35,10 @@ La autorizacion se valida en servidor mediante patentes efectivas, estado de cue
 - C# y ASP.NET Core MVC sobre **.NET 8**, vistas Razor.
 - **Entity Framework Core 8.0.2** y SQL Server.
 - Bootstrap y jQuery locales, JavaScript y CSS; validación jQuery Unobtrusive.
-- Cookies de autenticación, BCrypt.Net-Next 4.0.3, correo SMTP; proveedor OAuth Google retirado del registro de autenticación.
+- Cookies de autenticación, BCrypt.Net-Next 4.0.3, correo SMTP; OAuth Google permanece deshabilitado. Su controlador no publica rutas y la configuración no registra el proveedor; se conserva el soporte histórico de identidades externas.
 - PDFsharp 6.2.4 para reportes; xUnit 2.9.2 para pruebas.
 
-Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. Los cuatro patrones GoF defendibles son Composite, Observer, Strategy y Template Method; Singleton no se contabiliza. State es parcial y Facade/Memento no tienen integración funcional completa demostrada. Ver [patrones y defensa académica](docs/PATRONES-Y-DEFENSA.md).
+Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. Los cuatro patrones seleccionados para el requisito académico son Strategy, State, Composite y Observer. State tiene alcance acotado: las reglas completas de transición permanecen en los servicios de negocio. Template Method aparece en el transporte de correo, pero no se contabiliza entre los cuatro. Facade, Memento y el Observer de notificaciones sin consumidor se retiraron; el Observer de correo funcional se conserva. No se requiere implementar Singleton GoF ni se alteraron los ciclos de vida de DI. Ver [patrones y defensa académica](docs/PATRONES-Y-DEFENSA.md).
 
 ```text
 Controllers/  Services/  Models/     # HTTP, negocio y modelos/DTO/ViewModels
@@ -71,7 +71,7 @@ El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del
 
 ### Preparación de base de datos
 
-El repositorio conserva **23 migraciones**, sus metadatos y el ModelSnapshot. No deben eliminarse ni consolidarse para instalar el sistema.
+El repositorio conserva **27 migraciones**, sus metadatos y el ModelSnapshot. La presencia en el repositorio no demuestra cuáles se aplicaron en una instalación. No deben eliminarse ni consolidarse para instalar el sistema.
 
 Una instalación nueva requiere un procedimiento separado y autorizado: confirmar destino, aplicar las migraciones existentes mediante EF fuera del arranque web, preparar backup verificado e inicializar la línea base sobre las tablas preparadas antes del primer seed; luego ejecutar bootstrap normal y verificar integridad. Consultar la secuencia y condiciones exactas en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
 

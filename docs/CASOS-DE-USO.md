@@ -56,7 +56,7 @@ El catálogo conserva 65 fichas históricas. CU-008/CU-009 quedan deshabilitados
 | SQL Server / sistema de archivos | Sistemas de apoyo de los casos técnicos. En los CU web son infraestructura interna, no clientes del negocio |
 | Cliente presencial, destinatario o pagador | Interesado secundario cuando CAJA opera por él; no se presume interacción directa con la aplicación |
 
-Proveedor es una entidad comercial, **no** un actor con portal implementado. No hay pasarela bancaria real demostrada: registrar un medio de pago no implica integración con un banco. EF Core, SessionManager y los patrones Facade/Memento/Observer no son actores.
+Proveedor es una entidad comercial, **no** un actor con portal implementado. No hay pasarela bancaria real demostrada: registrar un medio de pago no implica integración con un banco. EF Core, SessionManager y los patrones de diseño no son actores.
 
 **Autorización común:** cada operación privada requiere cuenta/persona/rol en estado admisible, patente efectiva y los controles de ownership/asignación del servicio. Antiforgery, límites y validación del servidor se mantienen donde están implementados. Las fichas no reemplazan esos controles ni afirman que todos los actores listados puedan realizar todas las variantes.
 
