@@ -30,7 +30,7 @@
 @foreach(var e in Model.Estados) { <tr><td>@e.Estado</td><td>@e.Cantidad</td></tr> }
 </tbody></table></div></section>
 <section class="my-4"><h2>Facturación y cobranzas</h2>
-<p>Facturado: facturas emitidas en el período, excluyendo anuladas. Cobrado: pagos confirmados en el período de facturas no anuladas, aunque se emitieran antes. Saldo: pendiente actual de las facturas emitidas en el período, descontando todos sus pagos confirmados.</p>
+<p>Facturado: facturas emitidas en el período, en estado Emitida o Pagada. Cobrado: pagos confirmados en el período de facturas en estado Emitida o Pagada, aunque se emitieran antes. Saldo: pendiente actual de las facturas emitidas en el período, descontando todos sus pagos confirmados.</p>
 <div class="table-responsive" role="region" aria-label="Facturaci?n y cobranzas" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Facturas</th><th scope="col">Facturado</th><th scope="col">Cobrado</th><th scope="col">Saldo actual de esas facturas</th></tr></thead><tbody><tr>
 <td>@Model.Facturas</td><td>@Model.Facturado.ToString("C2", es)</td><td>@Model.Cobrado.ToString("C2", es)</td><td>@Model.Saldo.ToString("C2", es)</td>
 </tr></tbody></table></div></section>

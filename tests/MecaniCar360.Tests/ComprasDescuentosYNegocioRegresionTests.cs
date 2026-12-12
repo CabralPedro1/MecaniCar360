@@ -17,16 +17,46 @@ namespace MecaniCar360.Tests;
 ///
 /// La mayoría ejecuta la regla corregida (estado inicial de la factura, vuelto según el
 /// método de pago, validación de importes y de descuentos, stock resultante, vínculo
-/// proveedor-repuesto, cobro que habilita garantía). Cinco no pueden hacerlo porque lo que
+/// proveedor-repuesto, cobro que habilita garantía). Algunas no pueden hacerlo porque lo que
 /// fijan es un invariante del código, del marcado o de un script, no un comportamiento:
 /// que no reaparezca <c>DateTime.Now</c> en las compras, que el servicio de configuración
 /// no vuelva a fijar la clave, que la confirmación siga revalidando, que ningún formulario
 /// de importes vuelva a usar <c>input type="number"</c>, y que la evidencia de concurrencia
-/// no vuelva a poder declarar éxito sin haber creado órdenes. Esas van marcadas como
+/// no vuelva a poder declarar éxito sin haber creado órdenes; también se preservan las guardas de estados admitidos de facturación. Esas van marcadas como
 /// guardas y no pretenden ser otra cosa.
 /// </summary>
 public class ComprasDescuentosYNegocioRegresionTests
 {
+    [Fact]
+    public void EstadoFactura_ConservaValoresPersistidosYSoloAdmiteDosEstados()
+    {
+        Assert.Equal(new[] { EstadoFactura.Emitida, EstadoFactura.Pagada }, Enum.GetValues<EstadoFactura>());
+        Assert.Equal(0, (int)EstadoFactura.Emitida);
+        Assert.Equal(1, (int)EstadoFactura.Pagada);
+        Assert.Equal(EstadoFactura.Emitida, new Factura().Estado);
+        Assert.False(Enum.IsDefined((EstadoFactura)2));
+        Assert.False(Enum.IsDefined((EstadoFactura)(-1)));
+        Assert.False(Enum.IsDefined((EstadoFactura)99));
+    }
+
+    [Fact]
+    public void Facturacion_EstadosDesconocidosNoSeCobranNiSeIncluyenEnIndicadores_GuardaDeCodigo()
+    {
+        // Guarda estática, no ejecución SQL: preserva el rechazo previo a calcular/cobrar
+        // y las listas positivas traducibles de los indicadores y cobros asociados.
+        var factura = File.ReadAllText(RutaDelProyecto("Services/FacturaService.cs"));
+        var guard = factura.IndexOf("if (!Enum.IsDefined(factura.Estado))", StringComparison.Ordinal);
+        Assert.True(guard >= 0);
+        Assert.True(guard < factura.IndexOf("var pagado =", StringComparison.Ordinal));
+        foreach (var archivo in new[] { "DashboardService.cs", "ReportesService.cs" })
+        {
+            var texto = File.ReadAllText(RutaDelProyecto("Services/" + archivo));
+            Assert.Contains("f.Estado == EstadoFactura.Emitida || f.Estado == EstadoFactura.Pagada", texto);
+        }
+        var reporte = File.ReadAllText(RutaDelProyecto("Services/ReportesService.cs"));
+        Assert.Contains("p.Factura.Estado == EstadoFactura.Emitida || p.Factura.Estado == EstadoFactura.Pagada", reporte);
+    }
+
     // --- Descuento del 100 %: la factura queda sin saldo a cobrar -------------------
 
     [Theory]
@@ -310,7 +340,9 @@ public class ComprasDescuentosYNegocioRegresionTests
     [InlineData(EstadoFactura.Pagada, "1000", "1000", true)]
     [InlineData(EstadoFactura.Pagada, "1000", "400", false)]  // quedó saldo: no habilita
     [InlineData(EstadoFactura.Emitida, "1000", "1000", false)]
-    [InlineData(EstadoFactura.Anulada, "0", "0", false)]
+    [InlineData((EstadoFactura)2, "0", "0", false)] // valor histórico no admitido
+    [InlineData((EstadoFactura)(-1), "0", "0", false)]
+    [InlineData((EstadoFactura)99, "0", "0", false)]
     public void Garantia_NoDependeDelImporteSinoDeQueNoQuedeSaldo(
         EstadoFactura estado, string totalTexto, string pagadoTexto, bool esperado)
     {

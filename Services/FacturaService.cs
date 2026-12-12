@@ -215,8 +215,8 @@ namespace MecaniCar360.Services
                     $"SELECT * FROM [Facturas] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {facturaId}")
                     .FirstAsync();
                 await _context.Entry(factura).ReloadAsync();
-                if (factura.Estado == EstadoFactura.Anulada)
-                    return ServiceResult<Factura>.Error("No se puede cobrar una factura anulada.");
+                if (!Enum.IsDefined(factura.Estado))
+                    return ServiceResult<Factura>.Error("La factura tiene un estado no admitido. Debe revisarse antes de registrar pagos.");
                 var pagado = await _context.Pagos.Where(p => p.FacturaId == facturaId && p.Estado == EstadoPago.Pagado)
                     .SumAsync(p => (decimal?)p.Monto) ?? 0;
                 var saldo = factura.Total - pagado;

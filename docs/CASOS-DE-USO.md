@@ -1143,3 +1143,71 @@ CLIENTE pendiente se considera en CU-008, no como cliente habilitado. CU-037 inc
 El flujo del taller queda trazado: **CU-019 → CU-022 → CU-026/027 → CU-031 → CU-034/036 → CU-038 → CU-040 → CU-041 → CU-051/053 → CU-042**, con stock CU-043–050 y consultas/postventa relacionadas. Las alternativas de rechazo/cancelación se conservan en sus fichas, sin crear recorridos inexistentes.
 
 Este documento identifica implementación y límites; no declara completada la aceptación de MecaniCar360 1.0. La siguiente actividad académica es vincular evidencia real a los CU mediante la matriz existente y, si se dispone de ellos, incorporar los RF originales. No requiere nuevas funcionalidades, cambios de datos ni refactorizaciones.
+
+## Estados de factura vigentes — 12/12/2026
+
+Decisión funcional posterior al cierre de limpieza: únicamente `Emitida = 0` y `Pagada = 1`. Se retira el estado de anulación de facturas del alcance; las anulaciones de órdenes de compra y garantías no cambian. Los resultados históricos de campañas no acreditan esta modificación posterior.
+
+Una emisión válida con total final positivo nace Emitida. Los pagos parciales confirmados conservan Emitida; el pago que completa el saldo cambia a Pagada. Una factura con total final cero nace Pagada sin registrar un pago de cero. Se mantienen autorización, saldo esperado, rechazo de sobrepagos, bloqueos y transacciones. La entrega cambia la OT a Entregado y conserva la factura Pagada: exige OT Finalizado o Rechazado, permiso, pagos confirmados que cubran el total e ingreso sin egreso previo. Una garantía exige además reparación finalizada y entregada y origen en presupuesto aprobado.
+
+### Compatibilidad antes de integrar o desplegar
+
+No se consultaron bases existentes. Quitar un miembro del enum no modifica la columna int ni convierte sus valores; EF puede materializar valores desconocidos. Se conservan 0 y 1. El cobro rechaza estados no definidos; entrega y garantía siguen exigiendo Pagada. Dashboard y reportes incluyen sólo Emitida/Pagada, también al agregar cobros. Las consultas autorizadas conservan los registros, sin convertir valores desconocidos.
+
+Antes de desplegar, ejecutar con autorización de lectura en cada destino identificado:
+
+```sql
+SELECT Estado, COUNT_BIG(*) AS Cantidad
+FROM dbo.Facturas
+GROUP BY Estado;
+
+SELECT Id, OrdenTrabajoId, Estado, Total
+FROM dbo.Facturas
+WHERE Estado NOT IN (0, 1) OR Estado IS NULL;
+```
+
+Estas consultas son propuestas, NO ejecutadas. Si existen valores 2 u otros no admitidos, detener el despliegue y decidir su tratamiento caso por caso, considerando pagos, entrega, garantías e integridad. No convertir automáticamente a Emitida/Pagada ni eliminar registros. Una eventual corrección de datos requiere autorización, respaldo, ensayo aislado y tratamiento explícito de DVH/DVV; no recalcular para ocultar inconsistencias.
+
+El cambio de enum no requiere por sí solo una migración de esquema. Se conserva el snapshot y todas las migraciones históricas. Una futura restricción CHECK de estados sería otra migración, opcional y sólo después de resolver y validar los datos existentes; no se generó ni aplicó aquí.
+
+### Figura 33
+
+Epígrafe fuera del gráfico: **Figura 33. Diagrama de estados de factura y condiciones de entrega.**
+
+```plantuml
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam ArrowColor #808080
+skinparam state {
+  BackgroundColor white
+  BorderColor #808080
+  FontColor black
+}
+skinparam note {
+  BackgroundColor #FFF2CC
+  BorderColor #808080
+  FontColor black
+}
+state "Emitida" as Emitida
+state "Pagada" as Pagada
+[*] --> Emitida : Emisión válida [total final > 0]
+[*] --> Pagada : Emisión válida [total final = 0]
+Emitida --> Emitida : Pago parcial confirmado\n[pagos acumulados < total]
+Emitida --> Pagada : Pago completo confirmado\n[pagos acumulados = total]
+note left of Emitida
+  Emisión sobre OT Finalizado o Rechazado,
+  sin factura previa y con requisitos satisfechos.
+  Cada cobro revalida saldo y autorización.
+  No se admiten sobrepagos.
+end note
+note right of Pagada
+  Total cero: no requiere un pago de cero.
+  La entrega exige permiso, OT Finalizado
+  o Rechazado, total cubierto e ingreso
+  existente sin egreso previo.
+  Cambia la orden a Entregado y mantiene
+  la factura Pagada.
+end note
+@enduml
+```

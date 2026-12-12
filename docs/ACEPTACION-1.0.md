@@ -253,3 +253,11 @@ Todos los casos parten en **NO EJECUTADO**. Registrar resultado por cada variant
 5. **Bloque obligatorio pendiente hasta su aceptación explícita.** No cerrar variantes sin datos como aprobadas. Si SEM06 u otros límites no pueden observarse sin infringir las restricciones, registrar la limitación y solicitar decisión expresa del responsable; la evidencia automatizada se conserva por separado. Todo defecto reproducible se registra antes de corregirlo. No generar notificaciones, cambiar prioridades ni bloquear operaciones como parte del indicador.
 
 Fuentes: `Helpers/SemaforoOrden.cs`, `Views/Shared/_SemaforoOrden.cshtml`, `Controllers/OrdenTrabajoController.cs`, `Controllers/PortalClienteController.cs` y `Services/OrdenTrabajoService.cs`. Se conservan las seis vistas existentes y sus controles; este bloque sólo agrega aceptación manual.
+
+## Facturas con dos estados — aceptación pendiente (12/12/2026)
+
+Complemento de CO11/CO12: [contrato vigente y compatibilidad](CASOS-DE-USO.md#estados-de-factura-vigentes--12122026).
+
+Verificar emisión positiva → Emitida; pago parcial → Emitida; pago de saldo → Pagada; total cero → Pagada sin pago ficticio. Repetir un POST con saldo anterior debe rechazarse sin duplicar cobros. Entrega y garantía conservan sus condiciones; la entrega cambia la OT, no la factura. Los indicadores incluyen sólo los estados admitidos. Confirmar previamente ausencia de estados persistidos fuera de 0/1; ante excepciones, detener despliegue y resolverlas con autorización específica.
+
+Estos casos de navegador y la comprobación de datos existentes están PENDIENTES; no se reatribuyen los resultados históricos a este cambio. No se alteran las anulaciones de órdenes de compra ni garantías.

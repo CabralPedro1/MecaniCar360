@@ -19,7 +19,7 @@ public sealed class DashboardService(MecaniCarContext db, PermisoService permiso
         var siguiente = mes.AddMonths(1);
         var inicio = mes.AddMonths(-5);
         var ordenes = db.OrdenesTrabajo.AsNoTracking();
-        var facturas = db.Facturas.AsNoTracking().Where(f => f.Estado != EstadoFactura.Anulada);
+        var facturas = db.Facturas.AsNoTracking().Where(f => (f.Estado == EstadoFactura.Emitida || f.Estado == EstadoFactura.Pagada));
         var model = new DashboardViewModel
         {
             TurnosHoy = await db.Turnos.CountAsync(t => t.FechaInicio >= hoy && t.FechaInicio < manana),
@@ -33,7 +33,7 @@ public sealed class DashboardService(MecaniCarContext db, PermisoService permiso
             PendientesEntrega = await ordenes.CountAsync(o => o.EstadoActual == EstadoOrden.Finalizado && o.IngresoVehiculo.FechaEgreso == null),
             FacturadoMes = await facturas.Where(f => f.FechaEmision >= mes && f.FechaEmision < siguiente).SumAsync(f => (decimal?)f.Total) ?? 0
         };
-        // Agregación en SQL; sólo los saldos positivos de facturas no anuladas.
+        // Agregación en SQL; sólo los saldos positivos de facturas con estado admitido.
         var pagosPorFactura = db.Pagos.Where(p => p.Estado == EstadoPago.Pagado)
             .GroupBy(p => p.FacturaId).Select(g => new { FacturaId = g.Key, Total = g.Sum(p => p.Monto) });
         var saldos = from factura in facturas
