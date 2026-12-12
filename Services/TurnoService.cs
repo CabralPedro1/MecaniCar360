@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Data;
+using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
@@ -109,7 +109,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para consultar sus turnos.");
             }
 
-            var personaId = await ObtenerPersonaIdAsync(usuarioId);
+            var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
             if (!personaId.HasValue)
             {
@@ -133,7 +133,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para consultar sus turnos.");
             }
 
-            var personaId = await ObtenerPersonaIdAsync(usuarioId);
+            var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
             if (!personaId.HasValue)
             {
@@ -251,7 +251,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para crear sus turnos.");
             }
 
-            var personaId = await ObtenerPersonaIdAsync(usuarioId);
+            var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
             if (!personaId.HasValue)
             {
@@ -512,7 +512,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para cancelar sus turnos.");
             }
 
-            var personaId = await ObtenerPersonaIdAsync(usuarioId);
+            var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
             if (!personaId.HasValue)
             {
@@ -783,15 +783,5 @@ namespace MecaniCar360.Services
             }
         }
 
-        private async Task<int?> ObtenerPersonaIdAsync(int usuarioId)
-        {
-            return await _context.Usuarios
-                .Where(u =>
-                    u.Id == usuarioId &&
-                    u.Activo &&
-                    u.Persona.Activo)
-                .Select(u => (int?)u.PersonaId)
-                .FirstOrDefaultAsync();
-        }
     }
 }

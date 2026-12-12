@@ -56,27 +56,6 @@ namespace MecaniCar360.Services
         }
 
 
-        public async Task<ServiceResult<List<Notificacion>>>
-            ObtenerNoLeidasAsync(
-                int usuarioSolicitanteId)
-        {
-            var personaId = await PersonaAutorizadaAsync(usuarioSolicitanteId);
-            if (!personaId.HasValue) return ServiceResult<List<Notificacion>>.Error("Usuario inactivo o no encontrado.");
-
-            var notificaciones =
-                await _context.Notificaciones
-
-                    .Where(n =>
-                        n.PersonaId == personaId &&
-                        !n.Leida)
-
-                    .OrderByDescending(n => n.Fecha)
-
-                    .ToListAsync();
-
-            return ServiceResult<List<Notificacion>>
-                .Ok(notificaciones);
-        }
 
 
         // =====================================

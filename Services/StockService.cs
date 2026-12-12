@@ -93,15 +93,6 @@ namespace MecaniCar360.Services
             return ServiceResult<ProveedorRepuesto>.Ok(relacion);
         }
 
-        public async Task<bool> HayStockAsync(int repuestoId, int cantidad, int usuarioSolicitanteId)
-        {
-            if (repuestoId <= 0 || cantidad <= 0) return false;
-            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_VER")) return false;
-
-            var repuesto = await ObtenerRepuestoActivoAsync(repuestoId);
-
-            return repuesto != null && repuesto.StockActual >= cantidad;
-        }
 
         // =====================================
         // ASOCIACIONES CON PROVEEDORES

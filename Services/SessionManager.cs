@@ -35,10 +35,7 @@ namespace MecaniCar360.Services
             context.User = new ClaimsPrincipal(new ClaimsIdentity());
         }
 
-        public bool EstaAutenticado() => ObtenerDatos() != null;
         public int? ObtenerUsuarioId() => ObtenerDatos()?.UsuarioId;
-        public int? ObtenerPersonaId() => ObtenerDatos()?.PersonaId;
-        public string? ObtenerUsername() => ObtenerDatos()?.Username;
 
         private (int UsuarioId, int PersonaId, string Username)? LeerIdentidad()
         {

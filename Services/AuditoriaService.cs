@@ -45,7 +45,6 @@ namespace MecaniCar360.Services
                 "Cuenta activada mediante invitacion."));
         }
 
-        public Task RegistrarLoginExitosoAsync() => RegistrarSesionAsync("LOGIN_EXITOSO", ObtenerActor());
 
         // Bootstrap local o prueba de titularidad por token: no atribuir una sesión web inexistente.
         internal static void RegistrarBootstrapAdmin(MecaniCarContext db, string accion, int usuarioId)
@@ -55,8 +54,6 @@ namespace MecaniCar360.Services
             db.Auditorias.Add(Crear(accion, "Usuario", usuarioId, null, "Activación inicial administrativa."));
         }
         public Task RegistrarLoginFallidoAsync() => RegistrarSesionAsync("LOGIN_FALLIDO", null);
-        public Task RegistrarLoginGoogleFallidoAsync() => RegistrarSesionAsync("LOGIN_GOOGLE_FALLIDO", null);
-        public Task RegistrarVinculacionGoogleRechazadaAsync() => RegistrarSesionAsync("GOOGLE_VINCULACION_RECHAZADA", ObtenerActor());
         public Task RegistrarLogoutAsync() => CerrarSesionAuditadaAsync();
 
         private int? ObtenerActor()
@@ -76,8 +73,7 @@ namespace MecaniCar360.Services
 
         internal void RegistrarOnboarding(string accion, string entidad, int entidadId, int? actor = null)
         {
-            if (accion is not ("AUTORREGISTRO_SOLICITADO" or "CLIENTE_CREADO" or "GOOGLE_VINCULADO" or
-                "LOGIN_GOOGLE_EXITOSO" or "GOOGLE_VINCULACION_RECHAZADA" or "INVITACION_PUBLICA_EMITIDA" or "INVITACION_PUBLICA_ENVIO_FALLIDO"))
+            if (accion is not ("AUTORREGISTRO_SOLICITADO" or "CLIENTE_CREADO" or "INVITACION_PUBLICA_EMITIDA" or "INVITACION_PUBLICA_ENVIO_FALLIDO"))
                 throw new ArgumentException("Evento de onboarding no permitido.");
             _context.Auditorias.Add(Crear(accion, entidad, entidadId, actor, null));
         }
@@ -182,7 +178,7 @@ namespace MecaniCar360.Services
         {
             try
             {
-                if (accion is not ("LOGIN_FALLIDO" or "LOGIN_GOOGLE_FALLIDO") && !actor.HasValue)
+                if (accion != "LOGIN_FALLIDO" && !actor.HasValue)
                     throw new UnauthorizedAccessException("El evento requiere una identidad autenticada.");
 
                 // Contexto independiente: no confirma entidades rastreadas por la operación HTTP.
@@ -214,7 +210,7 @@ namespace MecaniCar360.Services
             {
                 UsuarioId = actor, Accion = accion, Entidad = entidad,
                 EntidadId = entidadId, Descripcion = descripcion, Fecha = utc.ToLocalTime(), FechaUtc = utc,
-                Resultado = accion is "LOGIN_FALLIDO" or "LOGIN_GOOGLE_FALLIDO" or "GOOGLE_VINCULACION_RECHAZADA"
+                Resultado = accion is "LOGIN_FALLIDO"
                     ? "Rechazado" : accion.EndsWith("ENVIO_FALLIDO", StringComparison.Ordinal) ? "Fallo" : "Exito"
             };
         }

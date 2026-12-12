@@ -10,7 +10,6 @@ public sealed class InicioOperativoViewModel
     public List<ExistenciaOperativa> Existencias { get; set; } = new();
     public bool VerTurnos { get; set; }
     public bool VerOrdenes { get; set; }
-    public bool VerDetalleOrden { get; set; }
     public bool VerExistencias { get; set; }
 }
 public sealed record AccesoOperativo(string Texto, string Controller, string Action);

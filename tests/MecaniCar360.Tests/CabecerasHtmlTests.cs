@@ -108,7 +108,7 @@ public class CabecerasHtmlTests
         {
             if (context.Request.Path == "/oauth")
             {
-                context.Response.Redirect("https://accounts.google.com/");
+                context.Response.Redirect("https://example.invalid/");
                 return;
             }
             if (context.Request.Path == "/script.js")
@@ -150,7 +150,7 @@ public class CabecerasHtmlTests
             Assert.False(script.Headers.Contains("Content-Security-Policy"));
             using var oauth = await client.GetAsync("/oauth");
             Assert.Equal(HttpStatusCode.Redirect, oauth.StatusCode);
-            Assert.Equal("https://accounts.google.com/", oauth.Headers.Location!.AbsoluteUri);
+            Assert.Equal("https://example.invalid/", oauth.Headers.Location!.AbsoluteUri);
             Assert.False(oauth.Headers.Contains("X-Frame-Options"));
         }
         finally { await app.StopAsync(); }

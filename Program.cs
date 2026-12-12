@@ -166,7 +166,7 @@ namespace MecaniCar360
             // AUTHORIZATION
             // =====================================
 
-            // OAuth Google temporalmente deshabilitado; autenticación local solamente.
+            // Autenticación local mediante cookie y credenciales.
             builder.Services.AddAuthorization();
 
 

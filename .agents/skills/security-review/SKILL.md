@@ -12,7 +12,7 @@ Analizar la seguridad del sistema ASP.NET Core MVC.
 1. Leer AGENTS.md y la documentacion de seguridad.
 2. Identificar las entidades Persona, Usuario y Rol.
 3. Verificar la separacion entre datos personales y credenciales.
-4. Revisar autenticacion local y comprobar que Google permanezca temporalmente deshabilitado, conservando sus identidades historicas.
+4. Revisar autenticacion local y comprobar que no exista proveedor OAuth Google ni rutas de autenticacion externa; conservar las migraciones historicas.
 5. Revisar autorizacion en controladores y servicios.
 6. Verificar controles de acceso por roles y por recurso.
 7. Revisar antiforgery, tokens y validaciones del servidor.

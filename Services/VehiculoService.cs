@@ -137,7 +137,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para consultar sus vehículos.");
             }
 
-            var personaId = await ObtenerPersonaIdAsync(usuarioId);
+            var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
             if (!personaId.HasValue)
             {
@@ -172,7 +172,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para consultar sus vehículos.");
             }
 
-            var personaId = await ObtenerPersonaIdAsync(usuarioId);
+            var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
             if (!personaId.HasValue)
             {
@@ -330,16 +330,6 @@ namespace MecaniCar360.Services
                 .FirstOrDefaultAsync(v => v.Id == id);
         }
 
-        private async Task<int?> ObtenerPersonaIdAsync(int usuarioId)
-        {
-            return await _context.Usuarios
-                .Where(u =>
-                    u.Id == usuarioId &&
-                    u.Activo &&
-                    u.Persona.Activo)
-                .Select(u => (int?)u.PersonaId)
-                .FirstOrDefaultAsync();
-        }
 
         private async Task<bool> ExistePatenteAsync(
             string patente,

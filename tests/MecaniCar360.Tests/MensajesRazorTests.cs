@@ -43,7 +43,7 @@ public class MensajesRazorTests
         var view = scope.ServiceProvider.GetRequiredService<ICompositeViewEngine>().GetView(null, path, false);
         Assert.True(view.Success, string.Join(",", view.SearchedLocations ?? Array.Empty<string>()));
         object model = controller == "Auditoria" ? new AuditoriaPaginaViewModel { Total=mensajes?26:0, Registros=mensajes ? new() { new AuditoriaConsultaViewModel { Id=42, Accion="<script>prueba</script>" } } : new() } :
-            controller == "AuditoriaDetalle" ? new AuditoriaConsultaViewModel { Id=42,Descripcion="<script>prueba</script>" } : controller == "ConfiguracionAgenda" ? new ConfiguracionAgendaViewModel() : new PresentacionCuenta("Prueba", true, false, false, true, true);
+            controller == "AuditoriaDetalle" ? new AuditoriaConsultaViewModel { Id=42,Descripcion="<script>prueba</script>" } : controller == "ConfiguracionAgenda" ? new ConfiguracionAgendaViewModel() : new PresentacionCuenta("Prueba", true, true, true);
         var data = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { Model = model };
         var temp = new TempDataDictionary(http, new MemoryTempData());
         if (mensajes) { temp["Ok"] = "OK <script>prueba</script>"; temp["Error"] = "ERROR <script>prueba</script>"; }

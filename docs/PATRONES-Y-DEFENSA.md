@@ -1,5 +1,7 @@
 # Patrones de diseño y evidencia para la defensa
 
+Limpieza 11/12/2026: se verificaron consumidores de Strategy en FacturaService, State en diagnóstico/OT/presupuesto, Composite en PermisoService y Observer en PresupuestoService. El retiro de OAuth no altera estos consumidores. Singleton no requiere implementación adicional.
+
 Revisión del código actual. Se describe la implementación y sus límites sin adjudicar trabajo a integrantes o iteraciones. No se infiere que una prueba externa, SMTP o SQL haya sido ejecutada si no se informa expresamente.
 
 ## Cuatro patrones seleccionados para el requisito académico

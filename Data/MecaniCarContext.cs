@@ -53,7 +53,6 @@ namespace MecaniCar360.Data
         // =============================
 
         public DbSet<Usuario> Usuarios { get; set; }
-        public DbSet<IdentidadExterna> IdentidadesExternas { get; set; }
         public DbSet<InvitacionCliente> InvitacionesCliente { get; set; }
         public DbSet<EnlacePasswordCliente> EnlacesPasswordCliente { get; set; }
         public DbSet<Persona> Personas { get; set; }
@@ -342,24 +341,8 @@ namespace MecaniCar360.Data
 
 
             // =============================
-            // IDENTIDADES EXTERNAS E INVITACIONES
+            // INVITACIONES
             // =============================
-
-            modelBuilder.Entity<IdentidadExterna>(entity =>
-            {
-                entity.Property(i => i.IdentificadorExterno)
-                    .UseCollation("Latin1_General_100_BIN2");
-                entity.HasIndex(i => new { i.Proveedor, i.IdentificadorExterno }).IsUnique();
-                entity.HasIndex(i => new { i.UsuarioId, i.Proveedor }).IsUnique();
-                entity.HasOne(i => i.Usuario).WithMany(u => u.IdentidadesExternas)
-                    .HasForeignKey(i => i.UsuarioId).OnDelete(DeleteBehavior.Restrict);
-                entity.ToTable("IdentidadesExternas", table =>
-                {
-                    table.HasCheckConstraint("CK_IdentidadesExternas_Identificador",
-                        "LEN(LTRIM(RTRIM([IdentificadorExterno]))) > 0");
-                    table.HasCheckConstraint("CK_IdentidadesExternas_Proveedor", "[Proveedor] = 1");
-                });
-            });
 
             modelBuilder.Entity<InvitacionCliente>(entity =>
             {

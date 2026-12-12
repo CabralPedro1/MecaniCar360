@@ -60,7 +60,7 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
             .AddSingleton<IConfiguration>(config).AddSingleton<IWebHostEnvironment>(new TestEnvironment())
             .AddSingleton<EmailService>(mail).AddScoped<PermisoService>().AddScoped<AuditoriaService>()
             .AddScoped<IdentidadClienteService>().AddScoped<ClienteHabilitadoService>().AddScoped<AccountService>()
-            .AddScoped<GoogleClienteService>().AddScoped<RegistroCompletoClienteService>()
+            .AddScoped<RegistroCompletoClienteService>()
             .AddScoped<RegistroClienteService>().AddScoped<InvitacionClienteService>().AddScoped<AltaClienteService>()
             .AddScoped<PresentacionCuentaService>().AddScoped<SeguridadClienteService>().BuildServiceProvider();
         async Task<T> Use<S, T>(Func<S, Task<T>> action, int actor = 0) where S : notnull
@@ -108,21 +108,8 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
             await db.Database.OpenConnectionAsync();
             Check((await new IntegridadService(db).VerificarAsync()).EsValida, "DVH/DVV " + label);
         }
-        async Task<ServiceResult<ClaimsIdentity>> Google(string sub, string email, int? link = null, bool verified = true)
-        {
-            string? stamp = null;
-            if (link.HasValue) { await using var db = new MecaniCarContext(options); stamp = await db.Usuarios.Where(u => u.Id == link).Select(u => u.SecurityStamp).SingleAsync(); }
-            return await Use<GoogleClienteService, ServiceResult<ClaimsIdentity>>(s =>
-                (Task<ServiceResult<ClaimsIdentity>>)typeof(GoogleClienteService).GetMethod("ResolverAsync", BindingFlags.NonPublic | BindingFlags.Instance)!
-                    .Invoke(s, new object?[] { new ClaimsPrincipal(new ClaimsIdentity(new[] {
-                        new Claim(ClaimTypes.NameIdentifier, sub), new Claim(ClaimTypes.Email, email),
-                        new Claim(GoogleClienteConfiguracion.EmailVerificado, verified.ToString()),
-                        new Claim(ClaimTypes.GivenName, "Fixture"), new Claim(ClaimTypes.Surname, "Google") }, "Google")), link, stamp })!, link ?? 0);
-        }
         Task<ServiceResult> Register(string email) => Use<RegistroClienteService, ServiceResult>(s =>
             s.SolicitarAsync(new() { Nombre = "Fixture", Apellido = "Correo", Email = email }));
-        RegistroCompletoClienteViewModel Complete(string dni) => new() { Nombre = "Fixture", Apellido = "Completo", Dni = dni,
-            Telefono = "1123456789", Email = "tampered@example.invalid" };
         ActivarClienteViewModel Activation(string email, string dni, string suffix) => new() { Token = mail.Tokens[email],
             Nombre = "Fixture", Apellido = "Activado", Dni = dni, Telefono = "1123456789", Username = prefix + suffix,
             Password = password, ConfirmarPassword = password, Email = "tampered@example.invalid" };
@@ -146,60 +133,36 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                     "missing URL creates no invitation and makes no email attempt");
             }
             finally { config["Invitaciones:UrlBase"] = "http://localhost:5190"; }
-            var g = await Google(prefix + "subject", Email("g"));
-            Check(g.Exitoso, "Google verified identity creates pending CLIENTE (simulated provider)");
-            var googleId = int.Parse(g.Data!.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-            int googlePersona;
-            await using (var db = new MecaniCarContext(options)) {
-                var u = await db.Usuarios.SingleAsync(u => u.Id == googleId); googlePersona = u.PersonaId;
-                Check(u.PrimerLogin && u.PasswordHash == null, "pending Google account has no local password");
-                Check(!await new ClienteHabilitadoService(db).EstaHabilitadoAsync(u.PersonaId), "pending client blocked");
-                Check(!await new PermisoService(db).TienePermisoAsync(u.Id, "CLIENTE_TURNO_CREAR"), "pending client has no business permission");
-                var http = new DefaultHttpContext { User = new(g.Data!) }; http.Request.Method = "GET";
-                http.Request.Path = "/PortalCliente/Index"; var continued = false;
-                await new MecaniCar360.Middleware.PrimerLoginMiddleware(_ => { continued = true; return Task.CompletedTask; }).InvokeAsync(http, db);
-                Check(!continued && http.Response.Headers.Location.ToString() == "/RegistroCompletoCliente/Index", "pending Google middleware blocks direct portal route");
-            }
-            var resumed = await Google(prefix + "subject", Email("g"));
-            Check(resumed.Exitoso && resumed.Data!.FindFirst(ClaimTypes.NameIdentifier)!.Value == googleId.ToString(), "resume same Google Usuario");
-            foreach (var field in new[] { "Nombre", "Apellido", "Dni", "Telefono" }) {
-                var invalid = Complete(Dni(1)); typeof(RegistroCompletoClienteViewModel).GetProperty(field)!.SetValue(invalid, "");
-                Check(!(await Use<RegistroCompletoClienteService, ServiceResult>(s => s.CompletarAsync(googleId, invalid), googleId)).Exitoso,
-                    "required " + field);
-            }
+            // Cuenta local activada por el flujo real; conserva las regresiones de recuperación.
             var firstDni = Dni(1);
-            Check((await Use<RegistroCompletoClienteService, ServiceResult>(s => s.CompletarAsync(googleId, Complete("0" + firstDni)), googleId)).Exitoso,
-                "Google completion does not require local credential");
+            Check((await Register(Email("g"))).Exitoso, "local fixture registration");
+            Check((await Use<InvitacionClienteService, ServiceResult>(s =>
+                s.ActivarAsync(Activation(Email("g"), firstDni, "recuperacion")))).Exitoso, "local fixture activation");
+            int cuentaId, cuentaPersona;
             await using (var db = new MecaniCarContext(options)) {
-                var u = await db.Usuarios.Include(u => u.Persona).SingleAsync(u => u.Id == googleId);
-                Check(u.PersonaId == googlePersona && string.Equals(u.EmailLogin, Email("g"), StringComparison.OrdinalIgnoreCase) && u.Persona.Email == u.EmailLogin,
-                    "verified email immutable, same Persona");
-                Check(u.Persona.Dni == firstDni && !u.PrimerLogin && u.PasswordHash == null, "normalized DNI and Google-only state persisted");
-                Check(await new ClienteHabilitadoService(db).EstaHabilitadoAsync(u.PersonaId), "completed client enabled");
+                var u = await db.Usuarios.SingleAsync(u => u.EmailLogin == Email("g").ToLowerInvariant());
+                cuentaId = u.Id; cuentaPersona = u.PersonaId;
+                Check(await new ClienteHabilitadoService(db).EstaHabilitadoAsync(u.PersonaId), "local client enabled");
             }
-            var googleOnly = await Use<PresentacionCuentaService, PresentacionCuenta>(s => s.ObtenerAsync(googleId));
-            Check(!googleOnly.PasswordLocal && googleOnly.PuedeAgregarPassword && !googleOnly.PuedeVincularGoogle,
-                "Google-only account offers add password, not link Google");
-            Check((await Google(prefix + "subject", Email("g"))).Exitoso, "Google-only account can sign in again");
             await Use<SeguridadClienteService, bool>(async s => { await s.SolicitarRecuperacionAsync(" " + Email("g").ToUpperInvariant() + " "); return true; });
-            var googleRecovery = mail.PasswordTokens[Email("g")];
-            Check(await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(googleRecovery)),
-                "Google-only verified account can request recovery with normalized email");
-            await ComprobarSupresion(googleId, Email("g"));
-            Check(await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(googleRecovery)),
+            var recovery = mail.PasswordTokens[Email("g")];
+            Check(await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(recovery)),
+                "local verified account can request recovery with normalized email");
+            await ComprobarSupresion(cuentaId, Email("g"));
+            Check(await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(recovery)),
                 "suppressed requests leave the current link usable");
             await using (var db = new MecaniCarContext(options)) {
-                var u = await db.Usuarios.SingleAsync(u => u.Id == googleId);
+                var u = await db.Usuarios.SingleAsync(u => u.Id == cuentaId);
                 u.SecurityStamp = Guid.NewGuid().ToString("N"); await db.SaveChangesAsync();
             }
-            Check(!await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(googleRecovery)),
+            Check(!await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(recovery)),
                 "security stamp change invalidates pending password link");
-            await PrepararReemision(googleId);
-            Check(await Use<SeguridadClienteService, bool>(s => s.SolicitarPasswordAsync(googleId), googleId), "send recent verification for add password");
+            await PrepararReemision(cuentaId);
+            Check(await Use<SeguridadClienteService, bool>(s => s.SolicitarPasswordAsync(cuentaId), cuentaId), "send recent verification for add password");
             var proof = mail.PasswordTokens[Email("g")];
             await using (var db = new MecaniCarContext(options))
             {
-                var e = await db.EnlacesPasswordCliente.SingleAsync(e => e.UsuarioId == googleId);
+                var e = await db.EnlacesPasswordCliente.SingleAsync(e => e.UsuarioId == cuentaId);
                 Check(e.TokenHash == TokenInvitacion.Hash(proof) && e.TokenHash != proof &&
                     e.FechaExpiracion - e.FechaCreacion == TimeSpan.FromMinutes(10), "only token hash stored, lifetime ten minutes");
                 e.FechaCreacion = DateTime.UtcNow.AddMinutes(-11); e.FechaExpiracion = DateTime.UtcNow.AddMinutes(-1);
@@ -208,19 +171,19 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                     new() { Token = proof, Password = password, ConfirmarPassword = password }))).Exitoso,
                     "expired email proof cannot establish credentials");
             }
-            Check(await Use<SeguridadClienteService, bool>(s => s.SolicitarPasswordAsync(googleId), googleId), "reissue password link");
+            Check(await Use<SeguridadClienteService, bool>(s => s.SolicitarPasswordAsync(cuentaId), cuentaId), "reissue password link");
             Check(!await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(proof)), "new link invalidates previous link");
             proof = mail.PasswordTokens[Email("g")];
-            await ComprobarSupresion(googleId, Email("g"));
-            await PrepararReemision(googleId);
+            await ComprobarSupresion(cuentaId, Email("g"));
+            await PrepararReemision(cuentaId);
             var emisiones = mail.PasswordHistory.Count;
-            var issuanceRace = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Use<SeguridadClienteService, bool>(s => s.SolicitarPasswordAsync(googleId))));
+            var issuanceRace = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => Use<SeguridadClienteService, bool>(s => s.SolicitarPasswordAsync(cuentaId))));
             Check(issuanceRace.Count(r => r) == 1 && mail.PasswordHistory.Count == emisiones + 1,
                 "concurrent issuance after cooldown sends exactly one new link");
             await using (var db = new MecaniCarContext(options)) {
-                var current = await db.EnlacesPasswordCliente.SingleAsync(e => e.UsuarioId == googleId);
+                var current = await db.EnlacesPasswordCliente.SingleAsync(e => e.UsuarioId == cuentaId);
                 proof = mail.PasswordHistory.Single(t => TokenInvitacion.Hash(t) == current.TokenHash);
-                Check(await db.EnlacesPasswordCliente.CountAsync(e => e.UsuarioId == googleId) == 1,
+                Check(await db.EnlacesPasswordCliente.CountAsync(e => e.UsuarioId == cuentaId) == 1,
                     "concurrent issuance keeps only one current password link");
             }
             Check(await Use<SeguridadClienteService, string?>(s => s.OrientarAsync(proof)) == null, "proof purpose cannot be substituted");
@@ -232,48 +195,45 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                 "concurrent email proof establishes password exactly once on same account");
             Check(!(await Use<SeguridadClienteService, ServiceResult>(s => s.RestablecerAsync(addPassword))).Exitoso,
                 "proof consumed by security stamp rotation");
-            await ComprobarSupresion(googleId, Email("g"));
-            await PrepararReemision(googleId);
+            await ComprobarSupresion(cuentaId, Email("g"));
+            await PrepararReemision(cuentaId);
             await Use<SeguridadClienteService, bool>(async s => { await s.SolicitarRecuperacionAsync(Email("g")); return true; });
             var disabledToken = mail.PasswordTokens[Email("g")];
             Check(disabledToken != proof && await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(disabledToken)),
                 "recovery after cooldown produces a usable new link before disabling account");
             await using (var db = new MecaniCarContext(options)) {
-                var u = await db.Usuarios.SingleAsync(u => u.Id == googleId); u.Activo = false; await db.SaveChangesAsync();
+                var u = await db.Usuarios.SingleAsync(u => u.Id == cuentaId); u.Activo = false; await db.SaveChangesAsync();
             }
             Check(!await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(disabledToken)) &&
-                !await Use<SeguridadClienteService, bool>(s => s.SolicitarPasswordAsync(googleId)), "disabled account cannot issue or use password link");
+                !await Use<SeguridadClienteService, bool>(s => s.SolicitarPasswordAsync(cuentaId)), "disabled account cannot issue or use password link");
             await using (var db = new MecaniCarContext(options)) {
-                var u = await db.Usuarios.SingleAsync(u => u.Id == googleId); u.Activo = true; await db.SaveChangesAsync();
+                var u = await db.Usuarios.SingleAsync(u => u.Id == cuentaId); u.Activo = true; await db.SaveChangesAsync();
             }
             var local = await Use<AccountService, LoginResult>(s => s.LoginAsync(Email("g"), password));
-            var returned = await Google(prefix + "subject", Email("g"));
-            Check(local.Exitoso && local.Usuario!.Id == googleId && local.Usuario.PersonaId == googlePersona &&
-                returned.Data!.FindFirst(ClaimTypes.NameIdentifier)!.Value == googleId.ToString(), "both methods recover same Usuario and Persona");
-            Check(!(await Google(prefix + "other", Email("g"))).Exitoso, "no automatic link by email");
-            Check(!(await Google(prefix + "unverified", Email("bad"), verified: false)).Exitoso, "unverified Google email rejected");
-            var presentation = await Use<PresentacionCuentaService, PresentacionCuenta>(s => s.ObtenerAsync(googleId));
-            Check(presentation.Nombre == "Fixture Completo" && presentation.PasswordLocal && !presentation.PuedeVincularGoogle,
-                "presentation reflects completed Google plus local account");
-            await Integrity("after Google completion");
+            Check(local.Exitoso && local.Usuario!.Id == cuentaId && local.Usuario.PersonaId == cuentaPersona,
+                "recovery preserves Usuario and Persona");
+            var presentation = await Use<PresentacionCuentaService, PresentacionCuenta>(s => s.ObtenerAsync(cuentaId));
+            Check(presentation.Nombre == "Fixture Activado" && presentation.PasswordLocal && presentation.PuedeGestionarPassword,
+                "presentation reflects local account");
+            await Integrity("after local recovery");
 
             var repeated = await Task.WhenAll(new[] { Email("g"), "  " + Email("g").ToUpperInvariant() + "  " }
                 .Select(Register));
             Check(repeated.All(r => r.Exitoso && r.Mensaje == RegistroClienteService.Respuesta),
-                "concurrent existing Google email requests keep neutral response");
-            async Task NoDuplicateGoogle()
+                "concurrent existing local email requests keep neutral response");
+            async Task NoDuplicateAccount()
             {
                 await using var db = new MecaniCarContext(options);
                 var email = Email("g").ToUpperInvariant();
                 Check(await db.Usuarios.CountAsync(u => u.EmailLogin.Trim().ToUpper() == email) == 1 &&
                     await db.Personas.CountAsync(p => p.Email != null && p.Email.Trim().ToUpper() == email) == 1 &&
-                    !await db.InvitacionesCliente.AnyAsync(i => i.EmailDestino.ToUpper() == email) &&
-                    !mail.Tokens.ContainsKey(Email("g")),
-                    "existing Google email creates no Persona, Usuario or invitation token");
+                    await db.InvitacionesCliente.CountAsync(i => i.EmailDestino.ToUpper() == email) == 1 &&
+                    await db.InvitacionesCliente.AllAsync(i => i.EmailDestino.ToUpper() != email || i.FechaConsumida != null),
+                    "existing local email creates no Persona, Usuario or invitation token");
             }
-            await NoDuplicateGoogle();
+            await NoDuplicateAccount();
             Check((await Use<SeguridadClienteService, string?>(s => s.OrientarAsync(mail.Codes[Email("g")])))?
-                .Contains("Google") == true, "verified email receives account-specific guidance");
+                .Contains("correo y contraseña") == true, "verified email receives account-specific guidance");
             Check(await Use<SeguridadClienteService, string?>(s => s.OrientarAsync("altered")) == null,
                 "unverified request receives no account-specific guidance");
 
@@ -300,13 +260,7 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                 Check(await db.Auditorias.AnyAsync(a => a.Entidad == "Usuario" && a.EntidadId == u.Id && a.Accion == "CLIENTE_ACTIVADO"), "activation audit");
             }
             var localPresentation = await Use<PresentacionCuentaService, PresentacionCuenta>(s => s.ObtenerAsync(localId));
-            Check(localPresentation.PasswordLocal && localPresentation.PuedeVincularGoogle, "local-only authentication options");
-            Check(!(await Google(prefix + "subject", Email("local"), localId)).Exitoso,
-                "already linked subject cannot move to another account");
-            Check((await Google(prefix + "localSubject", Email("local"), localId)).Exitoso,
-                "local account links free verified Google identity");
-            Check(!(await Use<PresentacionCuentaService, PresentacionCuenta>(s => s.ObtenerAsync(localId))).PuedeVincularGoogle,
-                "link option disappears after successful linking");
+            Check(localPresentation.PasswordLocal && localPresentation.PuedeGestionarPassword, "local authentication options");
             var change = new CambiarContraseñaViewModel { ContraseñaActual = "incorrecta", NuevaContraseña = password + "2", ConfirmarNuevaContraseña = password + "2" };
             Check(!(await Use<AccountService, ServiceResult<ClaimsIdentity>>(s => s.CambiarContraseñaAsync(change, localId), localId)).Exitoso,
                 "password change rejects missing recent proof of current password");
@@ -321,7 +275,7 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                 var u = await db.Usuarios.Include(u => u.Persona).SingleAsync(u => u.Id == localId);
                 Check(u.Persona.Telefono == "1198765432" && u.Persona.Nombre == "Fixture" && u.Persona.Dni == activation.Dni,
                     "contact contract ignores identity fields");
-                Check((await db.Personas.FindAsync(googlePersona))!.Telefono == "1123456789", "other client's contact unchanged");
+                Check((await db.Personas.FindAsync(cuentaPersona))!.Telefono == "1123456789", "other client's contact unchanged");
             }
             await Register(Email("expired"));
             await using (var db = new MecaniCarContext(options)) {
@@ -358,27 +312,6 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
             }
             await Integrity("after concurrency");
 
-            var googleRace1 = await Google(prefix + "gr1", Email("gr1"));
-            var googleRace2 = await Google(prefix + "gr2", Email("gr2"));
-            Check(googleRace1.Exitoso && googleRace2.Exitoso, "two pending Google fixtures for completion race");
-            var gr1 = int.Parse(googleRace1.Data!.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-            var gr2 = int.Parse(googleRace2.Data!.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-            Check(!(await Use<RegistroCompletoClienteService, ServiceResult>(s => s.CompletarAsync(gr1, Complete(firstDni)), gr1)).Exitoso,
-                "Google completion cannot take another Persona by DNI");
-            var completionDni = Dni(7);
-            var completions = await Task.WhenAll(
-                Use<RegistroCompletoClienteService, ServiceResult>(s => s.CompletarAsync(gr1, Complete(completionDni)), gr1),
-                Use<RegistroCompletoClienteService, ServiceResult>(s => s.CompletarAsync(gr2, Complete("0" + completionDni)), gr2));
-            Check(completions.Count(r => r.Exitoso) == 1, "concurrent Google completion same DNI: one winner");
-            await using (var db = new MecaniCarContext(options)) {
-                var accounts = await db.Usuarios.Include(u => u.Persona).Where(u => u.Id == gr1 || u.Id == gr2).ToListAsync();
-                var loser = accounts.Single(u => u.PrimerLogin);
-                Check(loser.PasswordHash == null && loser.Persona.Dni == null &&
-                    !await db.Auditorias.AnyAsync(a => a.Entidad == "Usuario" && a.EntidadId == loser.Id && a.Accion == "REGISTRO_CLIENTE_COMPLETADO"),
-                    "losing Google completion leaves no password, DNI or success audit");
-            }
-            await Integrity("after Google completion race");
-
             int caja;
             await using (var db = new MecaniCarContext(options)) {
                 var u = new Usuario { Username = prefix + "caja", EmailLogin = Email("caja").ToLowerInvariant(), PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
@@ -387,8 +320,6 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                 db.Usuarios.Add(u); await db.SaveChangesAsync(); caja = u.Id;
             }
             Check((await Use<AccountService, LoginResult>(s => s.LoginAsync(Email("caja"), password))).Exitoso, "CAJA credentials unchanged");
-            Check(!(await Google(prefix + "internal", Email("caja"))).Exitoso && !(await Google(prefix + "link", Email("caja"), caja)).Exitoso,
-                "Google cannot create or link an internal identity");
             Check(!await Use<SeguridadClienteService, bool>(s => s.PuedeGestionarAsync(caja)), "internal account excluded from client credential setup");
             var created = await Use<AltaClienteService, ServiceResult<ClienteOperativoViewModel>>(s => s.CrearAsync(new() {
                 Nombre = "Fixture", Apellido = "Presencial", Dni = Dni(5), Email = Email("cajaClient"), Telefono = "1123456789" }, caja), caja);
@@ -423,8 +354,6 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                 start.ArgumentList.Add(dll); start.ArgumentList.Add("--urls"); start.ArgumentList.Add(url.ToString());
                 start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
                 start.Environment["ConnectionStrings__DefaultConnection"] = cs.ConnectionString;
-                start.Environment["Authentication__Google__ClientId"] = "";
-                start.Environment["Authentication__Google__ClientSecret"] = "";
                 start.Environment["Logging__LogLevel__Default"] = "Error";
                 foreach (var item in config.AsEnumerable()) if (item.Value != null) start.Environment[item.Key.Replace(":", "__")] = item.Value;
                 start.Environment["Smtp__Port"] = smtp.Port.ToString();
@@ -472,13 +401,13 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                         ["Nombre"] = "Fixture", ["Apellido"] = "Duplicado", ["Email"] = "  " + Email("g").ToUpperInvariant() + "  " });
                     Check(duplicate.StatusCode == HttpStatusCode.OK &&
                         WebUtility.HtmlDecode(await duplicate.Content.ReadAsStringAsync()).Contains(RegistroClienteService.Respuesta),
-                        "HTTP existing Google email returns neutral public response");
-                    await NoDuplicateGoogle();
+                        "HTTP existing local email returns neutral public response");
+                    await NoDuplicateAccount();
                     var orientation = await Page(client, "/RegistroCliente/Orientacion");
                     Check((await Post(client, "/RegistroCliente/Orientacion", "", new() { ["Codigo"] = smtp.Code })).StatusCode == HttpStatusCode.BadRequest,
                         "guidance requires antiforgery");
                     var guide = await Post(client, "/RegistroCliente/Orientacion", Anti(orientation), new() { ["Codigo"] = smtp.Code });
-                    Check(WebUtility.HtmlDecode(await guide.Content.ReadAsStringAsync()).Contains("Inicie sesión mediante Google"),
+                    Check(WebUtility.HtmlDecode(await guide.Content.ReadAsStringAsync()).Contains("correo y contraseña"),
                         "HTTP guidance disclosed only after email proof");
                     var anonymous = await client.GetAsync("/PortalCliente/MisDatos");
                     Check(anonymous.StatusCode == HttpStatusCode.Redirect && anonymous.Headers.Location!.ToString().Contains("Login"), "anonymous portal rejected");
@@ -507,19 +436,19 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                     Check((await Post(client, "/PortalCliente/MisDatos", "", new() { ["Telefono"] = "1166666666" })).StatusCode == HttpStatusCode.BadRequest,
                         "contact without antiforgery rejected");
                     var changed = await Post(client, "/PortalCliente/MisDatos", Anti(contact), new() {
-                        ["Telefono"] = "1177777777", ["PersonaId"] = googlePersona.ToString(), ["UsuarioId"] = googleId.ToString(),
+                        ["Telefono"] = "1177777777", ["PersonaId"] = cuentaPersona.ToString(), ["UsuarioId"] = cuentaId.ToString(),
                         ["Email"] = Email("g"), ["Dni"] = firstDni, ["Nombre"] = "Injected" });
                     Check(changed.StatusCode == HttpStatusCode.Redirect, "HTTP own contact update");
                     await using (var db = new MecaniCarContext(options)) {
                         var p = await db.Personas.SingleAsync(p => p.Email == Email("http"));
                         Check(p.Telefono == "1177777777" && p.Nombre == "Fixture" && p.Dni == data.Dni &&
-                            (await db.Personas.FindAsync(googlePersona))!.Telefono == "1123456789", "HTTP mass assignment and IDOR blocked");
+                            (await db.Personas.FindAsync(cuentaPersona))!.Telefono == "1123456789", "HTTP mass assignment and IDOR blocked");
                     }
                     var denied = await client.GetAsync("/Usuario/Administracion");
                     Check(denied.StatusCode == HttpStatusCode.Forbidden || (denied.StatusCode == HttpStatusCode.Redirect &&
                         denied.Headers.Location!.ToString().Contains("AccesoDenegado")), "client cannot enter internal administration");
                     // Existing local CLIENTE with incomplete data exercises the same registration MVC
-                    // screen as a Google pending account, without forging an OAuth cookie.
+                    // screen with a real local authenticated cookie.
                     await using (var db = new MecaniCarContext(options)) {
                         var p = await db.Personas.SingleAsync(p => p.Email == Email("http"));
                         p.Telefono = null; await db.SaveChangesAsync();
@@ -546,22 +475,16 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                     Check(logout.StatusCode == HttpStatusCode.Redirect, "logout POST works");
                     var afterLogout = await client.GetAsync("/PortalCliente/Index");
                     Check(afterLogout.StatusCode == HttpStatusCode.Redirect && afterLogout.Headers.Location!.ToString().Contains("Login"), "cookie removed after logout");
-                    // Set up a Google-only fixture after obtaining a real authenticated cookie.
-                    // No pre-existing account is involved; these writes use EF and preserve DVH/DVV.
                     int httpId;
                     await using (var db = new MecaniCarContext(options))
                         httpId = await db.Usuarios.Where(u => u.EmailLogin == Email("http")).Select(u => u.Id).SingleAsync();
-                    Check((await Google(prefix + "httpGoogle", Email("http"), httpId)).Exitoso, "HTTP fixture links Google");
                     await Post(client, "/Account/Login", Anti(await Page(client, "/Account/Login")),
                         new() { ["username"] = Email("http"), ["password"] = password });
-                    await using (var db = new MecaniCarContext(options)) {
-                        var u = await db.Usuarios.SingleAsync(u => u.Id == httpId); u.PasswordHash = null; await db.SaveChangesAsync();
-                    }
-                    var onlyGooglePortal = await Page(client, "/PortalCliente/Index");
-                    Check(WebUtility.HtmlDecode(onlyGooglePortal).Contains("Agregar contraseña") && !onlyGooglePortal.Contains("passwordGoogle"), "HTTP Google-only security actions");
+                    var seguridad = await Page(client, "/SeguridadCliente/Cuenta");
+                    Check(WebUtility.HtmlDecode(seguridad).Contains("Cambiar contraseña"), "HTTP local security actions");
                     Check((await Post(client, "/SeguridadCliente/SolicitarEnlace", "", new())).StatusCode == HttpStatusCode.BadRequest,
                         "credential proof request requires antiforgery");
-                    var sent = await Post(client, "/SeguridadCliente/SolicitarEnlace", Anti(onlyGooglePortal), new());
+                    var sent = await Post(client, "/SeguridadCliente/SolicitarEnlace", Anti(seguridad), new());
                     Check(sent.StatusCode == HttpStatusCode.OK && !string.IsNullOrEmpty(smtp.PasswordToken), "HTTP password link sent to local SMTP fixture");
                     async Task<string> OpenLink(string token) {
                         using var request = new HttpRequestMessage(HttpMethod.Get, "/SeguridadCliente/Restablecer");
@@ -577,7 +500,7 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                     var newForm = await OpenLink(smtp.PasswordToken);
                     Check(await Use<SeguridadClienteService, bool>(s => s.ValidarEnlaceAsync(smtp.PasswordToken)), "GET does not consume password link");
                     var values = new Dictionary<string, string> { ["Token"] = smtp.PasswordToken, ["Password"] = password, ["ConfirmarPassword"] = password,
-                        ["UsuarioId"] = googleId.ToString() };
+                        ["UsuarioId"] = cuentaId.ToString() };
                     Check((await Post(client, "/SeguridadCliente/Restablecer", "", new(values))).StatusCode == HttpStatusCode.BadRequest,
                         "adding credential requires antiforgery");
                     var added = await Post(client, "/SeguridadCliente/Restablecer", Anti(newForm), values);
@@ -586,9 +509,9 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                     var relogin = await Post(client, "/Account/Login", Anti(await Page(client, "/Account/Login")),
                         new() { ["username"] = Email("http"), ["password"] = password });
                     Check(relogin.StatusCode == HttpStatusCode.Redirect, "new local credential authenticates same account");
-                    var bothPortal = await Page(client, "/PortalCliente/Index");
-                    Check(!WebUtility.HtmlDecode(bothPortal).Contains("Agregar contraseña") && !bothPortal.Contains("passwordGoogle") &&
-                        bothPortal.Contains("Cambiar"), "HTTP both methods show change password only");
+                    var bothPortal = await Page(client, "/SeguridadCliente/Cuenta");
+                    Check(!WebUtility.HtmlDecode(bothPortal).Contains("Agregar contraseña") &&
+                        bothPortal.Contains("Cambiar"), "HTTP local account shows change password");
                     await PrepararReemision(httpId);
                     var previousToken = smtp.PasswordToken;
                     var changeSent = await Post(client, "/SeguridadCliente/SolicitarEnlace", Anti(bothPortal), new());
@@ -618,9 +541,8 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                     Check((await Post(client, "/SeguridadCliente/Restablecer", Anti(resetForm), new() {
                         ["Token"] = recoveryToken, ["Password"] = password, ["ConfirmarPassword"] = password })).StatusCode == HttpStatusCode.Redirect,
                         "HTTP recovery from login succeeds");
-                    Check((await Use<AccountService, LoginResult>(s => s.LoginAsync(Email("http"), password))).Usuario?.Id == httpId &&
-                        (await Google(prefix + "httpGoogle", Email("http"))).Data?.FindFirst(ClaimTypes.NameIdentifier)?.Value == httpId.ToString(),
-                        "recovery preserves same user and Google identity");
+                    Check((await Use<AccountService, LoginResult>(s => s.LoginAsync(Email("http"), password))).Usuario?.Id == httpId,
+                        "recovery preserves same local user");
                     using var cajaClient = Client();
                     var cajaLogin = await Post(cajaClient, "/Account/Login", Anti(await Page(cajaClient, "/Account/Login")),
                         new() { ["username"] = Email("caja"), ["password"] = password });
@@ -666,7 +588,6 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                 (a.Entidad == "Usuario" && a.EntidadId != null && userIds.Contains(a.EntidadId.Value)) ||
                 (a.Entidad == "Persona" && a.EntidadId != null && personIds.Contains(a.EntidadId.Value)) ||
                 (a.Entidad == "InvitacionCliente" && a.EntidadId != null && invitationIds.Contains(a.EntidadId.Value))).ToListAsync());
-            db.IdentidadesExternas.RemoveRange(await db.IdentidadesExternas.Where(i => userIds.Contains(i.UsuarioId)).ToListAsync());
             db.EnlacesPasswordCliente.RemoveRange(await db.EnlacesPasswordCliente.Where(e => userIds.Contains(e.UsuarioId)).ToListAsync());
             db.InvitacionesCliente.RemoveRange(invitations);
             db.PersonaRoles.RemoveRange(await db.PersonaRoles.Where(p => personIds.Contains(p.PersonaId)).ToListAsync());

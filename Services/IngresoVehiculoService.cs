@@ -6,6 +6,7 @@ using MecaniCar360.Models.Enums;
 using MecaniCar360.Models.ViewModels;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace MecaniCar360.Services
 {
@@ -403,14 +404,14 @@ namespace MecaniCar360.Services
             catch (DbUpdateException ex)
                 when (EsViolacionUnicidad(ex))
             {
-                await transaction.RollbackAsync();
+                await RevertirSiActivaAsync(transaction, ex);
 
                 return ServiceResult<OrdenTrabajo>.Error(
                     "No se pudo completar la recepción porque el turno, la orden o el vehículo ya tiene una asociación activa.");
             }
-            catch
+            catch (Exception ex)
             {
-                await transaction.RollbackAsync();
+                await RevertirSiActivaAsync(transaction, ex);
                 throw;
             }
         }
@@ -453,6 +454,23 @@ namespace MecaniCar360.Services
                 ingresos);
         }
 
+        private static async Task RevertirSiActivaAsync(IDbContextTransaction transaction, Exception original)
+        {
+            // SqlClient desvincula la conexión cuando el coordinador ya completó el rollback.
+            if (transaction.GetDbTransaction().Connection == null)
+                return;
+
+            try
+            {
+                await transaction.RollbackAsync(CancellationToken.None);
+            }
+            catch (Exception rollback)
+            {
+                throw new AggregateException(
+                    "Falló la operación de recepción y también su rollback.", original, rollback);
+            }
+        }
+
         private async Task<bool> TienePermisoAsync(
             int usuarioId,
             string patente)
@@ -471,19 +489,5 @@ namespace MecaniCar360.Services
         }
 
 
-        // =====================================
-        // VEHÍCULO EN EL TALLER
-        // =====================================
-
-        public async Task<bool> VehiculoEstaEnTallerAsync(
-            int vehiculoId, int usuarioSolicitanteId)
-        {
-            if (!await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "INGRESO_VER")) return false;
-
-            return await _context.IngresosVehiculo
-                .AnyAsync(i =>
-                    i.VehiculoId == vehiculoId &&
-                    !i.FechaEgreso.HasValue);
-        }
     }
 }

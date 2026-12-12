@@ -495,7 +495,6 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
             (a.Entidad == "Turno" && a.EntidadId != null && turnos.Contains(a.EntidadId.Value))));
         await Borrar(db.InvitacionesCliente.Where(i => personas.Contains(i.PersonaId)));
         await Borrar(db.EnlacesPasswordCliente.Where(e => usuarios.Contains(e.UsuarioId)));
-        await Borrar(db.IdentidadesExternas.Where(i => usuarios.Contains(i.UsuarioId)));
         await Borrar(db.PersonaRoles.Where(r => personas.Contains(r.PersonaId)));
         await Borrar(db.Usuarios.Where(u => usuarios.Contains(u.Id)));
         await Borrar(db.Personas.Where(p => personas.Contains(p.Id)));

@@ -1,15 +1,10 @@
 using System.ComponentModel.DataAnnotations;
-using System.Security.Claims;
 using MecaniCar360.Data;
 using MecaniCar360.Helpers;
 using MecaniCar360.Models;
 using MecaniCar360.Models.ViewModels;
-using Microsoft.AspNetCore.Authentication;
 
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace MecaniCar360.Tests;
@@ -31,18 +26,6 @@ public class OnboardingClienteTests
         var down = Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.AlterColumnOperation>(migration.DownOperations[1]);
         Assert.False(down.IsNullable);
         Assert.Null(down.DefaultValue);
-    }
-
-    [Theory]
-    [InlineData(null, null, false)]
-    [InlineData("id-ficticio", "", false)]
-    [InlineData("", "secreto-ficticio", false)]
-    [InlineData("id-ficticio", "secreto-ficticio", false)]
-    public void Google_DeshabilitadoInclusoConCredenciales(string? id, string? secret, bool esperado)
-    {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
-            ["Authentication:Google:ClientId"] = id, ["Authentication:Google:ClientSecret"] = secret }).Build();
-        Assert.Equal(esperado, GoogleClienteConfiguracion.Disponible(config));
     }
 
     [Fact]
@@ -93,43 +76,4 @@ public class OnboardingClienteTests
         Assert.Equal(valido, Validator.TryValidateObject(vm, new(vm), new List<ValidationResult>(), true));
     }
 
-    [Theory]
-    [InlineData("subject", "cliente@example.invalid", "true", true, true)]
-    [InlineData("subject", "cliente@example.invalid", "false", true, false)]
-    [InlineData("subject", "cliente@example.invalid", "", true, false)]
-    [InlineData("", "cliente@example.invalid", "true", true, false)]
-    [InlineData("subject", "invalido", "true", true, false)]
-    [InlineData("subject", "cliente@example.invalid", "true", false, false)]
-    public void Google_ExigeIdentidadYEmailVerificados(string subject, string email, string verificado, bool autenticado, bool valido)
-    {
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, subject),
-            new Claim(ClaimTypes.Email, email), new Claim(GoogleClienteConfiguracion.EmailVerificado, verificado) }, autenticado ? "Google" : null));
-        var resultado = IdentidadGoogleVerificada.Leer(principal);
-        Assert.Equal(valido, resultado != null);
-        if (valido) Assert.Equal(subject, resultado!.Subject);
-    }
-
-    [Fact]
-    public async Task Google_SinConfiguracion_NoRegistraProvider()
-    {
-        var services = new ServiceCollection().AddLogging();
-        services.AddAuthentication();
-        services.AgregarGoogleCliente(new ConfigurationBuilder().Build());
-        using var provider = services.BuildServiceProvider();
-        Assert.Null(await provider.GetRequiredService<IAuthenticationSchemeProvider>().GetSchemeAsync("Google"));
-    }
-
-    [Fact]
-    public async Task Google_ConConfiguracion_NoRegistraProveedorNiCookieTemporal()
-    {
-        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
-            ["Authentication:Google:ClientId"] = "ficticio", ["Authentication:Google:ClientSecret"] = "ficticio" }).Build();
-        var services = new ServiceCollection().AddLogging();
-        services.AddAuthentication();
-        services.AgregarGoogleCliente(config);
-        using var provider = services.BuildServiceProvider();
-        var schemes = provider.GetRequiredService<IAuthenticationSchemeProvider>();
-        Assert.Null(await schemes.GetSchemeAsync("Google"));
-        Assert.Null(await schemes.GetSchemeAsync(GoogleClienteConfiguracion.Externa));
-    }
 }

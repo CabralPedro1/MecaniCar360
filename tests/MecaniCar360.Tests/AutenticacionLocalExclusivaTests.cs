@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using MecaniCar360.Controllers;
 using Microsoft.AspNetCore.Builder;
@@ -11,7 +12,7 @@ using Xunit;
 
 namespace MecaniCar360.Tests;
 
-public class GoogleDeshabilitadoTests
+public class AutenticacionLocalExclusivaTests
 {
     [Fact]
     public async Task Http_RutasGoogleNoPublicadas_YAccionesLocalesConservadas()
@@ -43,5 +44,35 @@ public class GoogleDeshabilitadoTests
                 }
         }
         finally { await app.StopAsync(); }
+    }
+
+    [Fact]
+    public void Migracion_RetiraSoloIdentidadesExternas_YDownNoRecuperaDatos()
+    {
+        var migracion = new MecaniCar360.Migrations.RetirarIdentidadesExternasGoogle();
+        var borrado = Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.DropTableOperation>(
+            Assert.Single(migracion.UpOperations));
+        Assert.Equal("IdentidadesExternas", borrado.Name);
+        var tabla = Assert.Single(migracion.DownOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateTableOperation>());
+        Assert.Equal("IdentidadesExternas", tabla.Name);
+        Assert.Single(tabla.ForeignKeys);
+        Assert.Equal("Usuarios", tabla.ForeignKeys[0].PrincipalTable);
+        Assert.Equal(2, migracion.DownOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateIndexOperation>().Count());
+        Assert.DoesNotContain(migracion.DownOperations, o => o is Microsoft.EntityFrameworkCore.Migrations.Operations.InsertDataOperation);
+    }
+
+    [Fact]
+    public void Modelo_SinIdentidadesExternas_ConservaInvitacionesCredencialesYQuinceConjuntos()
+    {
+        using var db = new MecaniCar360.Data.MecaniCarContext(
+            new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<MecaniCar360.Data.MecaniCarContext>()
+                .UseSqlServer("Server=127.0.0.1,1;Database=SoloModelo;Integrated Security=True").Options);
+        Assert.Null(db.Model.FindEntityType("MecaniCar360.Models.IdentidadExterna"));
+        Assert.NotNull(db.Model.FindEntityType(typeof(MecaniCar360.Models.InvitacionCliente)));
+        Assert.NotNull(db.Model.FindEntityType(typeof(MecaniCar360.Models.EnlacePasswordCliente)));
+        Assert.NotNull(db.Model.FindEntityType(typeof(MecaniCar360.Models.Usuario))!.FindProperty("PasswordHash"));
+        Assert.Equal(15, MecaniCar360.Data.Integridad.RegistroEntidadesProtegidas.Todas.Count);
+        Assert.False(db.Database.HasPendingModelChanges());
+        Assert.Equal(System.Data.ConnectionState.Closed, db.Database.GetDbConnection().State);
     }
 }
