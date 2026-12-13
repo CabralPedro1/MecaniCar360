@@ -56,8 +56,17 @@ La nueva migración elimina únicamente `IdentidadesExternas`; no cambia los 15 
 **Aplicada y verificada en la base local autorizada: 28 migraciones y 15 conjuntos DVV válidos.** Antes de actualizar otra instalación o recrear una base, comprobar instancia,
 nombre, entorno y respaldo; solicitar confirmación explícita. No iniciar la aplicación para
 aplicar implícitamente la migración. No tocar bases E2E, Concurrency, compartidas o producción.
-Si una instalación conserva cuentas sin contraseña local, resolver su acceso antes de eliminar
-identidades; no asumir que el inventario de otra instalación es aplicable.
+Antes de migrar, verificar que cada cuenta vinculada tenga una credencial BCrypt local y una
+invitación consumida de la misma persona para su correo de acceso actual. Una cuenta creada
+con Google puede haber agregado contraseña sin pasar por esa invitación. En ese caso perdería
+el acceso al portal y a la recuperación de contraseña.
+
+La migración y el script detienen el borrado con el error 51001 si falta alguno
+de esos requisitos. Conservar los vínculos y resolver la verificación de titularidad con el
+responsable de la instalación antes de reintentar. No fabricar invitaciones consumidas ni
+vincular usuarios por coincidencia de correo. Si la migración 28 ya se aplicó, el control
+no se ejecuta retroactivamente. Ante cuentas afectadas, revisar el respaldo previo y solicitar
+autorización para la recuperación.
 
 `Up` elimina la tabla y sus identidades. `Down` recrea la estructura vacía, no recupera
 los vínculos eliminados. Recuperar datos requiere un respaldo verificado.

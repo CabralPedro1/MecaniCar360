@@ -592,10 +592,15 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
             db.InvitacionesCliente.RemoveRange(invitations);
             db.PersonaRoles.RemoveRange(await db.PersonaRoles.Where(p => personIds.Contains(p.PersonaId)).ToListAsync());
             await db.SaveChangesAsync();
+            // Cada login HTTP deja una sesión aun después del logout. Las dos FK son restrictivas.
+            db.SesionesAuditoria.RemoveRange(await db.SesionesAuditoria.Where(s => userIds.Contains(s.UsuarioId)).ToListAsync());
+            await db.SaveChangesAsync();
             db.Usuarios.RemoveRange(users); await db.SaveChangesAsync();
-            db.Personas.RemoveRange(people); await db.SaveChangesAsync(); await tx.CommitAsync();
+            db.Personas.RemoveRange(people); await db.SaveChangesAsync();
             Check(!await db.Personas.AnyAsync(p => personIds.Contains(p.Id)) && !await db.Usuarios.AnyAsync(u => userIds.Contains(u.Id)) &&
+                !await db.SesionesAuditoria.AnyAsync(s => userIds.Contains(s.UsuarioId)) &&
                 !await db.InvitacionesCliente.AnyAsync(i => invitationIds.Contains(i.Id)), "fixtures cleaned through EF");
+            await tx.CommitAsync();
             await Integrity("after cleanup");
         }
     }

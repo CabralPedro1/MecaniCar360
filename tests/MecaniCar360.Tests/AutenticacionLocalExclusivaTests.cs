@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using System.Net;
 using MecaniCar360.Controllers;
 using Microsoft.AspNetCore.Builder;
@@ -50,9 +51,27 @@ public class AutenticacionLocalExclusivaTests
     public void Migracion_RetiraSoloIdentidadesExternas_YDownNoRecuperaDatos()
     {
         var migracion = new MecaniCar360.Migrations.RetirarIdentidadesExternasGoogle();
-        var borrado = Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.DropTableOperation>(
-            Assert.Single(migracion.UpOperations));
+        Assert.Equal(2, migracion.UpOperations.Count);
+        var control = Assert.IsType<SqlOperation>(migracion.UpOperations[0]);
+        Assert.False(control.SuppressTransaction);
+        Assert.Contains("u.[PasswordHash] IS NULL", control.Sql);
+        Assert.Contains("OR NOT EXISTS", control.Sql);
+        Assert.Contains("i.[PersonaId] = u.[PersonaId]", control.Sql);
+        Assert.Contains("i.[EmailDestino] = u.[EmailLogin]", control.Sql);
+        Assert.Contains("i.[FechaConsumida] IS NOT NULL", control.Sql);
+        Assert.Contains("THROW 51001", control.Sql);
+        var borrado = Assert.IsType<DropTableOperation>(migracion.UpOperations[1]);
         Assert.Equal("IdentidadesExternas", borrado.Name);
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz != null && !File.Exists(Path.Combine(raiz.FullName, "MecaniCar360.csproj")))
+            raiz = raiz.Parent;
+        Assert.NotNull(raiz);
+        var script = File.ReadAllText(Path.Combine(raiz.FullName, "scripts",
+            "20261211235813_RetirarIdentidadesExternasGoogle.sql")).ReplaceLineEndings();
+        var antesDeBorrar = script.Split("DROP TABLE [IdentidadesExternas];");
+        Assert.Equal(2, antesDeBorrar.Length);
+        Assert.Contains(control.Sql.ReplaceLineEndings(), antesDeBorrar[0]);
+        Assert.DoesNotContain("GO", antesDeBorrar[0].Split(Environment.NewLine));
         var tabla = Assert.Single(migracion.DownOperations.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateTableOperation>());
         Assert.Equal("IdentidadesExternas", tabla.Name);
         Assert.Single(tabla.ForeignKeys);

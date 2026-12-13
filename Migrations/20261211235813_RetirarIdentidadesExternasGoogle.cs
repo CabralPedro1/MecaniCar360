@@ -11,6 +11,29 @@ namespace MecaniCar360.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // La contraseña por sí sola no acredita el correo. Mantener los bloqueos hasta el DROP.
+            // PasswordHash es nvarchar: los 60 caracteres ASCII de BCrypt ocupan 120 bytes.
+            migrationBuilder.Sql("""
+                IF EXISTS (
+                    SELECT 1
+                    FROM [IdentidadesExternas] AS e WITH (HOLDLOCK)
+                    JOIN [Usuarios] AS u WITH (HOLDLOCK) ON u.[Id] = e.[UsuarioId]
+                    WHERE u.[PasswordHash] IS NULL
+                       OR DATALENGTH(u.[PasswordHash]) <> 120
+                       OR u.[PasswordHash] COLLATE Latin1_General_100_BIN2 NOT LIKE N'$2[aby]$[0-9][0-9]$%'
+                       OR SUBSTRING(u.[PasswordHash], 5, 2) NOT BETWEEN N'04' AND N'31'
+                       OR SUBSTRING(u.[PasswordHash], 8, 53) COLLATE Latin1_General_100_BIN2 LIKE N'%[^./A-Za-z0-9]%'
+                       OR NOT EXISTS (
+                           SELECT 1
+                           FROM [InvitacionesCliente] AS i WITH (HOLDLOCK)
+                           WHERE i.[PersonaId] = u.[PersonaId]
+                             AND i.[EmailDestino] = u.[EmailLogin]
+                             AND i.[FechaConsumida] IS NOT NULL
+                       )
+                )
+                    THROW 51001, N'Retiro de Google bloqueado. Verifique la credencial local y la invitación consumida para el correo actual de cada cuenta vinculada.', 1;
+                """);
+
             migrationBuilder.DropTable(
                 name: "IdentidadesExternas");
         }
