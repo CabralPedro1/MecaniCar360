@@ -85,6 +85,6 @@ public class AceptacionPresentacionPrivacidadTests
         Assert.DoesNotContain("cliente.Telefono", fuente("Views/Persona/Clientes.cshtml"));
         Assert.DoesNotContain("asp-action=\"Vincular\"", fuente("Views/PortalCliente/Index.cshtml"));
         Assert.Contains("asp-action=\"SolicitarEnlace\"", fuente("Views/SeguridadCliente/Cuenta.cshtml"));
-        Assert.DoesNotContain("asp-action=\"Vincular\"", fuente("Views/GoogleCliente/Seguridad.cshtml"));
+        Assert.DoesNotContain("asp-action=\"Vincular\"", fuente("Views/SeguridadCliente/Cuenta.cshtml"));
     }
 }

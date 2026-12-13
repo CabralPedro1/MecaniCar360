@@ -29,11 +29,11 @@ public sealed class ReportesService(MecaniCarContext db, PermisoService permisos
             Rechazadas = grupos.Where(g => g.Estado == EstadoOrden.Rechazado).Sum(g => g.Cantidad),
             Estados = Enum.GetValues<EstadoOrden>().Select(e => new ReporteEstado(e, grupos.Where(g => g.Estado == e).Sum(g => g.Cantidad))).ToList()
         };
-        var facturas = db.Facturas.AsNoTracking().Where(f => f.Estado != EstadoFactura.Anulada && f.FechaEmision >= desde && f.FechaEmision < fin);
+        var facturas = db.Facturas.AsNoTracking().Where(f => (f.Estado == EstadoFactura.Emitida || f.Estado == EstadoFactura.Pagada) && f.FechaEmision >= desde && f.FechaEmision < fin);
         m.Facturas = await facturas.CountAsync();
         m.Facturado = await facturas.SumAsync(f => (decimal?)f.Total) ?? 0;
         // Cobros por fecha de pago, incluso de facturas emitidas fuera del período.
-        m.Cobrado = await db.Pagos.Where(p => p.Estado == EstadoPago.Pagado && p.Factura.Estado != EstadoFactura.Anulada &&
+        m.Cobrado = await db.Pagos.Where(p => p.Estado == EstadoPago.Pagado && (p.Factura.Estado == EstadoFactura.Emitida || p.Factura.Estado == EstadoFactura.Pagada) &&
             p.FechaPago >= desde && p.FechaPago < fin).SumAsync(p => (decimal?)p.Monto) ?? 0;
         var pagos = db.Pagos.Where(p => p.Estado == EstadoPago.Pagado).GroupBy(p => p.FacturaId)
             .Select(g => new { Id = g.Key, Total = g.Sum(p => p.Monto) });

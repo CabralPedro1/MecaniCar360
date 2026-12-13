@@ -70,7 +70,7 @@ En **cada fila**, ejecutar por separado 320, 375, 768 y 1366 px de ancho, y repe
 | Pantalla / m?dulo | Perfil autorizado (seg?n patentes) | Tablas / formularios y acciones cr?ticas | Resultado esperado | 320/375/768/1366 | Zoom 200 % | Teclado | Estado / evidencia |
 |---|---|---|---|---|---|---|---|
 | Layout, sidebar, Mi cuenta | Cinco perfiles | Abrir/cerrar men?, grupos, notificaciones y logout POST | Accesos completos, dropdown legible, foco retorna al disparador | Pendiente | Pendiente | Pendiente | Pendiente; no ejecutado |
-| Login, primer ingreso y contrase?a | Visitante / usuario correspondiente | Mostrar contrase?a, errores, Google y guardar datos | Controles legibles y mensajes ?ntegros; sin cambios de identidad | Pendiente | Pendiente | Pendiente | Pendiente; no ejecutado |
+| Login, primer ingreso y contrase?a | Visitante / usuario correspondiente | Mostrar contrase?a, errores y guardar datos | Controles legibles y mensajes ?ntegros; sin cambios de identidad | Pendiente | Pendiente | Pendiente | Pendiente; no ejecutado |
 | Registro, completar registro y recuperaci?n | Visitante / CLIENTE pendiente o titular | Solicitudes, errores y confirmaciones | Mensajes neutros y campos asociados | Pendiente | Pendiente | Pendiente | Pendiente; no ejecutado |
 | Activaci?n y restablecimiento independientes | Titular del enlace | Enlace vigente, inv?lido y vencido | Aislamiento y recursos locales conservados | Pendiente | Pendiente | Pendiente | Pendiente; no ejecutado |
 | Dashboard, inicio operativo, reportes y auditor?a | ADMIN; inicio seg?n perfil | Filtros, indicadores, tablas, gr?ficos y PDF existente | Datos y acciones sin cortes; valores legibles | Pendiente | Pendiente | Pendiente | Pendiente; no ejecutado |
@@ -98,7 +98,7 @@ Todos **NO EJECUTADOS** en fase E. Requieren autorizaci?n separada para preparar
 5. Presupuesto rechazado ? cobro de diagn?stico seg?n reglas existentes ? entrega; no suponer reparaci?n aprobada.
 6. Ingresos, salidas y ajustes de stock, lotes y proveedores: cantidades v?lidas, saldo e integridad coherentes tras ?xito y rechazo.
 7. Garant?as, calificaci?n y ownership; notificaciones e historial coherentes con recursos autorizados.
-8. Sesi?n, revocaci?n, alta/recuperaci?n y vinculaci?n Google: autorizaci?n adicional para SMTP/OAuth externos, cuentas ficticias aisladas y enlaces reales. No reutilizar credenciales existentes.
+8. Sesi?n, revocaci?n, alta/recuperaci?n local: autorizaci?n adicional para SMTP externo, cuentas ficticias aisladas y enlaces reales. No reutilizar credenciales existentes.
 9. Concurrencia y rollback: campa?a aislada documentada en `../tests/MecaniCar360.ConcurrencyTests/README.md`. Los 28 escenarios escritos no fueron ejecutados; B1 permanece como limitaci?n: coordinaci?n no demuestra espera SQL efectiva. Setup y ejecuci?n necesitan autorizaci?n independiente.
 
 Tras cada circuito, comprobar resultados persistidos, historial/auditor?a e integridad DVH/DVV donde corresponda. No recalcular verificadores para ocultar diferencias. La aprobaci?n visual no sustituye estas verificaciones.

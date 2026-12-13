@@ -222,7 +222,9 @@ public class AuditoriaSesionesTests
         var catalog=CatalogoAuditoria.Operaciones.Select(o=>o.Codigo).ToHashSet(StringComparer.Ordinal);
         var missing=emitted.Where(code=>!catalog.Contains(code)).OrderBy(code=>code,StringComparer.Ordinal).ToArray();
         Assert.NotEmpty(emitted);
-        Assert.Equal(102,emitted.Count);
+        // Retirados los cuatro emisores OAuth; las etiquetas históricas permanecen.
+        Assert.Equal(98,emitted.Count);
+        Assert.DoesNotContain(emitted, code => code.Contains("GOOGLE", StringComparison.Ordinal));
         Assert.Empty(missing);
     }
 }

@@ -16,15 +16,11 @@ public sealed class ClienteHabilitadoService(MecaniCarContext context)
             .Where(u => u.PersonaId == personaId && u.Activo && u.Persona.Activo &&
                 u.Persona.Roles.Any(pr => pr.FechaBaja == null && pr.Rol.Activo && pr.Rol.Nombre == RolesSistema.CLIENTE))
             .SingleOrDefaultAsync();
-        return usuario != null && !usuario.PrimerLogin && (CredencialEstablecida(usuario.PasswordHash) ||
-            await context.IdentidadesExternas.AnyAsync(i => i.UsuarioId == usuario.Id &&
-                i.Proveedor == ProveedorIdentidadExterna.Google && i.IdentificadorExterno.Trim() != ""))
+        return usuario != null && !usuario.PrimerLogin && CredencialEstablecida(usuario.PasswordHash)
             && Helpers.RegistroCompletoCliente.PersonaCompleta(usuario.Persona)
             && await CorreoVerificadoAsync(usuario);
     }
 
-    public async Task<bool> CorreoVerificadoAsync(Usuario usuario) => await context.IdentidadesExternas.AnyAsync(i =>
-        i.UsuarioId == usuario.Id && i.Proveedor == ProveedorIdentidadExterna.Google && i.IdentificadorExterno.Trim() != "")
-        || await context.InvitacionesCliente.AnyAsync(i => i.PersonaId == usuario.PersonaId
+    public async Task<bool> CorreoVerificadoAsync(Usuario usuario) => await context.InvitacionesCliente.AnyAsync(i => i.PersonaId == usuario.PersonaId
             && i.FechaConsumida != null && i.EmailDestino == usuario.EmailLogin);
 }

@@ -117,7 +117,11 @@ public sealed partial class SqlConcurrencyTests
             var order=await read.Db.OrdenesTrabajo.SingleAsync(o=>o.Id==ot);
             Assert.Equal(reverse?f.MechanicPerson2:f.MechanicPerson1,order.MecanicoId);
             Assert.Equal(EstadoOrden.Pendiente,order.EstadoActual);
-            Assert.Equal(1,await read.Db.Auditorias.CountAsync(a=>a.Entidad=="OrdenTrabajo" && a.EntidadId==ot && a.Accion=="MECANICO_ASIGNADO"));
+            var eventos=await read.Db.Auditorias.Where(a=>a.Entidad=="OrdenTrabajo" && a.EntidadId==ot
+                && (a.Accion=="ORDEN_TOMADA" || a.Accion=="MECANICO_ASIGNADO")).ToListAsync();
+            var evento=Assert.Single(eventos);
+            Assert.Equal(administrativa && reverse?"MECANICO_ASIGNADO":"ORDEN_TOMADA",evento.Accion);
+            Assert.Equal(reverse?otherActor:f.Mechanic1,evento.UsuarioId);
         }
         finally { await env.VerifyAsync(); }
     }

@@ -58,7 +58,6 @@ namespace MecaniCar360.Services
                     EmailLogin = p.Usuario == null ? null : p.Usuario.EmailLogin,
                     UsuarioActivo = p.Usuario == null ? null : (bool?)p.Usuario.Activo,
                     CredencialLocalDisponible = p.Usuario != null && p.Usuario.PasswordHash != null && p.Usuario.PasswordHash.Trim() != "",
-                    GoogleVinculado = p.Usuario != null && p.Usuario.IdentidadesExternas.Any(i => i.Proveedor == MecaniCar360.Models.Enums.ProveedorIdentidadExterna.Google),
                     EsCliente = p.Roles.Any(pr => pr.FechaBaja == null && pr.Rol.Activo && pr.Rol.Nombre == RolesSistema.CLIENTE),
                     EsPersonal = p.Roles.Any(pr => RolesSistema.Internos.Contains(pr.Rol.Nombre)),
                     Roles = p.Roles.OrderBy(pr => pr.Rol.Nombre).Select(pr => new RolCuentaViewModel

@@ -1,13 +1,16 @@
 # MecaniCar360 1.0 — Plan de cierre
 
-> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+> **Cierre de limpieza — 12/12/2026:** [acta verificada, hashes y alcance](LIMPIEZA-FINAL.md#cierre-verificado-de-limpieza--12122026). Campaña focalizada `bf3c59c872e8403189178d471c4363fc`: TRX inspeccionado, 6/6 aprobadas y únicas; estado guardado con código 0, claim 1, 28 migraciones y 15 conjuntos válidos. Antecedente `dfc0266…`: 67/71 aprobadas, cuatro fallas conservadas y luego corregidas; no se repitió esa campaña. Las 889 pruebas no SQL y builds limpios corresponden a la validación previa. Limpieza técnica lista para revisión de commit/PR; no equivale a aceptación general en navegador. No se abrió SQL en esta revisión.
+
+
+> Alcance vigente — 11/12/2026: Google OAuth retirado definitivamente. Se conservan autorregistro por correo, invitaciones de CAJA, activación y recuperación/cambio de contraseña locales. Seguridad: `/SeguridadCliente/Cuenta`. La migración `RetirarIdentidadesExternasGoogle` elimina únicamente la tabla de identidades externas; aplicada y verificada en la base local de desarrollo durante esta limpieza (28 migraciones y 15 conjuntos DVV válidos). Esto no acredita su aplicación en otras instalaciones. Las referencias OAuth históricas no son funcionalidades ni pruebas pendientes actuales. Las migraciones históricas permanecen intactas.
 
 
 ## Estado vigente
 
 ### Revisión documental — 25/11/2026
 
-Referencia local `c10d0ee`: auditoría ampliada, acceso local sin Google, turnos Confirmados automáticamente, semaforización informativa, excepciones de vehículo/compatibilidad y herramientas E2E presentes. Inventario de código: 23 migraciones; aplicación efectiva en cada base no consultada. Resultado previo comunicado: 785 tests no SQL aprobados y build con 4 advertencias E2E.SafeCopy; no se repitieron aquí. Auditoría manual, circuito E2E completo y aceptación por perfil permanecen pendientes salvo acta específica.
+Referencia local `c10d0ee`: auditoría ampliada, acceso local sin Google, turnos Confirmados automáticamente, semaforización informativa, excepciones de vehículo/compatibilidad y herramientas E2E presentes. Inventario actualizado del repositorio: 28 migraciones; aplicación efectiva en cada base no consultada. Resultado previo comunicado: 785 tests no SQL aprobados y build con 4 advertencias E2E.SafeCopy; no se repitieron aquí. Auditoría manual, circuito E2E completo y aceptación por perfil permanecen pendientes salvo acta específica.
 
 Patrones y límites académicos: [PATRONES-Y-DEFENSA.md](PATRONES-Y-DEFENSA.md). No hay evidencia suficiente para asignar commits a cuatro iteraciones ni atribuir responsabilidades individuales; completar con entregas oficiales, sin inferirlas de fechas de Git. La política propuesta de ramas/PR está en [README](../README.md#trabajo-colaborativo); protección remota no verificada.
 
@@ -107,7 +110,7 @@ Regla definitiva de asignacion: CAJA recibe y genera OT sin asignar; MECANICO to
 | CAJA | `Inicio/Caja`; `Persona/Clientes`, `Turno`, `IngresoVehiculo`, OT, `Factura`, `Garantia` | Alta presencial, invitaciones según permisos, vehículos, agenda, recepción con generación de OT, seguimiento, facturación, cobros, entrega y garantías; no asigna mecánicos | Un recorrido completo con transiciones válidas y rechazos; formularios recuperan valores; asignación denegada |
 | MECANICO | `Inicio/Mecanico`; OT pendientes/asignadas/detalle, presupuesto, `Stock/ConsultaTecnica` | Tomar OT, diagnóstico, evidencias, presupuesto/versiones, reparación y finalización según asignación | Sin datos comerciales restringidos; OT ajena denegada; selector de repuestos y mensajes |
 | STOCK | `Inicio/Stock`; `Stock`, movimientos/proveedores/lotes | Alta sin stock inicial, proveedores, ingreso/salida/ajuste y trazabilidad | SKU duplicado, estados activos/inactivos, mensajes, conciliación lote/movimiento/existencia |
-| CLIENTE | `PortalCliente/Index`; MisDatos, vehículos, turnos, órdenes, presupuestos, facturas, garantías | Registro/invitación/Google, completar datos, credenciales duales, enlaces de contraseña, operaciones propias, decisiones de presupuesto y calificación | Propiedad de recursos, sesión pendiente/inactiva, enlaces reales, presentación móvil |
+| CLIENTE | `PortalCliente/Index`; MisDatos, vehículos, turnos, órdenes, presupuestos, facturas, garantías | Registro/invitación local, completar datos, credenciales locales, enlaces de contraseña, operaciones propias, decisiones de presupuesto y calificación | Propiedad de recursos, sesión pendiente/inactiva, enlaces reales, presentación móvil |
 
 Referencias: `AccountController.DestinoInicialAsync`, `InicioController`, `InicioOperativoService`, `PermisoService`, `PermisosVista`, `PresentacionCuentaService`, `ClienteHabilitadoService`, `Attributes/PermisoAttribute.cs` y `Views/Shared/_Layout.cshtml`.
 

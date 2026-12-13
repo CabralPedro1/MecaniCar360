@@ -39,6 +39,7 @@ public static class CatalogoAuditoria
         new("FAMILIA_PATENTE_QUITADA", "Administracion", "Familia patente quitada"),
         new("GARANTIA_ANULADA", "Posventa", "Garantia anulada"),
         new("GARANTIA_CREADA", "Posventa", "Garantia creada"),
+        // Códigos históricos de auditoría: no habilitan autenticación externa.
         new("GOOGLE_VINCULACION_RECHAZADA", "Seguridad", "Google vinculacion rechazada"),
         new("GOOGLE_VINCULADO", "Seguridad", "Google vinculado"),
         new("INGRESO_VEHICULO_ORDEN_CREADA", "Taller", "Recepcionar vehículo y generar OT"),

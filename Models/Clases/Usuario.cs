@@ -15,8 +15,6 @@ namespace MecaniCar360.Models
         [MaxLength(200)]
         public string? PasswordHash { get; set; }
 
-        public List<IdentidadExterna> IdentidadesExternas { get; set; } = new();
-
         public const string SecurityStampClaim = "SecurityStamp";
 
         [Required, MaxLength(32)]

@@ -11,7 +11,7 @@ Código local revisado: `c10d0ee`, incluida la ampliación de auditoría. Result
 La auditoría implementa filtros, páginas de 25 y detalle con AUDITORIA_VER; su aceptación de navegador y persistencia/rollback real de los nuevos eventos estaba pendiente en ese corte histórico. Playwright tiene seis casos rápidos, tres de circuito (incluidos dos negativos) y un visual omitido explícitamente; código presente no equivale a circuito aprobado. Ver [E2E](../tests/e2e/README.md). Los cierres SQL se atribuyen sólo a sus campañas/filtros, no acreditan los 28 casos originales completos ni cierran B1. Ninguna fila manual pasa a PASS por esta edición.
 
 
-> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+> Alcance vigente — 11/12/2026: Google OAuth retirado definitivamente. Se conservan autorregistro por correo, invitaciones de CAJA, activación y recuperación/cambio de contraseña locales. Seguridad: `/SeguridadCliente/Cuenta`. La migración `RetirarIdentidadesExternasGoogle` elimina únicamente la tabla de identidades externas; aplicada y verificada en la base local de desarrollo durante esta limpieza (28 migraciones y 15 conjuntos DVV válidos). Esto no acredita su aplicación en otras instalaciones. Las referencias OAuth históricas no son funcionalidades ni pruebas pendientes actuales. Las migraciones históricas permanecen intactas.
 
 
 ## Antecedente de estado — 27/10/2026
@@ -71,10 +71,10 @@ git diff --check
 | Build | PASS, 0 errores | Build incremental posterior: 0 warnings emitidos; durante la compilación de la suite aparecieron las 26 CS8618 conocidas. No afirmar que fueron eliminadas |
 | `ModeloEfTests` | PASS | Modelo/snapshot sin cambios, conexión cerrada; nueve mapeos `decimal(18,2)`. No consulta esquema SQL ni prueba overflow real |
 | `NavegacionCierreTests` | PASS | Controladores invocados directamente y aserciones sobre fuentes: retornos, error de presupuesto, botones por patente, consulta técnica, accesos cliente y duplicación OT. No clics reales |
-| `CabecerasHtmlTests` | PASS | HTTP en host Kestrel mínimo, sin aplicación/SQL: no-store, nosniff, no-referrer, conservación de CSP y redirect simulado OAuth. No prueba Google real |
+| `CabecerasHtmlTests` | PASS | HTTP en host Kestrel mínimo, sin aplicación/SQL: no-store, nosniff, no-referrer, conservación de CSP y redirect externo simulado, sin proveedor de autenticación |
 | `PermisosVistaTests`, `ClienteInactivoMiddlewareTests`, `ComposicionSeguridadTests` | PASS dentro de suite | Regresiones de componentes; no login real de los cinco perfiles ni lectura de sus permisos actuales |
 | `TablasResponsiveTests`, `EnlaceSeguroPresentacionTests`, `RecursosLayoutTests` | PASS dentro de suite | Estructura/recursos del marcado. No demuestran ausencia de desbordamiento, contraste suficiente ni uso con teclado |
-| `StockPresupuestoRegresionTests` y pruebas de onboarding/credenciales | PASS dentro de suite | Regresiones específicas; no SMTP, consentimiento Google ni flujo persistido completo |
+| `StockPresupuestoRegresionTests` y pruebas de onboarding/credenciales | PASS dentro de suite | Regresiones específicas; no SMTP ni flujo persistido completo |
 | Alta/toma/transiciones/recepción: pruebas de atomicidad y lectura vigente | PASS dentro de suite | Evidencia estructural y casos del entorno de pruebas; no demuestra carreras reales de SQL Server |
 
 ## 4. Preparación mínima de la sesión real
@@ -129,7 +129,7 @@ En las matrices, **L** significa recorrido previsto de consulta; **W** implica e
 | CL02 / L y W autorizado | PortalCliente/Index → MisDatos → actualizar contacto permitido | Nombre/apellido correctos; identidad y campos no editables preservados; POST antiforgery; no modificación de otro cliente | S / M |
 | CL03 / L; altas W | MisVehiculos/Vehiculo → NuevoVehiculo; MisTurnos/Turno → NuevoTurno/cancelar | Sólo recursos propios; catálogo/horarios útiles; validaciones y estado visibles; manipular ID no permite ver/alterar titular ajeno | S / M |
 | CL04 / L | MisOrdenes/Orden → diagnóstico actual → MisPresupuestos/Propio → facturas propias/pagos → garantías propias | Consultas consistentes con CORE, sin historial interno restringido ni datos ajenos; archivos privados autorizados | S / M |
-| CL05 / W | Acción de seguridad de cuenta → enlace de agregar/cambiar/recuperar contraseña; sin opciones de vinculación Google | Acción según credenciales persistidas, sin duplicación visual; fragmento eliminado, token fuera de query; POST antiforgery, vencido/usado rechazado, sesiones invalidadas. Google permanece deshabilitado | S / M |
+| CL05 / W | Acción de seguridad de cuenta → enlace de agregar/cambiar/recuperar contraseña; sin opciones de vinculación Google | Acción según credenciales persistidas, sin duplicación visual; fragmento eliminado, token fuera de query; POST antiforgery, vencido/usado rechazado, sesiones invalidadas. Google fue retirado definitivamente | S / M |
 | PV01 / CAJA + CLIENTE / W | Garantia/Crear desde operación elegible → detalle interno/propio → anulación autorizada; calificación propia | Cobertura/vigencia y permisos existentes; cliente no califica OT ajena ni accede a garantía ajena | S / M |
 | PV02 / todos / L y W | Notificacion/Index → recurso; marcar leída individual/todas | Sólo notificaciones propias, destino permitido; marcado sin afectar otro usuario. Historial de OT/diagnóstico/presupuesto y auditoría accesible a quien corresponde | S / M |
 
@@ -253,3 +253,11 @@ Todos los casos parten en **NO EJECUTADO**. Registrar resultado por cada variant
 5. **Bloque obligatorio pendiente hasta su aceptación explícita.** No cerrar variantes sin datos como aprobadas. Si SEM06 u otros límites no pueden observarse sin infringir las restricciones, registrar la limitación y solicitar decisión expresa del responsable; la evidencia automatizada se conserva por separado. Todo defecto reproducible se registra antes de corregirlo. No generar notificaciones, cambiar prioridades ni bloquear operaciones como parte del indicador.
 
 Fuentes: `Helpers/SemaforoOrden.cs`, `Views/Shared/_SemaforoOrden.cshtml`, `Controllers/OrdenTrabajoController.cs`, `Controllers/PortalClienteController.cs` y `Services/OrdenTrabajoService.cs`. Se conservan las seis vistas existentes y sus controles; este bloque sólo agrega aceptación manual.
+
+## Facturas con dos estados — aceptación pendiente (12/12/2026)
+
+Complemento de CO11/CO12: [contrato vigente y compatibilidad](CASOS-DE-USO.md#estados-de-factura-vigentes--12122026).
+
+Verificar emisión positiva → Emitida; pago parcial → Emitida; pago de saldo → Pagada; total cero → Pagada sin pago ficticio. Repetir un POST con saldo anterior debe rechazarse sin duplicar cobros. Entrega y garantía conservan sus condiciones; la entrega cambia la OT, no la factura. Los indicadores incluyen sólo los estados admitidos. Confirmar previamente ausencia de estados persistidos fuera de 0/1; ante excepciones, detener despliegue y resolverlas con autorización específica.
+
+Estos casos de navegador y la comprobación de datos existentes están PENDIENTES; no se reatribuyen los resultados históricos a este cambio. No se alteran las anulaciones de órdenes de compra ni garantías.

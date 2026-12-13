@@ -58,7 +58,6 @@ public sealed class InicioOperativoService(PermisoService permisos, TurnoService
                 await Acceso("PROVEEDOR_VER", "Proveedores", "Proveedor");
             }
         }
-        model.VerDetalleOrden = await permisos.TienePermisoAsync(actor, "ORDEN_VER_DETALLE");
         await Acceso("NOTIFICACION_VER", "Notificaciones", "Notificacion");
         return model;
     }

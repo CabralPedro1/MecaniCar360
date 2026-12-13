@@ -1,8 +1,10 @@
 # Patrones de diseño y evidencia para la defensa
 
-Revisión estática al 25/11/2026, referencia `c10d0ee`. Se describe código existente, sin acreditar nuevas ejecuciones ni adjudicar trabajo a integrantes o iteraciones.
+Limpieza 11/12/2026: se verificaron consumidores de Strategy en FacturaService, State en diagnóstico/OT/presupuesto, Composite en PermisoService y Observer en PresupuestoService. El retiro de OAuth no altera estos consumidores. Singleton no requiere implementación adicional.
 
-## Cuatro patrones adicionales a Singleton
+Revisión del código actual. Se describe la implementación y sus límites sin adjudicar trabajo a integrantes o iteraciones. No se infiere que una prueba externa, SMTP o SQL haya sido ejecutada si no se informa expresamente.
+
+## Cuatro patrones seleccionados para el requisito académico
 
 ### Composite: permisos jerárquicos
 
@@ -26,7 +28,7 @@ classDiagram
     }
 ```
 
-[ComposicionSeguridadTests](../tests/MecaniCar360.Tests/ComposicionSeguridadTests.cs) aporta comprobaciones de composición y ciclos del servicio; no se presenta como cobertura directa exhaustiva del grafo.
+[ComposicionSeguridadTests](../tests/MecaniCar360.Tests/ComposicionSeguridadTests.cs) comprueba ciclos en el servicio de seguridad. [PatronesAcademicosTests](../tests/MecaniCar360.Tests/PatronesAcademicosTests.cs) ejercita directamente la composición anidada, permisos inactivos, duplicados y ciclos por referencia.
 
 ### Observer: notificación de presupuesto
 
@@ -48,7 +50,7 @@ classDiagram
     }
 ```
 
-`NotificacionOrdenObserver` existe, pero no está registrado en la composición normal revisada. Las notificaciones internas se persisten directamente en la transacción del presupuesto: no atribuirlas a ese observador. El código acredita integración del correo; SMTP real y recepción requieren evidencia específica, no un test simulado.
+Las notificaciones internas se persisten directamente en la transacción del presupuesto; no atribuirlas al Observer. El Observer funcional es el de correo, ejecutado después del commit. [PatronesAcademicosTests](../tests/MecaniCar360.Tests/PatronesAcademicosTests.cs) comprueba suscripción, notificación y baja del `OrdenSubject`; no demuestra entrega SMTP real.
 
 ### Strategy: medios de pago
 
@@ -72,7 +74,17 @@ classDiagram
 
 **Limitación explícita:** las tres implementaciones asignan `Pagado` y completan la tarea, con resultados equivalentes. No procesan bancos, tarjetas ni transferencias reales. Es Strategy integrado con variación funcional mínima simulada, no una pasarela. La selección del medio es el ejemplo defendible; no afirmar algoritmos bancarios distintos. La fábrica es simple, no un quinto patrón GoF Factory Method. Las pruebas de facturación no acreditan procesamiento externo.
 
-### Template Method: preparación y transporte de correo
+La estrategia de descuento también se usa en `FacturaService`; [ComprasDescuentosYNegocioRegresionTests](../tests/MecaniCar360.Tests/ComprasDescuentosYNegocioRegresionTests.cs) cubre el cálculo porcentual. Las pruebas SQL de facturación no se ejecutaron en esta validación.
+
+### State: transiciones de órdenes de trabajo
+
+Participantes: [OrdenStateService](../Patterns/State/OrdenStateService.cs), `IEstadoOrdenHandler` y los handlers concretos. Los consumidores son `DiagnosticoService`, `OrdenTrabajoService` y `PresupuestoService`.
+
+Las operaciones de negocio seleccionan un handler para registrar el nuevo estado y su historial; `OrdenStateService` centraliza el cambio e impide cambiar una orden entregada. Las precondiciones completas y la elección de transición permanecen en los servicios de negocio. Es una implementación activa y acotada del patrón, no una máquina de estados completa ni una matriz de transiciones autorizadas.
+
+[PatronesAcademicosTests](../tests/MecaniCar360.Tests/PatronesAcademicosTests.cs) verifica un cambio con historial y el bloqueo de una orden entregada. No se atribuye a estas pruebas cobertura de los flujos SQL del taller.
+
+### Implementación adicional no contabilizada: Template Method
 
 [EmailService](../Services/EmailService.cs) fija en `EnviarCorreoAsync` la secuencia: validar argumentos/configuración, construir cliente SMTP y mensaje, invocar `EnviarMensajeAsync` y liberar recursos. La operación principal no es virtual; el paso protegido de transporte sí lo es. La clase base ofrece una implementación SMTP predeterminada.
 
@@ -94,14 +106,14 @@ classDiagram
     }
 ```
 
-Ejemplo: capturar un correo o simular fallo manteniendo la misma preparación. Se aprovecha especialmente en infraestructura de pruebas. [E2EInfrastructureTests](../tests/MecaniCar360.Tests/E2EInfrastructureTests.cs), [EmisionCorreoCuentaTests](../tests/MecaniCar360.Tests/EmisionCorreoCuentaTests.cs) y [ActivacionAdminTests](../tests/MecaniCar360.Tests/ActivacionAdminTests.cs) contienen comprobaciones con transporte simulado. Se identificó su código; no se ejecutaron durante esta revisión.
+Ejemplo: capturar un correo o simular fallo manteniendo la misma preparación. Es un patrón presente en el transporte de correo, pero no integra los cuatro seleccionados para el requisito. [E2EInfrastructureTests](../tests/MecaniCar360.Tests/E2EInfrastructureTests.cs), [EmisionCorreoCuentaTests](../tests/MecaniCar360.Tests/EmisionCorreoCuentaTests.cs) y [ActivacionAdminTests](../tests/MecaniCar360.Tests/ActivacionAdminTests.cs) contienen comprobaciones con transporte simulado.
 
-## Qué no se contabiliza
+## Elementos retirados y alcance del requisito
 
-- Singleton queda fuera de los cuatro requeridos. `AddSingleton` expresa un ciclo de vida DI; por sí solo no demuestra el Singleton clásico con construcción controlada.
-- [State](../Patterns/State/OrdenStateService.cs) es parcial: handlers y enum no concentran las reglas completas de transición del taller.
-- [Facade](../Patterns/Facade/MecaniCarFacade.cs) es un envoltorio limitado, sin consumo funcional completo demostrado.
-- [Memento](../Patterns/Memento/PresupuestoOriginator.cs) contiene captura/restauración, sin integración funcional demostrada en el circuito actual.
+- El requisito académico se cumple con Strategy, State, Composite y Observer; Singleton no se suma ni requiere una implementación GoF adicional. Los registros de ciclo de vida DI y el acceso a datos se conservaron.
+- Facade era una delegación de dos métodos hacia `PresupuestoService`, registrada sin consumidores. Se retiraron la clase y el registro; las operaciones siguen disponibles en el servicio.
+- Las seis clases Memento de presupuesto y diagnóstico no tenían consumidores ni pruebas; se retiraron sin afectar entidades ni persistencia.
+- `NotificacionOrdenObserver` no tenía registro ni consumidor y se retiró. `EmailOrdenObserver` y su integración posterior al commit se conservan.
 - MVC, DI y EF Core explican arquitectura y tecnología; no se suman automáticamente como patrones GoF propios.
 
 ## Cuatro iteraciones: evidencia pendiente de clasificación

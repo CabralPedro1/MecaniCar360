@@ -2,8 +2,7 @@
 {
     public enum EstadoFactura
     {
-        Emitida,
-        Pagada,
-        Anulada
+        Emitida = 0,
+        Pagada = 1
     }
 }

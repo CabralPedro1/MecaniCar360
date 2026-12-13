@@ -1,5 +1,8 @@
 # BLOQUE 12 — Tests académicos
 
+> **Cierre de limpieza — 12/12/2026:** [acta verificada, hashes y alcance](LIMPIEZA-FINAL.md#cierre-verificado-de-limpieza--12122026). Campaña focalizada `bf3c59c872e8403189178d471c4363fc`: TRX inspeccionado, 6/6 aprobadas y únicas; estado guardado con código 0, claim 1, 28 migraciones y 15 conjuntos válidos. Antecedente `dfc0266…`: 67/71 aprobadas, cuatro fallas conservadas y luego corregidas; no se repitió esa campaña. Las 889 pruebas no SQL y builds limpios corresponden a la validación previa. Limpieza técnica lista para revisión de commit/PR; no equivale a aceptación general en navegador. No se abrió SQL en esta revisión.
+
+
 ## Referencia vigente — 25/11/2026
 
 Código local revisado: `c10d0ee`, incluida la ampliación de auditoría. Resultado comunicado en la sesión del 24/11: **785 pruebas .NET sin SQL aprobadas, 0 fallidas y 0 omitidas**, build sin errores y 4 advertencias en `scripts/E2E.SafeCopy.cs`. No se ejecutaron pruebas, SQL ni navegador para esta revisión documental. Los recuentos de 26 CS8618 y 212/221/248 tests de octubre son históricos. Ver [advertencias](ADVERTENCIAS-1.0.md).
@@ -7,7 +10,7 @@ Código local revisado: `c10d0ee`, incluida la ampliación de auditoría. Result
 La auditoría implementa filtros, páginas de 25 y detalle con AUDITORIA_VER; su aceptación de navegador y persistencia/rollback real de los nuevos eventos sigue pendiente. Playwright tiene seis casos rápidos, tres de circuito (incluidos dos negativos) y un visual omitido explícitamente; código presente no equivale a circuito aprobado. Ver [E2E](../tests/e2e/README.md). Los cierres SQL se atribuyen sólo a sus campañas/filtros, no acreditan los 28 casos originales completos ni cierran B1. Ninguna fila manual pasa a PASS por esta edición.
 
 
-> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+> Alcance vigente — 11/12/2026: Google OAuth retirado definitivamente; no existe proveedor, controlador ni servicio de autenticación externa. Se mantienen los flujos locales. Migración 28 aplicada y verificada en la base local autorizada (ver LIMPIEZA-FINAL.md); las migraciones y evidencias históricas se conservan.
 
 
 ## Antecedente de referencia — 27/10/2026
@@ -344,7 +347,7 @@ Validaci?n ejecutada SEC-05: build CierreB sin errores (26 advertencias CS8618 p
 
 ## SEC-07 ? Dependencias NuGet (03/11/2026)
 
-Se mantiene `net8.0`, los cuatro paquetes EF Core `8.0.2`, SqlClient `5.1.4`, Google `8.0.30`, BCrypt `4.0.3` y PDFsharp `6.2.4`. No se modificaron servicios, modelo ni migraciones. Se agregaron seis referencias expl?citas en el proyecto principal para elevar exclusivamente las ra?ces transitivas necesarias; los proyectos dependientes las reciben por ProjectReference.
+Se mantiene `net8.0`, los cuatro paquetes EF Core `8.0.2`, SqlClient `5.1.4`, BCrypt `4.0.3` y PDFsharp `6.2.4`. No se modificaron servicios, modelo ni migraciones. Se agregaron seis referencias expl?citas en el proyecto principal para elevar exclusivamente las ra?ces transitivas necesarias; los proyectos dependientes las reciben por ProjectReference.
 
 | Paquete/grupo | Resuelto anterior | Resuelto nuevo | Motivo |
 |---|---|---|---|
@@ -468,3 +471,26 @@ Aceptación manual después de revisar/aplicar la migración y autorizar arranqu
 6. Revisar teclado, móvil y mensajes; no afirmar aceptación por el renderizado automatizado. No modificar datos existentes ni aplicar la migración sin autorización independiente.
 
 Validación final de esta intervención: recompilación de aplicación y compilación de los tres auxiliares con **0 errores y 0 advertencias**; **714 pruebas .NET no SQL aprobadas**, más **16 regresiones puras de SnapshotJson aprobadas**; **29 pruebas JavaScript aprobadas**. Sin fallidas ni omitidas. Modelo EF y snapshot coincidentes mediante la prueba automatizada; `git diff --check` sin errores. El scaffolding de EF informa las advertencias preexistentes de precisión decimal implícita (no son advertencias del compilador); no se cambiaron esos contratos. No se ejecutaron SQL, seeds, migraciones ni campañas. La aplicación de la migración y las verificaciones de concurrencia, restricciones y rollback en SQL Server siguen pendientes.
+
+## Validación del retiro del estado de anulación de factura — 12/12/2026
+
+Cambio local posterior a `51f8bea`, sin commit ni publicación. [Contrato y control previo de datos](CASOS-DE-USO.md#estados-de-factura-vigentes--12122026). Se conservan todas las evidencias históricas anteriores, que no se reatribuyen a esta modificación.
+
+- `dotnet build MecaniCar360.sln --configuration Debug --no-restore -p:UseAppHost=false -v:q`: aprobado, 0 errores y 0 advertencias.
+- `dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration Debug --no-restore -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests' -v:q`: 893 aprobadas, 0 fallidas, 0 omitidas. Incluye comparación modelo/snapshot sin conexión SQL.
+- Durante ambos comandos: MC360_CONCURRENCY_EXECUTE, MC360_INTEGRATION_12C1, MC360_CIRCUITO y MC360_E2E_EXECUTE en 0, sólo en el proceso de validación.
+- Regresiones nuevas: valores persistidos 0/1 y contrato del enum; garantía rechazada para valores desconocidos 2, -1 y 99; guarda estática del rechazo de cobro y filtros positivos de indicadores. Esta última inspecciona código y no acredita ejecución de consultas SQL.
+- El primer intento de build usó CierreB a nivel solución y fue rechazado con MSB4126: la solución no define esa configuración. Se utilizó Debug sin modificar configuraciones.
+- `git diff --check`: aprobado. No se ejecutó SQL, host funcional, navegador ni migraciones. Compatibilidad de datos existentes y aceptación de CO11/CO12 pendientes.
+
+### Comprobación de datos previa a publicación — 12/12/2026
+
+Consulta realizada a las 17:30:39 (UTC−03:00), exclusivamente mediante SELECT y metadatos, sin iniciar la aplicación. Servidor confirmado por SERVERPROPERTY: `BOOK-JKTL5UI49E\CABRALPEDRO`; DB_NAME(): `MecaniCar360`; identidad efectiva: `BOOK-JKTL5UI49E\cabra`, autenticación Windows integrada. Se comprobó también ORIGINAL_LOGIN sin reproducir su identificador personal en esta documentación.
+
+Destino identificado en appsettings.json; sin override de DefaultConnection detectado en archivos de entorno examinados, User Secrets, variables de proceso/usuario/equipo ni perfiles de lanzamiento. Los perfiles locales usan Development. El operador confirmó que esta misma instalación/base se utilizará para la entrega académica. No se utilizó una campaña aislada como sustituto de la base principal.
+
+Metadatos: tabla `dbo.Facturas`, columnas `Id` y `Estado`, ambas int NOT NULL. Resultado: **total 0; Emitida (0): 0; Pagada (1): 0; NULL: 0; estados distintos de 0/1 o NULL: 0**. GROUP BY Estado e inventario de Id/Estado desconocidos devolvieron cero filas. La condición de compatibilidad queda satisfecha para este destino en el momento de la consulta; no certifica otras instalaciones ni cambios posteriores.
+
+La conexión inicial dentro del sandbox falló antes de consultar; la conexión Windows integrada fuera del sandbox permitió los SELECT autorizados, sin cambiar certificados, permisos ni configuración. No se realizaron escrituras SQL, pruebas SQL, migraciones, seeds ni recalculado DVH/DVV.
+
+Se reutilizan el build Debug sin errores/advertencias y las 893 pruebas no SQL del apartado anterior: no hubo cambios de código posteriores que requirieran repetirlos. La campaña focalizada de seis escenarios corresponde al cierre previo y NO verifica esta modificación de estados. Continúan pendientes la aceptación de navegador y la comprobación de cualquier instalación distinta de la inspeccionada. Los pendientes de datos descritos durante la implementación quedan resueltos sólo para el destino anterior; se conservan como antecedente.

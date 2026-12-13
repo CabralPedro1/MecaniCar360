@@ -8,7 +8,7 @@ Su objetivo es centralizar información que suele quedar dispersa entre reservas
 
 ## Funcionalidades
 
-- **Clientes y acceso:** alta presencial, autorregistro por correo, invitaciones, autenticación local y enlaces seguros de contraseña. Google está temporalmente deshabilitado; ADMIN inicial se activa por correo sin contraseña predeterminada.
+- **Clientes y acceso:** alta presencial, autorregistro por correo, invitaciones, autenticación local y enlaces seguros de contraseña. Google OAuth fue retirado definitivamente; ADMIN inicial se activa por correo sin contraseña predeterminada.
 - **Vehículos y turnos:** marcas/modelos de catálogo o excepciones manuales por vehículo; titularidad, agenda y reservas automáticamente Confirmadas. Cupos diarios y por horario, excepciones por fecha, cancelación, reprogramación y ausencias automáticas. La confirmación manual queda para pendientes históricos.
 - **Taller:** recepción, generación de órdenes de trabajo (OT), toma/asignación, diagnóstico e historial, evidencias, presupuestos versionados, aprobación/rechazo, reparación, semaforización informativa y entrega.
 - **Stock:** repuestos, proveedores, precios de compra, lotes, ingresos, salidas, ajustes y movimientos. El alta de repuesto no genera existencias iniciales. ADMIN mantiene los catálogos y las compatibilidades informativas por modelo; se admiten presupuestos manuales y mixtos.
@@ -35,10 +35,10 @@ La autorizacion se valida en servidor mediante patentes efectivas, estado de cue
 - C# y ASP.NET Core MVC sobre **.NET 8**, vistas Razor.
 - **Entity Framework Core 8.0.2** y SQL Server.
 - Bootstrap y jQuery locales, JavaScript y CSS; validación jQuery Unobtrusive.
-- Cookies de autenticación, BCrypt.Net-Next 4.0.3, correo SMTP; proveedor OAuth Google retirado del registro de autenticación.
+- Cookies de autenticación, BCrypt.Net-Next 4.0.3, correo SMTP; Sin proveedor OAuth ni identidades externas en el modelo vigente.
 - PDFsharp 6.2.4 para reportes; xUnit 2.9.2 para pruebas.
 
-Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. Los cuatro patrones GoF defendibles son Composite, Observer, Strategy y Template Method; Singleton no se contabiliza. State es parcial y Facade/Memento no tienen integración funcional completa demostrada. Ver [patrones y defensa académica](docs/PATRONES-Y-DEFENSA.md).
+Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. Los cuatro patrones seleccionados para el requisito académico son Strategy, State, Composite y Observer. State tiene alcance acotado: las reglas completas de transición permanecen en los servicios de negocio. Template Method aparece en el transporte de correo, pero no se contabiliza entre los cuatro. Facade, Memento y el Observer de notificaciones sin consumidor se retiraron; el Observer de correo funcional se conserva. No se requiere implementar Singleton GoF ni se alteraron los ciclos de vida de DI. Ver [patrones y defensa académica](docs/PATRONES-Y-DEFENSA.md).
 
 ```text
 Controllers/  Services/  Models/     # HTTP, negocio y modelos/DTO/ViewModels
@@ -57,7 +57,7 @@ Se necesita el SDK .NET 8, SQL Server accesible y una base preparada con el esqu
 
 1. Obtener el repositorio y abrir una terminal en su raíz.
 2. Revisar [OPERACION-LOCAL-1.0.md](docs/OPERACION-LOCAL-1.0.md) y confirmar el destino de `ConnectionStrings:DefaultConnection`. Configurar valores privados mediante User Secrets en Development o variables de entorno, nunca en Git.
-3. Para correo, configurar `Smtp`, `Invitaciones:UrlBase=https://localhost:7175`, `BootstrapAdmin:Email` y `BootstrapAdmin:OperadorSid`. No configurar Google: sus endpoints están deshabilitados. No se incluyen credenciales de prueba en este repositorio.
+3. Para correo, configurar `Smtp`, `Invitaciones:UrlBase=https://localhost:7175`, `BootstrapAdmin:Email` y `BootstrapAdmin:OperadorSid`. No configurar Google: la integración fue eliminada. No se incluyen credenciales de prueba en este repositorio.
 4. Compilar y, **sólo sobre una base existente preparada y autorizada**, iniciar en modo de aceptación:
 
 ```powershell
@@ -71,7 +71,7 @@ El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del
 
 ### Preparación de base de datos
 
-El repositorio conserva **23 migraciones**, sus metadatos y el ModelSnapshot. No deben eliminarse ni consolidarse para instalar el sistema.
+El repositorio conserva **28 migraciones**, sus metadatos y el ModelSnapshot. La presencia en el repositorio no demuestra cuáles se aplicaron en una instalación. No deben eliminarse ni consolidarse para instalar el sistema.
 
 Una instalación nueva requiere un procedimiento separado y autorizado: confirmar destino, aplicar las migraciones existentes mediante EF fuera del arranque web, preparar backup verificado e inicializar la línea base sobre las tablas preparadas antes del primer seed; luego ejecutar bootstrap normal y verificar integridad. Consultar la secuencia y condiciones exactas en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
 
@@ -129,3 +129,5 @@ Antes de solicitar revisión: inspeccionar el diff y archivos nuevos, comprobar 
 Un colaborador distinto del autor revisa y aprueba; resolver observaciones antes de integrar. Propuesta de protección de `master`: exigir PR, aprobación cruzada, resolución de conversaciones y checks disponibles; impedir force-push y borrado. **No se verificó ni configuró esa protección en GitHub**: un administrador del repositorio debe confirmarla. No suponer que existen checks CI por haber ejecutado pruebas localmente.
 
 Pruebas de navegador y su despliegue independiente: [E2E](tests/e2e/README.md). La aceptación manual sigue en su matriz; pruebas visuales sin referencias aprobadas no se consideran PASS.
+
+Informe de la revisión integral y propuestas pendientes: [Limpieza final](docs/LIMPIEZA-FINAL.md).

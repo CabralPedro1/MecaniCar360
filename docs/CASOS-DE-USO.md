@@ -1,6 +1,6 @@
 # MecaniCar360 1.0 — Catálogo de casos de uso
 
-> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+> Alcance vigente — 11/12/2026: Google OAuth retirado definitivamente. Se conservan autorregistro por correo, invitaciones de CAJA, activación y recuperación/cambio de contraseña locales. Seguridad: `/SeguridadCliente/Cuenta`. La migración `RetirarIdentidadesExternasGoogle` elimina únicamente la tabla de identidades externas; aplicada y verificada en la base local de desarrollo durante esta limpieza (28 migraciones y 15 conjuntos DVV válidos). Esto no acredita su aplicación en otras instalaciones. Las referencias OAuth históricas no son funcionalidades ni pruebas pendientes actuales. Las migraciones históricas permanecen intactas.
 
 
 Fecha: 15/10/2026. Referencia: rama `master`, HEAD `4ebf977`, más cambios locales existentes. Catálogo del código inspeccionado, no certificación de una instalación ni acta de aceptación.
@@ -51,12 +51,12 @@ El catálogo conserva 65 fichas históricas. CU-008/CU-009 quedan deshabilitados
 | Usuario autenticado | Generalización de los cinco perfiles para sesión y notificaciones; no es un sexto rol persistido |
 | Usuario interno | Generalización de ADMIN, CAJA, MECANICO y STOCK para primer ingreso |
 | Operador técnico | Actor operativo externo a los roles web: ejecuta backup/restore/integridad con permisos del entorno y autorización explícita |
-| Google | Actor histórico temporalmente deshabilitado; no participa en el alcance vigente |
+| Google | Actor retirado definitivamente; no participa en el alcance vigente |
 | Servidor de correo | Actor externo de apoyo: transporte SMTP de invitaciones, orientación y enlaces de seguridad; aceptación SMTP no equivale a entrega en bandeja |
 | SQL Server / sistema de archivos | Sistemas de apoyo de los casos técnicos. En los CU web son infraestructura interna, no clientes del negocio |
 | Cliente presencial, destinatario o pagador | Interesado secundario cuando CAJA opera por él; no se presume interacción directa con la aplicación |
 
-Proveedor es una entidad comercial, **no** un actor con portal implementado. No hay pasarela bancaria real demostrada: registrar un medio de pago no implica integración con un banco. EF Core, SessionManager y los patrones Facade/Memento/Observer no son actores.
+Proveedor es una entidad comercial, **no** un actor con portal implementado. No hay pasarela bancaria real demostrada: registrar un medio de pago no implica integración con un banco. EF Core, SessionManager y los patrones de diseño no son actores.
 
 **Autorización común:** cada operación privada requiere cuenta/persona/rol en estado admisible, patente efectiva y los controles de ownership/asignación del servicio. Antiforgery, límites y validación del servidor se mantienen donde están implementados. Las fichas no reemplazan esos controles ni afirman que todos los actores listados puedan realizar todas las variantes.
 
@@ -82,8 +82,8 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 | CU-005 | Solicitar autorregistro por correo | Alta y seguridad CLIENTE | I |
 | CU-006 | Invitar a un cliente existente al portal | Alta y seguridad CLIENTE | I |
 | CU-007 | Activar cuenta cliente mediante invitación | Alta y seguridad CLIENTE | I |
-| CU-008 | Registrarse con Google y completar el alta | Histórico, deshabilitado | Fuera de alcance vigente |
-| CU-009 | Vincular Google a una cuenta cliente local | Histórico, deshabilitado | Fuera de alcance vigente |
+| CU-008 | Registrarse con Google y completar el alta | Retirado | Fuera de alcance vigente |
+| CU-009 | Vincular Google a una cuenta cliente local | Retirado | Fuera de alcance vigente |
 | CU-010 | Establecer o recuperar contraseña cliente por enlace | Alta y seguridad CLIENTE | I |
 | CU-011 | Consultar y actualizar mis datos | Alta y seguridad CLIENTE | I |
 | CU-012 | Dar de alta personal interno | Personas y seguridad administrativa | I |
@@ -151,7 +151,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Objetivo:** Acceder a la cuenta y al destino autorizado.
 - **Precondiciones:** Cuenta habilitada; credencial local válida.
 - **Flujo principal:** Introducir usuario/correo y contraseña; acreditar identidad; obtener sesión; ingresar al destino decidido por patentes.
-- **Alternativas relevantes:** Credenciales o cuenta inválidas: rechazo; perfil incompleto: recorrido obligatorio; sin patente: acceso denegado; endpoints Google deshabilitados.
+- **Alternativas relevantes:** Credenciales o cuenta inválidas: rechazo; perfil incompleto: recorrido obligatorio; sin patente: acceso denegado; endpoints OAuth inexistentes.
 - **Postcondiciones:** Sesión asociada al Usuario interno, sin fusionar cuentas por correo.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: AC01, AC02, CL01.
 - **Implementación:** AccountController.Login/Inicio; AccountService, SessionManager, PermisoService.
@@ -240,33 +240,11 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 
 #### CU-008 — Registrarse con Google y completar el alta
 
-**Histórico, deshabilitado en el alcance vigente; no ejecutar este flujo.**
-
-- **Actor principal:** Visitante / CLIENTE pendiente. **Secundarios:** Google.
-- **Objetivo:** Obtener una cuenta cliente completa a partir de la identidad Google.
-- **Precondiciones:** Google configurado; identidad elegible; correo verificado.
-- **Flujo principal:** Consentir acceso; recuperar/crear por Provider+Subject; completar datos personales obligatorios; acceder al portal.
-- **Alternativas relevantes:** Abandono: reanudar sin duplicar; identidad/correo en conflicto: no fusionar; datos incompletos: restringir operaciones; contraseña local puede agregarse después.
-- **Postcondiciones:** Una sola identidad externa asociada a Usuario/Persona; habilitación sujeta a requisitos.
-- **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CL01, CL05.
-- **Implementación:** GoogleClienteController.Ingresar/Callback; RegistroCompletoClienteController.Index; GoogleClienteService, RegistroCompletoClienteService, ClienteHabilitadoService.
-- **Vistas/interfaz:** RegistroCompletoCliente/Index; GoogleCliente/NoDisponible; PortalCliente/Index.
-- **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
+**Retirado definitivamente.** No existe implementación vigente de OAuth ni vinculación externa. Se conserva el identificador del caso como antecedente, sin contabilizarlo como funcionalidad disponible. Usar CU-007 (correo) y CU-010 (contraseña local).
 
 #### CU-009 — Vincular Google a una cuenta cliente local
 
-**Histórico, deshabilitado en el alcance vigente; no ejecutar este flujo.**
-
-- **Actor principal:** CLIENTE. **Secundarios:** Google.
-- **Objetivo:** Permitir ambos métodos sobre la misma cuenta.
-- **Precondiciones:** Cliente autorizado; contraseña local y comprobación reciente; identidad Google libre.
-- **Flujo principal:** Elegir vincular; reautenticar; completar OAuth; confirmar asociación; actualizar acciones disponibles.
-- **Alternativas relevantes:** Identidad ya vinculada, prueba reciente inválida o callback fallido: rechazo sin fusión.
-- **Postcondiciones:** Usuario/Persona conservados con identidad externa asociada; opción redundante oculta.
-- **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CL05.
-- **Implementación:** GoogleClienteController.Vincular/Callback; GoogleClienteService, SeguridadClienteService, PresentacionCuentaService.
-- **Vistas/interfaz:** PortalCliente/Index; GoogleCliente/NoDisponible.
-- **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
+**Retirado definitivamente.** No existe implementación vigente de OAuth ni vinculación externa. Se conserva el identificador del caso como antecedente, sin contabilizarlo como funcionalidad disponible. Usar CU-007 (correo) y CU-010 (contraseña local).
 
 #### CU-010 — Establecer o recuperar contraseña cliente por enlace
 
@@ -275,7 +253,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Precondiciones:** Cuenta elegible con correo verificado; para completar, token vigente.
 - **Flujo principal:** Solicitar desde portal o recuperación; recibir enlace; ingresar contraseña y confirmación; confirmar POST.
 - **Alternativas relevantes:** Respuesta pública neutra; cuenta inhabilitada, token vencido/usado/invalidado o límite: no cambiar; enlace nuevo invalida el anterior según servicio.
-- **Postcondiciones:** Contraseña actualizada; enlaces y sesiones anteriores invalidados; identidad Google conservada.
+- **Postcondiciones:** Contraseña actualizada; enlaces y sesiones anteriores invalidados; cuenta local conservada.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CL05.
 - **Implementación:** SeguridadClienteController.SolicitarEnlace/Recuperar/Restablecer/Completada; SeguridadClienteService, EmailService.
 - **Vistas/interfaz:** SeguridadCliente/Abrir; Recuperar; Restablecer; Solicitada; Completada; NoDisponible; Account/Login.
@@ -1059,7 +1037,7 @@ Todas las rutas/servicios citados son evidencia de implementación, no de ejecuc
 
 | CU / ámbito | Evidencia automatizada disponible | Lo que todavía no demuestra |
 |---|---|---|
-| CU-001–011, CU-019 | `OnboardingClienteTests`, `RegistroCompletoClienteTests`, `NormalizacionEmailTests`, `PasswordValidatorTests`, `ReautenticacionClienteTests`, `InvitacionConfiguracionTests`, `ClienteInactivoMiddlewareTests` | Google/SMTP reales, todas las transiciones persistidas y recorridos de navegador actuales |
+| CU-001–011, CU-019 | `OnboardingClienteTests`, `RegistroCompletoClienteTests`, `NormalizacionEmailTests`, `PasswordValidatorTests`, `AutenticacionLocalExclusivaTests`, `InvitacionConfiguracionTests`, `ClienteInactivoMiddlewareTests` | SMTP real, todas las transiciones persistidas y recorridos de navegador actuales |
 | CU-001–004, CU-010, formularios seguros | `CabecerasHtmlTests`, `EnlaceSeguroPresentacionTests`, `RecursosLayoutTests` | Renderizado móvil, entrega/consumo de enlaces reales y sesiones completas |
 | CU-015–018, CU-058 y navegación por permisos | `ComposicionSeguridadTests`, `PermisosVistaTests`, `NavegacionCierreTests` | Matriz efectiva de cuentas de una base ni todos los POST autorizados/rechazados |
 | CU-025–030 | `TurnoConsultasTests`, `TurnoAltaAtomicidadTests`, `TurnoTransicionesAtomicidadTests` | Contención y resultados simultáneos reales contra SQL Server |
@@ -1080,7 +1058,7 @@ Para cerrar la validación, usar los IDs de ACEPTACION existentes y añadir CU a
 | Elemento observado | Decisión y fundamento |
 |---|---|
 | Rutas propias en Turno/Vehiculo/OT/Factura/Garantia y pantallas PortalCliente | Un objetivo de consulta/reserva por recurso, con variante de ownership. No dos CU por HTML y JSON |
-| Google ingresar/callback frente a login local | CU-001 para volver a entrar; CU-008 para alta/completar identidad nueva; callback es paso OAuth |
+| Acceso local | CU-001 para iniciar sesión; CU-008/CU-009 retirados |
 | Invitación pública y de CAJA | CU-005 y CU-006 tienen iniciadores y objetivos previos diferentes; convergen en CU-007, sin duplicar activación |
 | Enlaces de agregar/cambiar/recuperar password | Un CU-010 con entradas alternativas; no un CU por token, GET, POST o pantalla Completada |
 | Nueva Persona, PersonaRol y Usuario en un alta | Entidades de CU-012/CU-019/CU-007; no casos separados por inserción |
@@ -1141,13 +1119,13 @@ Recuento de participación, no suma de casos distintos: un CU puede pertenecer a
 | Visitante/solicitante/invitado/pendiente | 5 | CU-001, CU-005, CU-007, CU-008, CU-010 |
 | Operador técnico | 4 | CU-062–065 |
 
-CLIENTE pendiente se considera en CU-008, no como cliente habilitado. CU-037 incluye además al CLIENTE como lector secundario. Google participa de apoyo en CU-001, CU-008 y CU-009. Correo participa de apoyo en CU-005–007, CU-010 y CU-012, y donde el mantenimiento de cuentas requiera comunicación. Estos actores secundarios no incrementan el total de 65.
+CLIENTE pendiente se considera en CU-008, no como cliente habilitado. CU-037 incluye además al CLIENTE como lector secundario. Google ya no participa; CU-008 y CU-009 se conservan sólo como referencias históricas. Correo participa de apoyo en CU-005–007, CU-010 y CU-012, y donde el mantenimiento de cuentas requiera comunicación. Estos actores secundarios no incrementan el total de 65.
 
 ## 9. Cobertura del inventario y conclusión
 
 | Área de entrada | CU que evitan omisiones o duplicados |
 |---|---|
-| Account, GoogleCliente | CU-001–004, CU-008–009 |
+| Account | CU-001–004; CU-008–009 retirados |
 | RegistroCliente, ActivacionCliente, RegistroCompletoCliente, InvitacionCliente, SeguridadCliente | CU-005–010 |
 | Persona, Usuario, Rol, Seguridad | CU-012–019 |
 | Marca, Modelo, Vehiculo | CU-020–024 |
@@ -1165,3 +1143,71 @@ CLIENTE pendiente se considera en CU-008, no como cliente habilitado. CU-037 inc
 El flujo del taller queda trazado: **CU-019 → CU-022 → CU-026/027 → CU-031 → CU-034/036 → CU-038 → CU-040 → CU-041 → CU-051/053 → CU-042**, con stock CU-043–050 y consultas/postventa relacionadas. Las alternativas de rechazo/cancelación se conservan en sus fichas, sin crear recorridos inexistentes.
 
 Este documento identifica implementación y límites; no declara completada la aceptación de MecaniCar360 1.0. La siguiente actividad académica es vincular evidencia real a los CU mediante la matriz existente y, si se dispone de ellos, incorporar los RF originales. No requiere nuevas funcionalidades, cambios de datos ni refactorizaciones.
+
+## Estados de factura vigentes — 12/12/2026
+
+Decisión funcional posterior al cierre de limpieza: únicamente `Emitida = 0` y `Pagada = 1`. Se retira el estado de anulación de facturas del alcance; las anulaciones de órdenes de compra y garantías no cambian. Los resultados históricos de campañas no acreditan esta modificación posterior.
+
+Una emisión válida con total final positivo nace Emitida. Los pagos parciales confirmados conservan Emitida; el pago que completa el saldo cambia a Pagada. Una factura con total final cero nace Pagada sin registrar un pago de cero. Se mantienen autorización, saldo esperado, rechazo de sobrepagos, bloqueos y transacciones. La entrega cambia la OT a Entregado y conserva la factura Pagada: exige OT Finalizado o Rechazado, permiso, pagos confirmados que cubran el total e ingreso sin egreso previo. Una garantía exige además reparación finalizada y entregada y origen en presupuesto aprobado.
+
+### Compatibilidad antes de integrar o desplegar
+
+No se consultaron bases existentes. Quitar un miembro del enum no modifica la columna int ni convierte sus valores; EF puede materializar valores desconocidos. Se conservan 0 y 1. El cobro rechaza estados no definidos; entrega y garantía siguen exigiendo Pagada. Dashboard y reportes incluyen sólo Emitida/Pagada, también al agregar cobros. Las consultas autorizadas conservan los registros, sin convertir valores desconocidos.
+
+Antes de desplegar, ejecutar con autorización de lectura en cada destino identificado:
+
+```sql
+SELECT Estado, COUNT_BIG(*) AS Cantidad
+FROM dbo.Facturas
+GROUP BY Estado;
+
+SELECT Id, OrdenTrabajoId, Estado, Total
+FROM dbo.Facturas
+WHERE Estado NOT IN (0, 1) OR Estado IS NULL;
+```
+
+Estas consultas son propuestas, NO ejecutadas. Si existen valores 2 u otros no admitidos, detener el despliegue y decidir su tratamiento caso por caso, considerando pagos, entrega, garantías e integridad. No convertir automáticamente a Emitida/Pagada ni eliminar registros. Una eventual corrección de datos requiere autorización, respaldo, ensayo aislado y tratamiento explícito de DVH/DVV; no recalcular para ocultar inconsistencias.
+
+El cambio de enum no requiere por sí solo una migración de esquema. Se conserva el snapshot y todas las migraciones históricas. Una futura restricción CHECK de estados sería otra migración, opcional y sólo después de resolver y validar los datos existentes; no se generó ni aplicó aquí.
+
+### Figura 33
+
+Epígrafe fuera del gráfico: **Figura 33. Diagrama de estados de factura y condiciones de entrega.**
+
+```plantuml
+@startuml
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam ArrowColor #808080
+skinparam state {
+  BackgroundColor white
+  BorderColor #808080
+  FontColor black
+}
+skinparam note {
+  BackgroundColor #FFF2CC
+  BorderColor #808080
+  FontColor black
+}
+state "Emitida" as Emitida
+state "Pagada" as Pagada
+[*] --> Emitida : Emisión válida [total final > 0]
+[*] --> Pagada : Emisión válida [total final = 0]
+Emitida --> Emitida : Pago parcial confirmado\n[pagos acumulados < total]
+Emitida --> Pagada : Pago completo confirmado\n[pagos acumulados = total]
+note left of Emitida
+  Emisión sobre OT Finalizado o Rechazado,
+  sin factura previa y con requisitos satisfechos.
+  Cada cobro revalida saldo y autorización.
+  No se admiten sobrepagos.
+end note
+note right of Pagada
+  Total cero: no requiere un pago de cero.
+  La entrega exige permiso, OT Finalizado
+  o Rechazado, total cubierto e ingreso
+  existente sin egreso previo.
+  Cambia la orden a Entregado y mantiene
+  la factura Pagada.
+end note
+@enduml
+```

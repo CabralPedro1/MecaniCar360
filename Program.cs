@@ -1,5 +1,4 @@
 using MecaniCar360.Data;
-using MecaniCar360.Patterns.Facade;
 using MecaniCar360.Helpers;
 using MecaniCar360.Patterns.Observer;
 using MecaniCar360.Patterns.State;
@@ -167,7 +166,7 @@ namespace MecaniCar360
             // AUTHORIZATION
             // =====================================
 
-            // OAuth Google temporalmente deshabilitado; autenticación local solamente.
+            // Autenticación local mediante cookie y credenciales.
             builder.Services.AddAuthorization();
 
 
@@ -287,14 +286,6 @@ builder.Services.AddScoped<AltaPersonalService>();
 
             builder.Services.AddScoped<
                 GarantiaService>();
-
-
-            // =====================================
-            // FACADE PATTERN
-            // =====================================
-
-            builder.Services.AddScoped<
-                MecaniCarFacade>();
 
 
             // =====================================

@@ -1,6 +1,6 @@
 # MecaniCar360 1.0 — operación local y aceptación
 
-> Alcance vigente — 17/11/2026: Google está temporalmente deshabilitado (CU-008/CU-009 y las partes Google de CL01/CL05/AC04 quedan fuera de la aceptación vigente). Se mantienen registro por correo, invitaciones CAJA, activación local y recuperación/agregado/cambio de contraseña. Seguridad de mi cuenta: `/SeguridadCliente/Cuenta`. No se registra OAuth ni su cookie temporal; los endpoints Google y `/signin-google` no están disponibles, aunque existan claves externas. Las referencias y resultados Google anteriores se conservan como antecedentes, no como instrucciones actuales. No se eliminan identidades ni migraciones históricas. No configurar Google para esta aceptación.
+> Alcance vigente — 11/12/2026: Google OAuth retirado definitivamente. Se conservan autorregistro por correo, invitaciones de CAJA, activación y recuperación/cambio de contraseña locales. Seguridad: `/SeguridadCliente/Cuenta`. La migración `RetirarIdentidadesExternasGoogle` elimina únicamente la tabla de identidades externas; aplicada y verificada en la base local de desarrollo durante esta limpieza (28 migraciones y 15 conjuntos DVV válidos). Esto no acredita su aplicación en otras instalaciones. Las referencias OAuth históricas no son funcionalidades ni pruebas pendientes actuales. Las migraciones históricas permanecen intactas.
 
 
 Revisión vigente: 25/11/2026 sobre `c10d0ee`. Los resultados fechados de octubre se conservan como antecedentes, no como estado del entorno actual. Guía preparada por inspección y pruebas no SQL; no acredita una instalación nueva, restore ni aceptación manual ejecutados.
@@ -17,7 +17,6 @@ Requiere SDK capaz de compilar .NET 8, runtime ASP.NET Core 8 y SQL Server acces
 | `BootstrapAdmin:OperadorSid` | SID Windows del operador autorizado para emitir/reemitir localmente; además requiere consola elevada |
 | `Smtp:Host`, `Port`, `User`, `Password`, `EnableSsl` | EmailService usa User como remitente y autenticación; TLS por defecto true. No enviar correo real sin autorización |
 | `Invitaciones:UrlBase` | Origen público del enlace; para el perfil HTTPS local, https://localhost:7175. No cambiar puerto sin revisar coherencia del enlace |
-| `Authentication:Google:ClientId`, `ClientSecret` | Claves históricas sin habilitación del proveedor; no configurarlas para la aceptación actual |
 | `Evidencias:Directorio` | Por defecto App_Data/Evidencias, privado, fuera de wwwroot; preservar archivos junto a la base |
 | `Integridad:DirectorioIncidentes` | Por defecto App_Data/Integridad; registro privado de incidentes, puede escribir archivos incluso en aceptación |
 
@@ -46,31 +45,33 @@ Esperado: 200 y formulario Login. El middleware permite continuar sólo con inte
 
 ## Pruebas seguras y diagnóstico
 
-### Antecedente histórico de Google OAuth — NO ejecutar
+### Retiro definitivo de Google y migración 28
 
-Google está deshabilitado en `Program.cs`; `GoogleClienteController` tiene `[NonController]` y `/signin-google` no está publicado. El procedimiento siguiente describe una versión anterior, no el código vigente ni una instrucción de instalación. Se conserva por trazabilidad; no registrar clientes OAuth ni cambiar configuración para seguirlo.
+Identificador: `20261211235813_RetirarIdentidadesExternasGoogle`. Script para revisión: [SQL de la migración](../scripts/20261211235813_RetirarIdentidadesExternasGoogle.sql).
 
-`Program.cs` registra `AgregarGoogleCliente`; `Helpers/GoogleClienteConfiguracion.cs` conserva el callback del middleware `/signin-google`. El test `Google_ConfiguraSubjectVerificado_SinGuardarTokens` comprueba ese valor sin red ni SQL. `GoogleClienteController.Callback` es el destino interno posterior, no la URI que debe registrarse en Google.
+No configurar proveedor, callback ni cookie externa. Los endpoints anteriores devuelven 404.
+El modelo conserva Persona, Usuario, invitaciones y enlaces de contraseña locales.
+La nueva migración elimina únicamente `IdentidadesExternas`; no cambia los 15 conjuntos DVH/DVV.
 
-| Perfil / origen utilizado en el navegador | URI de redirección autorizada |
-|---|---|
-| `https`, HTTPS recomendado | `https://localhost:7175/signin-google` |
-| `http`, sólo si se usa ese origen local | `http://localhost:5190/signin-google` |
-| IIS Express, sólo si se utiliza | `https://localhost:44310/signin-google` |
+**Aplicada y verificada en la base local autorizada: 28 migraciones y 15 conjuntos DVV válidos.** Antes de actualizar otra instalación o recrear una base, comprobar instancia,
+nombre, entorno y respaldo; solicitar confirmación explícita. No iniciar la aplicación para
+aplicar implícitamente la migración. No tocar bases E2E, Concurrency, compartidas o producción.
+Antes de migrar, verificar que cada cuenta vinculada tenga una credencial BCrypt local y una
+invitación consumida de la misma persona para su correo de acceso actual. Una cuenta creada
+con Google puede haber agregado contraseña sin pasar por esa invitación. En ese caso perdería
+el acceso al portal y a la recuperación de contraseña.
 
-Para resolver `redirect_uri_mismatch`:
+La migración y el script detienen el borrado con el error 51001 si falta alguno
+de esos requisitos. Conservar los vínculos y resolver la verificación de titularidad con el
+responsable de la instalación antes de reintentar. No fabricar invitaciones consumidas ni
+vincular usuarios por coincidencia de correo. Si la migración 28 ya se aplicó, el control
+no se ejecuta retroactivamente. Ante cuentas afectadas, revisar el respaldo previo y solicitar
+autorización para la recuperación.
 
-1. Abrir Google Cloud Console → Google Auth Platform → Clients (o APIs y servicios → Credenciales), en el proyecto del cliente OAuth configurado.
-2. Seleccionar el cliente de tipo aplicación web cuyo ID coincide con `Authentication:Google:ClientId`, sin publicar su valor ni el secreto.
-3. En **URI de redirección autorizadas**, agregar exactamente `https://localhost:7175/signin-google`. Conservar las URI existentes que se utilicen. Agregar las alternativas de la tabla sólo si se necesitan; configurar únicamente un origen JavaScript no sustituye esta URI.
-4. Guardar y volver a iniciar el flujo desde `https://localhost:7175/Account/Login`. Esquema, host, puerto, ruta y barra final deben coincidir exactamente. Si persiste, comparar sólo el parámetro `redirect_uri` enviado con el registro; no compartir la URL completa de OAuth, códigos ni `state`.
-5. Si el cliente está en modo de prueba y exige usuarios de prueba, verificar el usuario permitido en Audience. Es un requisito separado del error de URI.
-
-El perfil `https` de `Properties/launchSettings.json` establece Development, que carga User Secrets. En una sesión de arranque autorizada: `dotnet run --project MecaniCar360.csproj --launch-profile https -- --Arranque:ModoAceptacion=true`. Este comando **abre SQL**; no ejecutarlo como comprobación sin autorización. El modo de aceptación no desactiva Google ni impide las escrituras del login.
-
-No es necesario cambiar credenciales, `CallbackPath` ni autorizaciones para corregir este desajuste externo. La configuración de Google Cloud no se ha inspeccionado ni modificado aquí; la validación OAuth real sigue pendiente. Google permanece exclusivo para cuentas CLIENTE elegibles sin perfiles internos vigentes; la vinculación conserva la reautenticación en el portal.
-
-Referencia: [documentación oficial de Google sobre OAuth para aplicaciones web](https://developers.google.com/identity/protocols/oauth2/web-server#authorization-errors-redirect-uri-mismatch).
+`Up` elimina la tabla y sus identidades. `Down` recrea la estructura vacía, no recupera
+los vínculos eliminados. Recuperar datos requiere un respaldo verificado.
+Se conservan las 27 migraciones anteriores; instalaciones nuevas recorren las 28.
+No recalcular DVH/DVV: la tabla retirada nunca perteneció a su cobertura.
 
 ### Menú personal
 
@@ -91,7 +92,7 @@ No habilitar opt-in de integración ni ejecutar todos los proyectos indiscrimina
 | 503 de integridad | Incidente, accesibilidad SQL, esquema/baseline y versión por lectura autorizada | Reparación automática, eliminación de datos, recalcular hashes |
 | Acceso denegado | Cuenta activa, patente efectiva, ownership/asignación; retornar por Account/Inicio | Ampliar permisos o bypass para ocultar el problema |
 | Correo no llega | UrlBase presente, parámetros SMTP, resultado operativo sanitizado | Repetir envíos masivos, imprimir token/contraseña o asumir entrega por respuesta pública neutra |
-| Google no disponible | Comportamiento esperado: proveedor temporalmente deshabilitado; usar acceso local | Intentar habilitarlo con claves o vincular por coincidencia de correo/DNI |
+| Google no disponible | Comportamiento esperado: proveedor retirado definitivamente; usar acceso local | Intentar habilitarlo con claves o vincular por coincidencia de correo/DNI |
 | Error de negocio | Guardar mensaje y pasos con IDs ficticios; comprobar estado vigente | Reintentar escrituras a ciegas o editar SQL manualmente |
 
 ## Sesión manual por perfil

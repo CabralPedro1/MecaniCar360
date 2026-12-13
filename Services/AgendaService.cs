@@ -154,12 +154,6 @@ namespace MecaniCar360.Services
         // HORARIOS DISPONIBLES
         // =====================================
 
-        public async Task<ServiceResult<List<DateTime>>> ObtenerHorariosDisponiblesAsync(DateTime fecha, int usuarioSolicitanteId)
-        {
-            var r = await ObtenerDisponibilidadAsync(fecha, usuarioSolicitanteId);
-            return r.Exitoso ? ServiceResult<List<DateTime>>.Ok(r.Data!.Select(h => h.Fecha).ToList())
-                : ServiceResult<List<DateTime>>.Error(r.Mensaje);
-        }
 
         public async Task<ServiceResult<List<HorarioDisponible>>> ObtenerDisponibilidadAsync(DateTime fecha, int usuarioSolicitanteId)
         {

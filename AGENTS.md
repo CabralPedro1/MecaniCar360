@@ -14,8 +14,8 @@ Cerrar MecaniCar360 1.0: gestión académica de un taller, administración inter
 - C# / ASP.NET Core MVC sobre .NET 8; Razor; EF Core con SQL Server. DI y pipeline en `Program.cs`; contexto, seed y mecanismos de integridad en `Data/`.
 - `Controllers/`: HTTP, model binding, autorización y presentación de resultados. `Services/`: operaciones de negocio y persistencia. `Models/`: entidades, DTO, ViewModels y enums. Mantener los contratos existentes, incluidos `ServiceResult` y formularios POST.
 - `Views/`, `Views/Shared/`, `wwwroot/`: reutilizar layouts, partials, Bootstrap/jQuery locales y CSS existentes. Conservar nombres de campos, etiquetas asociadas, IDs únicos, mensajes de validación y navegación autorizada.
-- `Attributes/`, `Middleware/`, `Helpers/`: controles transversales. `Patterns/`: conservar patrones académicos existentes, incluidos Facade, Memento, Observer, State, Strategy y Composite; no eliminarlos por falta de referencias directas.
-- Autenticación por cookie, BCrypt y Google; PDFsharp para reportes; xUnit para pruebas. Las versiones vigentes están en los `.csproj`; no agregar dependencias sin necesidad y autorización.
+- `Attributes/`, `Middleware/`, `Helpers/`: controles transversales. `Patterns/`: conservar patrones académicos existentes, Strategy, State, Composite y Observer; No eliminar los cuatro patrones por falta de referencias directas. Facade y Memento fueron retirados deliberadamente: no restaurarlos.
+- Autenticación local por cookie y BCrypt; PDFsharp para reportes; xUnit para pruebas. Las versiones vigentes están en los `.csproj`; no agregar dependencias sin necesidad y autorización.
 - Seguir el estilo del archivo intervenido, nombres del dominio y métodos async existentes. Evitar reformateos, cambios de nulabilidad persistida y operadores `!` para silenciar advertencias sin justificar su semántica.
 - Mantener tracking, traducción LINQ a SQL, ordenamientos y filtros específicos. No introducir evaluaciones en memoria o consultas adicionales inadvertidas.
 
@@ -43,12 +43,12 @@ Reutilizar servicios y transiciones existentes. Un cliente puede ser Persona con
 - `PermisosVista` sólo resuelve presentación por petición/usuario; no sustituye autorización ni admite caché persistente de permisos. Las revocaciones deben reflejarse en nuevas peticiones.
 - Conservar las protecciones de CLIENTE pendiente/inactivo, rol CLIENTE no administrable genéricamente y último ADMIN. No alterar permisos de CAJA para resolver problemas de UI.
 - Preservar antiforgery, cookies, SecurityStamp, sesiones, rate limiting y CSP. No debilitar políticas para permitir scripts/estilos incompatibles.
-- No fusionar ni vincular cuentas automáticamente por correo/DNI. Mantener verificación de titularidad, identidad Google estable y respuestas públicas neutras de los flujos sensibles.
+- No fusionar ni vincular cuentas automáticamente por correo/DNI. Mantener verificación de titularidad y respuestas públicas neutras de los flujos sensibles.
 - No imprimir ni versionar contraseñas, tokens, hashes, secretos, cadenas con credenciales, backups o datos personales. No cambiar User Secrets/SMTP ni enviar correos reales sin autorización; usar datos ficticios sólo en escenarios autorizados.
 
 ## Datos, migraciones e integridad
 
-- `MecaniCar360` es una base de desarrollo/prueba, **no descartable por defecto**. Preservar íntegramente `TEST_CIERRE10_A123` y relaciones; no avanzar sus estados, limpiar ni reutilizar sus registros para escrituras sin autorización específica.
+- `MecaniCar360` es una base de desarrollo/prueba, **no descartable por defecto**. No reinicializar ni reutilizar registros para escrituras sin autorización específica; verificar la conexión antes de solicitar confirmación.
 - Antes de cualquier escritura autorizada, confirmar instancia/base/entorno y alcance. Utilizar servicios de negocio; no saltar validaciones, auditoría ni DVH/DVV mediante SQL directo.
 - Leer `docs/integridad-dvh-dvv.md` y `docs/backup-restore.md` para operaciones de datos. El coordinador EF mantiene DVH/DVV sobre las entidades registradas; no ampliar cobertura ni recalcular baseline para ocultar errores.
 - Mantener orden de bloqueos: protección global de integridad antes de bloqueos de negocio. Lecturas decisivas y escritura deben quedar protegidas conjuntamente; considerar entidades precargadas y refresco bajo bloqueo. No introducir transacciones anidadas ni reutilizar contextos fallidos.
@@ -61,7 +61,7 @@ Para cambios de código, ejecutar pruebas focalizadas y regresiones relevantes; 
 
 ```powershell
 dotnet build MecaniCar360.csproj --configuration CierreB -p:UseAppHost=false -v:q
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests' -v:q
 git diff --check
 ```
 
