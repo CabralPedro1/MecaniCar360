@@ -80,6 +80,11 @@ namespace MecaniCar360.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // No deshacer una transición DVH/DVV ya confirmada: quitar las columnas dejaría verificadores sin sus datos.
+            migrationBuilder.Sql(@"
+IF EXISTS (SELECT 1 FROM [DigitosVerificadoresVerticales] WHERE [NombreEntidad] IN (N'Familias', N'Patentes', N'RolFamilias', N'FamiliaPatentes'))
+    THROW 51001, 'Reversion de permisos rechazada: ya existe la linea base DVV de Familias, Patentes, RolFamilias y FamiliaPatentes. Restaurar un respaldo verificado mediante un procedimiento autorizado.', 1;");
+
             migrationBuilder.DropCheckConstraint(
                 name: "CK_RolFamilias_DVH",
                 table: "RolFamilias");

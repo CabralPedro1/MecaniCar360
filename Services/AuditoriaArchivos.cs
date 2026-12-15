@@ -89,10 +89,13 @@ public static class AuditoriaArchivos
         void Barras(string t, IReadOnlyList<AuditoriaDato> datos)
         {
             if (datos.Count == 0) return;
-            if (y > 700) Nueva();
+            // Título y primera fila deben caber juntos; cada fila se revisa por separado y, si el gráfico continúa en
+            // otra página, se repite su título. Nada queda fuera del área visible.
+            if (y > 740) Nueva();
             Linea(t, negrita, 18); var max = Math.Max(1, datos.Max(d => d.Cantidad));
             foreach (var d in datos)
             {
+                if (y > 800) { Nueva(); Linea(t + " (continuación)", negrita, 18); }
                 g.DrawString(Cortar(d.Etiqueta, 28), chica, XBrushes.Black, new XPoint(40, y));
                 g.DrawRectangle(XBrushes.SteelBlue, 200, y - 8, 280.0 * d.Cantidad / max, 9);
                 g.DrawString(d.Cantidad.ToString(CultureInfo.InvariantCulture), chica, XBrushes.Black, new XPoint(488, y)); y += 13;

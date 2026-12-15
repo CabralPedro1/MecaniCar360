@@ -1151,4 +1151,303 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         // El bloqueo SQL sobre la escritura de auditoría depende de si Auditorias integra DVH/DVV; se informa sin afirmarlo.
         output.WriteLine("Bloqueo SQL observado en el registro de ACCESO_DENEGADO: " + r.BloqueoSqlObservado);
     }
+
+    // =====================================================================
+    // Revisión del PR #8: compensaciones, edición concurrente, Down, exportación consistente
+    // =====================================================================
+
+    private sealed class AntesDeTransaccion : DbTransactionInterceptor
+    {
+        public Func<Task>? Accion;
+        private int usado;
+        public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(DbConnection connection,
+            TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result, CancellationToken ct = default)
+        {
+            if (Accion != null && eventData.IsolationLevel == System.Data.IsolationLevel.Serializable && Interlocked.Exchange(ref usado, 1) == 0) await Accion();
+            return result;
+        }
+    }
+
+    private sealed class AntesDeLecturaDeFilas : DbCommandInterceptor
+    {
+        public Func<Task>? Accion;
+        private int usado;
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand c,
+            CommandEventData e, InterceptionResult<DbDataReader> r, CancellationToken ct = default)
+        {
+            // La consulta de filas del export es la única con TOP y la columna Descripcion.
+            if (Accion != null && c.CommandText.Contains("TOP(") && c.CommandText.Contains("Descripcion") && Interlocked.Exchange(ref usado, 1) == 0)
+                await Accion();
+            return r;
+        }
+    }
+
+    private static async Task<T> UsarConProveedor<T>(Entorno e, ServiceProvider sp, int actor, Func<IServiceProvider, Task<T>> op)
+    {
+        using var scope = sp.CreateScope();
+        scope.ServiceProvider.GetRequiredService<IHttpContextAccessor>().HttpContext = new DefaultHttpContext
+        { User = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, actor.ToString()) }, "fixture")) };
+        return await op(scope.ServiceProvider);
+    }
+
+    private static async Task EventoAjenoAsync(Entorno e, int actor, string entidad, int entidadId)
+    {
+        await using var db = e.NuevoContexto();
+        db.Auditorias.Add(new Auditoria { UsuarioId = actor, Accion = "USUARIO_MODIFICADO", Entidad = entidad, EntidadId = entidadId,
+            Descripcion = "Edición de otro administrador", Fecha = DateTime.Now, FechaUtc = DateTime.UtcNow, Resultado = "Exito" });
+        await db.SaveChangesAsync();
+    }
+
+    [SegSqlFact]
+    public async Task Compensacion_UsuarioService_SoloRevierteLaCuentaIntacta_CualquierModificacionLaConserva()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..6];
+        var admin = await e.CrearUsuario("ADMIN", "admcu" + s);
+        var otro = await e.CrearUsuario("ADMIN", "admcv" + s);
+        async Task<int> PersonaSinCuenta(string n)
+        {
+            await using var db = e.NuevoContexto();
+            var p = new Persona { Nombre = n, Apellido = "Comp", Dni = "7" + Random.Shared.NextInt64(10_000_000, 99_999_999), Telefono = "1100000000", Email = n + "@example.invalid", Activo = true };
+            p.Roles.Add(new PersonaRol { Rol = await db.Roles.SingleAsync(r => r.Nombre == "MECANICO"), FechaAlta = DateTime.Now });
+            db.Personas.Add(p); await db.SaveChangesAsync(); return p.Id;
+        }
+        var escenarios = new (string Nombre, Func<Entorno, int, string, Task> Modificar)[]
+        {
+            ("pw", async (en, id, u) => { await using var db = en.NuevoContexto(); (await db.Usuarios.SingleAsync(x => x.Id == id)).PasswordHash = BCrypt.Net.BCrypt.HashPassword("Otra!9zzzz"); await db.SaveChangesAsync(); }),
+            ("st", async (en, id, u) => { await using var db = en.NuevoContexto(); (await db.Usuarios.SingleAsync(x => x.Id == id)).SecurityStamp = Guid.NewGuid().ToString("N"); await db.SaveChangesAsync(); }),
+            ("em", async (en, id, u) => { await using var db = en.NuevoContexto(); (await db.Usuarios.SingleAsync(x => x.Id == id)).EmailLogin = u + "x@example.invalid"; await db.SaveChangesAsync(); }),
+            ("un", async (en, id, u) => { await using var db = en.NuevoContexto(); (await db.Usuarios.SingleAsync(x => x.Id == id)).Username = u + "x"; await db.SaveChangesAsync(); }),
+            ("ac", async (en, id, u) => { await using var db = en.NuevoContexto(); (await db.Usuarios.SingleAsync(x => x.Id == id)).Activo = false; await db.SaveChangesAsync(); }),
+            ("pl", async (en, id, u) => { await using var db = en.NuevoContexto(); (await db.Usuarios.SingleAsync(x => x.Id == id)).PrimerLogin = false; await db.SaveChangesAsync(); }),
+            ("ev", async (en, id, u) => await EventoAjenoAsync(en, otro, "Usuario", id)),
+        };
+        foreach (var (nombre, modificar) in escenarios)
+        {
+            var user = nombre + s;
+            var persona = await PersonaSinCuenta(user);
+            e.Correo.Destinos.Clear(); e.Correo.Falla = false;
+            e.Correo.AlEnviar = async () => await modificar(e, await e.Escalar<int>($"SELECT Id FROM Usuarios WHERE PersonaId={persona}"), user);
+            e.Correo.Excepcion = new TimeoutException("SMTP simulado.");
+            var r = await e.Usar(admin, sp => sp.GetRequiredService<UsuarioService>().CrearAsync(
+                new UsuarioCreateViewModel { PersonaId = persona, Username = user, EmailLogin = user + "@example.invalid" }, admin));
+            Assert.False(r.Exitoso);
+            Assert.Contains("Contacte a un administrador", r.Mensaje);
+            Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Usuarios WHERE PersonaId={persona}"));
+            Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='USUARIO_ALTA_REVERTIDA' AND Descripcion LIKE '%cuenta revertida%' AND EntidadId IN (SELECT Id FROM Usuarios WHERE PersonaId={persona})"));
+        }
+        // Intacta: se revierte y permite reintentar.
+        var pi = await PersonaSinCuenta("in" + s);
+        e.Correo.AlEnviar = null; e.Correo.Excepcion = new TimeoutException("SMTP simulado.");
+        Assert.False((await e.Usar(admin, sp => sp.GetRequiredService<UsuarioService>().CrearAsync(
+            new UsuarioCreateViewModel { PersonaId = pi, Username = "in" + s, EmailLogin = $"in{s}@example.invalid" }, admin))).Exitoso);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Usuarios WHERE PersonaId={pi}"));
+        e.Correo.Excepcion = null;
+        Assert.True((await e.Usar(admin, sp => sp.GetRequiredService<UsuarioService>().CrearAsync(
+            new UsuarioCreateViewModel { PersonaId = pi, Username = "in" + s, EmailLogin = $"in{s}@example.invalid" }, admin))).Exitoso);
+        e.Correo.AlEnviar = null;
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task Compensacion_AltaPersonal_SoloRevierteElAltaIntacta_RolExactoYEdicionesDeOtroAdminLaConservan()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..6];
+        var admin = await e.CrearUsuario("ADMIN", "admap" + s);
+        var otro = await e.CrearUsuario("ADMIN", "admaq" + s);
+        var rolMec = await e.Escalar<int>("SELECT Id FROM Roles WHERE Nombre='MECANICO'");
+        var rolCaja = await e.Escalar<int>("SELECT Id FROM Roles WHERE Nombre='CAJA'");
+        var rolStock = await e.Escalar<int>("SELECT Id FROM Roles WHERE Nombre='STOCK'");
+        NuevoPersonalViewModel Vm(string n) => new() { Nombre = n, Apellido = "Alta", Dni = "2" + Random.Shared.NextInt64(10_000_000, 99_999_999), Telefono = "1100000000",
+            Email = n + "@example.invalid", Username = n, EmailLogin = n + "@example.invalid", RolId = rolMec };
+        async Task<(int Persona, int Usuario)> Ids(string n) =>
+            (await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Username='{n}'"), await e.Escalar<int>($"SELECT Id FROM Usuarios WHERE Username='{n}'"));
+        async Task Usr(string n, Action<Usuario> cambio) { var (_, u) = await Ids(n); await using var db = e.NuevoContexto(); var x = await db.Usuarios.SingleAsync(y => y.Id == u); cambio(x); await db.SaveChangesAsync(); }
+        async Task Per(string n, Action<Persona> cambio) { var (p, _) = await Ids(n); await using var db = e.NuevoContexto(); var x = await db.Personas.SingleAsync(y => y.Id == p); cambio(x); await db.SaveChangesAsync(); }
+        var escenarios = new (string Nombre, Func<string, Task> Modificar)[]
+        {
+            ("tel", n => Per(n, p => p.Telefono = "1199999999")),
+            ("nom", n => Per(n, p => p.Nombre = "Editado")),
+            ("pem", n => Per(n, p => p.Email = "otro" + n + "@example.invalid")),
+            ("pac", n => Per(n, p => p.Activo = false)),
+            ("pw", n => Usr(n, u => u.PasswordHash = BCrypt.Net.BCrypt.HashPassword("Otra!9zzzz"))),
+            ("st", n => Usr(n, u => u.SecurityStamp = Guid.NewGuid().ToString("N"))),
+            ("lem", n => Usr(n, u => u.EmailLogin = "x" + n + "@example.invalid")),
+            ("usn", n => Usr(n, u => u.Username = n + "x")),
+            ("uac", n => Usr(n, u => u.Activo = false)),
+            ("plg", n => Usr(n, u => u.PrimerLogin = false)),
+            ("ev", async n => { var (p, _) = await Ids(n); await EventoAjenoAsync(e, otro, "Persona", p); }),
+            // Mismo CONTEO de roles (uno), pero otro rol: el rol exacto debe coincidir.
+            ("cambiorol", async n =>
+            {
+                var (p, _) = await Ids(n); await using var db = e.NuevoContexto();
+                db.PersonaRoles.Remove(await db.PersonaRoles.SingleAsync(r => r.PersonaId == p));
+                db.PersonaRoles.Add(new PersonaRol { PersonaId = p, RolId = rolCaja, FechaAlta = DateTime.Now, OtorgadoPorUsuarioId = otro });
+                await db.SaveChangesAsync();
+            }),
+            ("fechas", async n => { var (p, _) = await Ids(n); await using var db = e.NuevoContexto(); (await db.PersonaRoles.SingleAsync(r => r.PersonaId == p)).FechaAlta = DateTime.Now.AddDays(-3); await db.SaveChangesAsync(); }),
+            ("rolextra", async n => { var (p, _) = await Ids(n); await using var db = e.NuevoContexto(); db.PersonaRoles.Add(new PersonaRol { PersonaId = p, RolId = rolStock, FechaAlta = DateTime.Now, OtorgadoPorUsuarioId = otro }); await db.SaveChangesAsync(); }),
+        };
+        foreach (var (nombre, modificar) in escenarios)
+        {
+            var vm = Vm(nombre + s);
+            e.Correo.Falla = false;
+            e.Correo.AlEnviar = () => modificar(vm.Username);
+            e.Correo.Excepcion = new TimeoutException("SMTP simulado.");
+            var r = await e.Usar(admin, sp => sp.GetRequiredService<AltaPersonalService>().CrearAsync(vm, admin));
+            Assert.False(r.Exitoso);
+            Assert.True(r.Mensaje.Contains("Contacte a un administrador"), $"{nombre}: la alta modificada debe conservarse. {r.Mensaje}");
+            Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Personas WHERE Dni='{vm.Dni}'"));
+            Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='USUARIO_ALTA_REVERTIDA' AND Descripcion LIKE '%alta de personal revertida%' AND UsuarioId={admin} AND Fecha >= DATEADD(MINUTE,-2,GETDATE()) AND EntidadId IN (SELECT Id FROM Usuarios WHERE Username IN ('{vm.Username}','{vm.Username}x'))"));
+        }
+        // Intacta: se revierte por completo y el reintento con los mismos datos funciona.
+        var vi = Vm("ok" + s);
+        e.Correo.AlEnviar = null; e.Correo.Excepcion = new TimeoutException("SMTP simulado.");
+        Assert.False((await e.Usar(admin, sp => sp.GetRequiredService<AltaPersonalService>().CrearAsync(vi, admin))).Exitoso);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Personas WHERE Dni='{vi.Dni}'"));
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Usuarios WHERE Username='{vi.Username}'"));
+        e.Correo.Excepcion = null;
+        Assert.True((await e.Usar(admin, sp => sp.GetRequiredService<AltaPersonalService>().CrearAsync(vi, admin))).Exitoso);
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task EditarUsuario_ModificacionSimultaneaEntreLaComprobacionYLaTransaccion_NoEludeLasRestricciones()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..6];
+        var admin = await e.CrearUsuario("ADMIN", "admed" + s);
+        var adminB = await e.CrearUsuario("ADMIN", "admef" + s);
+        async Task<(int Id, string Email, string Stamp)> Estado(int id)
+        {
+            await using var db = e.NuevoContexto();
+            var u = await db.Usuarios.AsNoTracking().SingleAsync(x => x.Id == id); return (u.Id, u.EmailLogin, u.SecurityStamp);
+        }
+        // Ejecuta EditarAsync con una modificación concurrente confirmada JUSTO antes de abrir la transacción del servicio.
+        async Task<ServiceResult> Editar(int actor, UsuarioEditViewModel vm, Func<Task> concurrente)
+        {
+            var hook = new AntesDeTransaccion { Accion = concurrente };
+            await using var sp = e.Construir("MC360_E_" + Guid.NewGuid().ToString("N")[..8], hook);
+            return await UsarConProveedor(e, sp, actor, p => p.GetRequiredService<UsuarioService>().EditarAsync(vm, actor));
+        }
+        UsuarioEditViewModel Vm(int id, string user, string email) => new() { Id = id, Username = user, EmailLogin = email };
+
+        // a) El destinatario pasa a ser CLIENTE tras la comprobación previa: el cambio de email se rechaza.
+        var m1 = await e.CrearUsuario("MECANICO", "ma" + s);
+        var antes = await Estado(m1);
+        var rolCliente = await e.Escalar<int>("SELECT Id FROM Roles WHERE Nombre='CLIENTE'");
+        var r = await Editar(admin, Vm(m1, "ma" + s, "nuevoa" + s + "@example.invalid"), async () =>
+        {
+            var p = await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Id={m1}");
+            await using var db = e.NuevoContexto();
+            db.PersonaRoles.Add(new PersonaRol { PersonaId = p, RolId = rolCliente, FechaAlta = DateTime.Now }); await db.SaveChangesAsync();
+        });
+        Assert.False(r.Exitoso); Assert.Contains("cliente", r.Mensaje, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(antes, await Estado(m1));
+
+        // b) Otro usuario toma el nombre de usuario pedido: rechazo ordenado (no error 500).
+        var m2 = await e.CrearUsuario("MECANICO", "mb" + s);
+        antes = await Estado(m2);
+        r = await Editar(admin, Vm(m2, "tomado" + s, antes.Email), async () => { await e.CrearUsuario("CAJA", "tomado" + s); });
+        Assert.False(r.Exitoso); Assert.Contains("nombre", r.Mensaje);
+        Assert.Equal(antes, await Estado(m2));
+
+        // c) Otro usuario toma el email pedido.
+        var m3 = await e.CrearUsuario("MECANICO", "mc" + s);
+        antes = await Estado(m3);
+        r = await Editar(admin, Vm(m3, "mc" + s, "tomadoe" + s + "@example.invalid"), async () => { await e.CrearUsuario("CAJA", "tomadoe" + s, "tomadoe" + s + "@example.invalid"); });
+        Assert.False(r.Exitoso); Assert.Contains("email", r.Mensaje, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(antes, await Estado(m3));
+
+        // d) El solicitante deja de ser administrador antes de la transacción: no puede cambiar el email de acceso.
+        var caja = await e.CrearUsuario("ADMIN", "cx" + s);
+        var m4 = await e.CrearUsuario("MECANICO", "md" + s);
+        antes = await Estado(m4);
+        r = await Editar(caja, Vm(m4, "md" + s, "nuevod" + s + "@example.invalid"), async () =>
+        {
+            // Escritura legítima (con DVH/DVV): se le retira el rol ADMIN al solicitante.
+            var p = await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Id={caja}");
+            await using var db = e.NuevoContexto();
+            foreach (var pr in await db.PersonaRoles.Where(x => x.PersonaId == p && x.FechaBaja == null).ToListAsync()) pr.FechaBaja = DateTime.Now;
+            await db.SaveChangesAsync();
+        });
+        Assert.False(r.Exitoso);
+        Assert.Equal(antes, await Estado(m4));
+
+        // e) Otro administrador cambia el email del destinatario al mismo que se pide: ya no hay cambio de email
+        //    (no se rota el stamp, no se avisa a nadie).
+        var m5 = await e.CrearUsuario("MECANICO", "me" + s);
+        var pedido = "igual" + s + "@example.invalid";
+        e.Correo.Destinos.Clear();
+        var stamp5 = (await Estado(m5)).Stamp;
+        r = await Editar(admin, Vm(m5, "me" + s, pedido), async () => { await using var db = e.NuevoContexto(); (await db.Usuarios.SingleAsync(x => x.Id == m5)).EmailLogin = pedido; await db.SaveChangesAsync(); });
+        Assert.True(r.Exitoso, r.Mensaje);
+        Assert.Equal(stamp5, (await Estado(m5)).Stamp);
+        Assert.Empty(e.Correo.Destinos);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='USUARIO_EMAIL_CAMBIADO' AND EntidadId={m5}"));
+
+        // f) El email anterior es el realmente reemplazado: el aviso va a ese correo, no al que se vio antes de competir.
+        var m6 = await e.CrearUsuario("MECANICO", "mf" + s);
+        var visto = (await Estado(m6)).Email; var real = "real" + s + "@example.invalid";
+        e.Correo.Destinos.Clear();
+        r = await Editar(admin, Vm(m6, "mf" + s, "final" + s + "@example.invalid"), async () => { await using var db = e.NuevoContexto(); (await db.Usuarios.SingleAsync(x => x.Id == m6)).EmailLogin = real; await db.SaveChangesAsync(); });
+        Assert.True(r.Exitoso, r.Mensaje);
+        Assert.Equal(new[] { real }, e.Correo.Destinos.ToArray());
+        Assert.DoesNotContain(visto, e.Correo.Destinos);
+    }
+
+    [SegSqlFact]
+    public async Task Migracion_Down_SeRechazaConLineaBaseYPermiteRevertirYReaplicarAntesDeLaTransicion()
+    {
+        await using var e = Entorno.Crear();
+        var baseDatos = new SqlConnectionStringBuilder(e.Cs).InitialCatalog;
+        var backup = $@"C:\SQLData\Backup\{baseDatos}_down_{Guid.NewGuid():N}.bak";
+        await e.Sql($"BACKUP DATABASE [{baseDatos}] TO DISK=N'{backup}' WITH CHECKSUM, INIT, FORMAT");
+        const string anterior = "20261215022703_CierreOrdenYMaterialRecuperable";
+        const string actual = "20261215195312_SeguridadCatalogoIntegridad";
+        async Task Migrar(string destino) { await using var db = e.NuevoContexto(); await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db).MigrateAsync(destino); }
+        async Task<bool> TieneDvh() => await e.Escalar<int>("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID('dbo.Familias') AND name='DVH'") == 1;
+        Assert.True(await TieneDvh());
+        Assert.Equal(19, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
+
+        // 1) Con la línea base de las cuatro tablas, la reversión se rechaza SIN modificar el esquema.
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() => Migrar(anterior));
+        Assert.Contains("51001", ex.ToString());
+        Assert.True(await TieneDvh());
+        Assert.Contains(actual, await e.Escalar<string>($"SELECT MigrationId FROM __EFMigrationsHistory WHERE MigrationId='{actual}'") ?? "");
+        Assert.Empty(await e.ErroresIntegridad());
+
+        // 2) Antes de la transición (sin DVV de las cuatro tablas) se puede revertir; luego se reaplica y se transiciona.
+        await e.Sql("DELETE DigitosVerificadoresVerticales WHERE NombreEntidad IN ('Familias','Patentes','RolFamilias','FamiliaPatentes')");
+        await Migrar(anterior);
+        Assert.False(await TieneDvh());
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId='{actual}'"));
+        await Migrar(actual);
+        Assert.True(await TieneDvh());
+        await using (var db = e.NuevoContexto()) { try { await new IntegridadService(db).TransicionarPermisosAsync(backup, true, true); } catch (IntegridadException exI) { Assert.Fail(string.Join(";", exI.Errores.Take(8).Select(x => x.Entidad + ":" + x.Tipo)) + " @ " + (exI.StackTrace ?? "").Split((char)10).FirstOrDefault()); } }
+        Assert.Empty(await e.ErroresIntegridad());
+        Assert.Equal(19, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
+    }
+
+    [SegSqlFact]
+    public async Task ExportarAuditoria_EscrituraConcurrenteEntreIndicadoresYFilas_DevuelveUnaVistaConsistente()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..6];
+        var admin = await e.CrearUsuario("ADMIN", "admex" + s);
+        var actor = await e.CrearUsuario("MECANICO", "actex" + s);
+        for (var i = 0; i < 3; i++) await EventoAjenoAsync(e, actor, "Usuario", actor);
+        var filtro = new AuditoriaFiltroViewModel { UsuarioId = actor };
+        // Un evento nuevo del mismo actor se confirma DESPUÉS de calcular los indicadores y ANTES de leer las filas.
+        var hook = new AntesDeLecturaDeFilas { Accion = () => EventoAjenoAsync(e, actor, "Usuario", actor) };
+        await using var sp = e.Construir("MC360_X_" + Guid.NewGuid().ToString("N")[..8], hook);
+        var r = await UsarConProveedor(e, sp, admin, p => p.GetRequiredService<AuditoriaService>().ExportarAsync(admin, filtro));
+        Assert.True(r.Exitoso, r.Mensaje);
+        Assert.Equal(4, r.Data!.Registros.Count);
+        Assert.Equal(r.Data.Registros.Count, r.Data.Resumen.Total);
+        Assert.Equal(r.Data.Resumen.Total, r.Data.Resumen.PorResultado.Sum(x => x.Cantidad));
+        Assert.False(r.Data.Truncada);
+        Assert.Empty(await e.ErroresIntegridad());
+    }
 }

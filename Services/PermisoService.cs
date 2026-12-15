@@ -271,6 +271,9 @@ namespace MecaniCar360.Services
                 int usuarioId)
         {
             return await _context.Usuarios
+                // Sin seguimiento: el grafo rastreado conservaría roles ya revocados por otro contexto y la revalidación
+                // dentro de una transacción vería permisos obsoletos.
+                .AsNoTracking()
                 .Include(u => u.Persona)
                     .ThenInclude(p => p.Roles)
                         .ThenInclude(pr => pr.Rol)

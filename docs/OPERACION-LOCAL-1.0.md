@@ -316,3 +316,11 @@ Todas las pruebas SQL opt-in aceptan **únicamente** bases `MecaniCar360_Concurr
 - **Precondiciones.** El circuito necesita un ADMIN activo (la base recién preparada sólo tiene el bootstrap pendiente): sembrar primero con `Recorrido_SemillaDeUsuarios`. Onboarding no requiere datos previos.
 - **Arnés de 28 escenarios** (`MecaniCar360.ConcurrencyTests`): sigue exigiendo una segunda identidad Windows restringida provisionada por el DBA; ver `SEGURIDAD-10` para requisitos, comandos y reversión.
 - **Transición de permisos en una base con el catálogo anterior** (validada el 15/12/2026): `dotnet ef database update 20261215022703_CierreOrdenYMaterialRecuperable --connection <base descartable>` reproduce el esquema previo; luego respaldo FULL CHECKSUM → `dotnet ef database update` → `tools/Integridad transicionar-permisos --backup <bak> --confirmar-transicion --sin-escrituras` → arranque normal. Nunca sobre `MecaniCar360` ni `MecaniCar360_Documentacion`.
+
+### PDF y entornos sin fuente Arial (WSL/Linux)
+
+Los PDF se generan con PDFsharp y la fuente Arial de Windows (`GlobalFontSettings.UseWindowsFontsUnderWindows`); el despliegue vigente es Windows. En WSL/Linux sin Arial fallan las pruebas que generan PDF (por ejemplo `ReportesArchivosTests`): es una limitación de entorno, no un defecto funcional: el código solicita Arial de Windows y la distribución Ubuntu de WSL de esta máquina no tiene ninguna fuente Arial (verificado) ni el SDK de .NET, por lo que la falla de esas pruebas en WSL no se reprodujo aquí; en Windows pasan. No se agregan dependencias ni se refactoriza para multiplataforma en esta rama.
+
+### Limpieza del circuito de facturación
+
+`FacturacionCircuitoSqlIntegrationTests` registra las marcas de todos los datos ficticios (incluido el segundo cliente de `MC360_CIRCUITO_PENDIENTES=1`) antes de crearlos y las limpia en el `finally`, también ante una aserción fallida; luego comprueba que no queden personas, cuentas ni invitaciones. `MC360_CIRCUITO_CONSERVAR=1` omite la limpieza para inspección manual en una base descartable.

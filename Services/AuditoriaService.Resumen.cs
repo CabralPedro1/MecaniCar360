@@ -61,12 +61,30 @@ public sealed partial class AuditoriaService
     }
 
     /// Datos del archivo exportado: mismo filtro que la pantalla, tope de filas y el mismo control de acceso.
+    /// Los indicadores, los gráficos y las filas salen de UNA misma vista del conjunto filtrado. No se usa un Id máximo (las
+    /// transacciones reservan identificadores y confirman en otro orden: un evento con Id menor puede confirmarse después) ni
+    /// un aislamiento que bloquee a quienes auditan. Como la auditoría sólo se agrega, basta comprobar que la huella
+    /// (cantidad, Id máximo) del conjunto filtrado sea la misma antes y después de leer todo; si no, se vuelve a leer.
     public async Task<ServiceResult<AuditoriaExportacion>> ExportarAsync(int usuarioId, AuditoriaFiltroViewModel filtro)
     {
-        var resumen = await ResumenAsync(usuarioId, filtro);
-        if (!resumen.Exitoso) return ServiceResult<AuditoriaExportacion>.Error(resumen.Mensaje);
-        var filas = await Proyectar(Filtrar(_context.Auditorias.AsNoTracking(), filtro)
-            .OrderByDescending(a => a.FechaUtc ?? a.Fecha).ThenByDescending(a => a.Id).Take(AuditoriaExportacion.LimiteFilas)).ToListAsync();
-        return ServiceResult<AuditoriaExportacion>.Ok(new() { Filtro = filtro, Resumen = resumen.Data!, Registros = filas });
+        for (var intento = 0; intento < 5; intento++)
+        {
+            var antes = await HuellaAsync(filtro);
+            var resumen = await ResumenAsync(usuarioId, filtro);
+            if (!resumen.Exitoso) return ServiceResult<AuditoriaExportacion>.Error(resumen.Mensaje);
+            var filas = await Proyectar(Filtrar(_context.Auditorias.AsNoTracking(), filtro)
+                .OrderByDescending(a => a.FechaUtc ?? a.Fecha).ThenByDescending(a => a.Id).Take(AuditoriaExportacion.LimiteFilas)).ToListAsync();
+            if (antes == await HuellaAsync(filtro))
+                return ServiceResult<AuditoriaExportacion>.Ok(new() { Filtro = filtro, Resumen = resumen.Data!, Registros = filas });
+            // Hubo escrituras concurrentes en el conjunto filtrado: se vuelve a leer.
+        }
+        return ServiceResult<AuditoriaExportacion>.Error("La auditoría cambió mientras se preparaba el archivo. Intente nuevamente.");
+    }
+
+    private async Task<(int Cantidad, int IdMaximo)> HuellaAsync(AuditoriaFiltroViewModel filtro)
+    {
+        var h = await Filtrar(_context.Auditorias.AsNoTracking(), filtro).GroupBy(_ => 1)
+            .Select(g => new { N = g.Count(), M = g.Max(a => a.Id) }).FirstOrDefaultAsync();
+        return h == null ? (0, 0) : (h.N, h.M);
     }
 }

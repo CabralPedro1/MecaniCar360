@@ -91,6 +91,8 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
 
         var opciones = new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(cs.ConnectionString).Options;
         var correo = app.Services.GetRequiredService<CorreoCapturado>();
+        // Marcas de TODOS los datos ficticios de la corrida: se registran ANTES de cada alta para limpiarlas siempre.
+        var marcas = new List<string> { marca };
         try
         {
             Check(app.Services.GetRequiredService<EstadoIntegridad>().Resultado.EsValida,
@@ -146,6 +148,7 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
             if (Environment.GetEnvironmentVariable("MC360_CIRCUITO_PENDIENTES") == "1")
             {
                 var marca2 = "CIRX" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+                marcas.Add(marca2);
                 var (_, otroUsuarioId) = await CrearClienteHabilitadoAsync(app, opciones, marca2, adminId, correo);
                 int versionAjena;
                 await using (var db = new MecaniCarContext(opciones))
@@ -167,7 +170,19 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
         {
             // Opt-in explícito (sólo base descartable, ya verificada arriba): conservar los datos ficticios para inspección en el navegador.
             if (Environment.GetEnvironmentVariable("MC360_CIRCUITO_CONSERVAR") != "1")
-                await LimpiarAsync(opciones, marca);
+            {
+                // Se limpia cada marca aunque falle la anterior; si algo queda, la corrida lo informa.
+                var fallos = new List<Exception>();
+                foreach (var m in marcas)
+                    try { await LimpiarAsync(opciones, m); } catch (Exception ex) { fallos.Add(ex); }
+                await using (var verificacion = new MecaniCarContext(opciones))
+                    foreach (var m in marcas)
+                        Check(!await verificacion.Personas.AnyAsync(p => p.Apellido == m)
+                            && !await verificacion.Usuarios.AnyAsync(u => u.Persona.Apellido == m)
+                            && !await verificacion.InvitacionesCliente.AnyAsync(i => i.Persona.Apellido == m),
+                            $"no quedan personas, cuentas ni invitaciones de la marca {m}");
+                if (fallos.Count > 0) throw new AggregateException(fallos);
+            }
             await using var db = new MecaniCarContext(opciones);
             var integridad = await new IntegridadService(db).VerificarAsync();
             Check(integridad.EsValida, "la integridad es valida DESPUES de borrar los datos de prueba");
