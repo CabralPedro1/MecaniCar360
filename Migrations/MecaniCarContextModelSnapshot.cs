@@ -768,6 +768,10 @@ namespace MecaniCar360.Migrations
                     b.Property<bool>("Activo")
                         .HasColumnType("bit");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<string>("Descripcion")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
@@ -784,7 +788,13 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("FamiliaPadreId");
 
-                    b.ToTable("Familias");
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Familias", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Familias_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.FamiliaPatente", b =>
@@ -795,11 +805,18 @@ namespace MecaniCar360.Migrations
                     b.Property<int>("PatenteId")
                         .HasColumnType("int");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.HasKey("FamiliaId", "PatenteId");
 
                     b.HasIndex("PatenteId");
 
-                    b.ToTable("FamiliaPatentes");
+                    b.ToTable("FamiliaPatentes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FamiliaPatentes_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Garantia", b =>
@@ -1549,6 +1566,10 @@ namespace MecaniCar360.Migrations
                     b.Property<bool>("Activo")
                         .HasColumnType("bit");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<string>("Descripcion")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
@@ -1560,7 +1581,13 @@ namespace MecaniCar360.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Patentes");
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Patentes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Patentes_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Persona", b =>
@@ -2055,6 +2082,9 @@ namespace MecaniCar360.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
                     b.ToTable("Roles", null, t =>
                         {
                             t.HasCheckConstraint("CK_Roles_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
@@ -2069,11 +2099,18 @@ namespace MecaniCar360.Migrations
                     b.Property<int>("FamiliaId")
                         .HasColumnType("int");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.HasKey("RolId", "FamiliaId");
 
                     b.HasIndex("FamiliaId");
 
-                    b.ToTable("RolFamilias");
+                    b.ToTable("RolFamilias", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RolFamilias_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.SesionAuditoria", b =>

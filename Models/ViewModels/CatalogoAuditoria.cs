@@ -4,6 +4,7 @@ public static class CatalogoAuditoria
 {
     public static IReadOnlyList<OperacionAuditoria> Operaciones { get; } = Array.AsReadOnly(new OperacionAuditoria[]
     {
+        new("ACCESO_DENEGADO", "Seguridad", "Acceso denegado"),
         new("ADMIN_ACTIVACION_PENDIENTE", "Seguridad", "Admin activacion pendiente"),
         new("ADMIN_ACTIVADO", "Seguridad", "Admin activado"),
         new("ADMIN_ENLACE_EMITIDO", "Seguridad", "Admin enlace emitido"),
@@ -115,8 +116,10 @@ public static class CatalogoAuditoria
         new("TURNO_CREADO", "Turnos", "Crear turno"),
         new("TURNO_REPROGRAMADO", "Turnos", "Reprogramar turno"),
         new("USUARIO_ACTIVADO", "Administracion", "Usuario activado"),
+        new("USUARIO_ALTA_REVERTIDA", "Administracion", "Alta de usuario revertida"),
         new("USUARIO_CREADO", "Administracion", "Usuario creado"),
         new("USUARIO_DESACTIVADO", "Administracion", "Usuario desactivado"),
+        new("USUARIO_EMAIL_CAMBIADO", "Seguridad", "Email de acceso cambiado"),
         new("USUARIO_MODIFICADO", "Administracion", "Usuario modificado"),
         new("VEHICULO_ACTIVADO", "Vehiculos", "Vehiculo activado"),
         new("VEHICULO_CREADO", "Vehiculos", "Vehiculo creado"),

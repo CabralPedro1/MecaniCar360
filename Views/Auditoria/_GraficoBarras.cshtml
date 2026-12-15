@@ -1,0 +1,13 @@
+@using MecaniCar360.Services
+@model IReadOnlyList<AuditoriaDato>
+@{ var titulo = (string)ViewData["Titulo"]!; var id = "g" + Math.Abs(titulo.GetHashCode()); var max = Math.Max(1, Model.Max(d => d.Cantidad)); }
+<figure class="mb-4">
+<figcaption class="fw-bold">@titulo</figcaption>
+<svg viewBox="0 0 700 @(Model.Count * 30 + 10)" class="w-100" role="img" aria-labelledby="@id">
+<title id="@id">@titulo</title>
+@for (var i = 0; i < Model.Count; i++) {
+    var d = Model[i]; var y = 22 + i * 30; var ancho = (int)(380.0 * d.Cantidad / max);
+    <g><text x="5" y="@y" font-size="14">@(d.Etiqueta.Length > 28 ? d.Etiqueta[..27] + "…" : d.Etiqueta)</text><rect x="215" y="@(y - 14)" width="@ancho" height="18" fill="#0d6efd" /><text x="@(220 + ancho)" y="@y" font-size="14">@d.Cantidad</text></g>
+}
+</svg>
+</figure>

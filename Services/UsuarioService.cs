@@ -259,20 +259,60 @@ namespace MecaniCar360.Services
                 await _context.SaveChangesAsync();
                 _auditoria.RegistrarOperacion("USUARIO_CREADO", "Usuario", usuario.Id, usuarioSolicitanteId);
                 await _context.SaveChangesAsync();
-
-                await EnviarCredencialesAsync(emailLogin, username, contraseñaTemporal);
-
                 await transaction.CommitAsync();
+            }
+            catch
+            {
+                // Ante una carrera (unicidad/bloqueo) el motor puede haber revertido ya la transacción.
+                try { await transaction.RollbackAsync(); } catch { /* ya revertida */ }
 
+                return ServiceResult.Error(
+                    "No se pudo completar el alta de la cuenta.");
+            }
+
+            // La red (SMTP) no se espera con la transacción abierta: no retiene bloqueos de la base.
+            // Si el envío falla, el alta se revierte con una operación corta para conservar el contrato
+            // anterior (sin cuenta huérfana ni contraseña no entregada) y permitir reintentar.
+            try
+            {
+                await EnviarCredencialesAsync(emailLogin, username, contraseñaTemporal);
                 return ServiceResult.Ok(
                     "Usuario creado y credenciales enviadas correctamente.");
             }
             catch
             {
-                await transaction.RollbackAsync();
+                return await RevertirAltaSinCredencialesAsync(usuario.Id, usuarioSolicitanteId, usuario.PasswordHash, username, emailLogin);
+            }
+        }
 
+        private async Task<ServiceResult> RevertirAltaSinCredencialesAsync(int usuarioId, int solicitanteId, string hashEmitido, string usernameEmitido, string emailEmitido)
+        {
+            const string mensaje = "No se pudo completar el alta de la cuenta.";
+            try
+            {
+                await using var tx = await _context.Database.BeginTransactionAsync();
+                var creado = await _context.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId);
+                // Sólo se revierte una cuenta intacta: misma credencial, usuario y correo emitidos, activa, sin primer ingreso
+                // y sin eventos propios. Si alguien la modificó legítimamente después del alta, se conserva.
+                var intacta = creado is not null && creado.PrimerLogin && creado.Activo && creado.PasswordHash == hashEmitido
+                    && creado.Username == usernameEmitido && creado.EmailLogin == emailEmitido
+                    && !await _context.Auditorias.AnyAsync(x => x.UsuarioId == usuarioId);
+                if (!intacta || creado is null)
+                {
+                    await tx.RollbackAsync();
+                    return ServiceResult.Error("La cuenta se creó pero no se pudieron entregar las credenciales. Contacte a un administrador antes de reintentar.");
+                }
+                _context.Usuarios.Remove(creado);
+                _auditoria.RegistrarOperacion("USUARIO_ALTA_REVERTIDA", "Usuario", usuarioId, solicitanteId,
+                    "Credenciales no entregadas; cuenta revertida.");
+                await _context.SaveChangesAsync();
+                await tx.CommitAsync();
+                return ServiceResult.Error(mensaje);
+            }
+            catch
+            {
                 return ServiceResult.Error(
-                    "No se pudo completar el alta de la cuenta.");
+                    "La cuenta se creó pero no se pudieron entregar las credenciales. Contacte a un administrador antes de reintentar.");
             }
         }
 
@@ -315,14 +355,60 @@ namespace MecaniCar360.Services
                 return ServiceResult.Error(
                     "Ya existe otro usuario con ese email.");
 
-            usuario.Username = username;
-            usuario.EmailLogin = emailLogin;
+            var cambiaEmail = !string.Equals(emailLogin, usuario.EmailLogin, StringComparison.OrdinalIgnoreCase);
+            if (!cambiaEmail)
+            {
+                usuario.Username = username;
+                _auditoria.RegistrarOperacion("USUARIO_MODIFICADO", "Usuario", usuario.Id, usuarioSolicitanteId);
+                await _context.SaveChangesAsync();
+                return ServiceResult.Ok("Usuario actualizado correctamente.");
+            }
 
-            _auditoria.RegistrarOperacion("USUARIO_MODIFICADO", "Usuario", usuario.Id, usuarioSolicitanteId);
-            await _context.SaveChangesAsync();
+            // El email de acceso es también el destino de la recuperación de contraseña: cambiarlo equivale a
+            // transferir la cuenta. Un cambio administrativo ordinario (CAJA, o un dato de contacto) no puede hacerlo.
+            if (await _context.PersonaRoles.AnyAsync(pr => pr.PersonaId == usuario.PersonaId &&
+                    pr.FechaBaja == null && pr.Rol.Nombre == RolesSistema.CLIENTE))
+                return ServiceResult.Error(
+                    "El email de acceso de un cliente no se modifica desde esta pantalla. Corrija el email de contacto o emita una nueva invitación al titular.");
+            if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                return ServiceResult.Error("Solo un administrador puede cambiar el email de acceso de una cuenta.");
 
-            return ServiceResult.Ok(
-                "Usuario actualizado correctamente.");
+            var emailAnterior = usuario.EmailLogin;
+            await using (var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable))
+            {
+                // Revalidar bajo el bloqueo global de integridad ya tomado al iniciar la transacción.
+                if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId))
+                    return ServiceResult.Error("Solo un administrador puede cambiar el email de acceso de una cuenta.");
+                await _context.Entry(usuario).ReloadAsync();
+                if (await ExisteEmailAsync(emailLogin, usuario.Id))
+                    return ServiceResult.Error("Ya existe otro usuario con ese email.");
+
+                usuario.Username = username;
+                usuario.EmailLogin = emailLogin;
+                // Rotar el stamp invalida las sesiones abiertas, los códigos de verificación y los enlaces de
+                // contraseña emitidos (todos están ligados al stamp y al email anteriores).
+                usuario.SecurityStamp = Guid.NewGuid().ToString("N");
+                var enlace = await _context.EnlacesPasswordCliente.FirstOrDefaultAsync(e => e.UsuarioId == usuario.Id);
+                if (enlace != null && enlace.FechaConsumida == null && enlace.FechaInvalidacion == null)
+                    enlace.FechaInvalidacion = DateTime.UtcNow;
+                _auditoria.RegistrarOperacion("USUARIO_EMAIL_CAMBIADO", "Usuario", usuario.Id, usuarioSolicitanteId,
+                    "Email de acceso modificado; sesiones y enlaces pendientes invalidados.");
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+            }
+
+            // Aviso al titular anterior fuera de la transacción; un fallo SMTP no revierte el cambio confirmado.
+            try
+            {
+                await _emailService.EnviarPlantillaAsync(emailAnterior, "Cambio del email de acceso a MecaniCar360",
+                    MecaniCar360.Helpers.PlantillaCorreo.Construir("Se cambió el email de acceso de tu cuenta", null,
+                        ["El email de acceso de tu cuenta fue modificado por un administrador.",
+                         "Las sesiones abiertas y los enlaces pendientes dejaron de ser válidos."],
+                        avisos: ["Si no reconocés este cambio, comunicate con el taller."]));
+            }
+            catch { /* el cambio ya está auditado */ }
+
+            return ServiceResult.Ok("Usuario actualizado correctamente.");
         }
 
         public async Task<ServiceResult> CambiarEstadoAsync(

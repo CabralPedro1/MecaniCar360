@@ -1,0 +1,72 @@
+using MecaniCar360.Models.DTOs;
+using MecaniCar360.Models.ViewModels;
+using Microsoft.EntityFrameworkCore;
+namespace MecaniCar360.Services;
+
+public sealed record AuditoriaDato(string Etiqueta, int Cantidad);
+
+/// Indicadores calculados sólo con los registros que cumplen el filtro activo (nada se estima ni se inventa).
+public sealed class AuditoriaResumen
+{
+    public int Total { get; set; }
+    public int LoginExitosos { get; set; }
+    public int LoginFallidos { get; set; }
+    public int AccesosDenegados { get; set; }
+    public List<AuditoriaDato> PorDia { get; set; } = new();
+    public List<AuditoriaDato> PorModulo { get; set; } = new();
+    public List<AuditoriaDato> PorOperacion { get; set; } = new();
+    public List<AuditoriaDato> PorResultado { get; set; } = new();
+    public List<AuditoriaDato> PorUsuario { get; set; } = new();
+}
+
+public sealed class AuditoriaExportacion
+{
+    public const int LimiteFilas = 5000;
+    public AuditoriaFiltroViewModel Filtro { get; set; } = new();
+    public AuditoriaResumen Resumen { get; set; } = new();
+    public List<AuditoriaConsultaViewModel> Registros { get; set; } = new();
+    public bool Truncada => Resumen.Total > Registros.Count;
+}
+
+public sealed partial class AuditoriaService
+{
+    public async Task<ServiceResult<AuditoriaResumen>> ResumenAsync(int usuarioId, AuditoriaFiltroViewModel filtro)
+    {
+        if (!await _permisos.TienePermisoAsync(usuarioId, "AUDITORIA_VER"))
+            return ServiceResult<AuditoriaResumen>.Error("Acceso denegado.");
+        if (!System.ComponentModel.DataAnnotations.Validator.TryValidateObject(filtro,
+            new System.ComponentModel.DataAnnotations.ValidationContext(filtro), new List<System.ComponentModel.DataAnnotations.ValidationResult>(), true))
+            return ServiceResult<AuditoriaResumen>.Error("Filtros inválidos.");
+        var q = Filtrar(_context.Auditorias.AsNoTracking(), filtro);
+        var r = new AuditoriaResumen { Total = await q.CountAsync() };
+        var porAccion = await q.GroupBy(a => a.Accion).Select(g => new { g.Key, N = g.Count() }).ToListAsync();
+        r.LoginExitosos = porAccion.Where(x => x.Key == "LOGIN_EXITOSO").Sum(x => x.N);
+        r.LoginFallidos = porAccion.Where(x => x.Key == "LOGIN_FALLIDO").Sum(x => x.N);
+        r.AccesosDenegados = porAccion.Where(x => x.Key == "ACCESO_DENEGADO").Sum(x => x.N);
+        r.PorOperacion = porAccion.OrderByDescending(x => x.N).ThenBy(x => x.Key).Take(8)
+            .Select(x => new AuditoriaDato(CatalogoAuditoria.Describir(x.Key).Etiqueta, x.N)).ToList();
+        r.PorModulo = porAccion.GroupBy(x => CatalogoAuditoria.Describir(x.Key).Modulo)
+            .Select(g => new AuditoriaDato(g.Key, g.Sum(x => x.N))).OrderByDescending(x => x.Cantidad).ThenBy(x => x.Etiqueta).ToList();
+        r.PorResultado = (await q.GroupBy(a => a.Resultado).Select(g => new { g.Key, N = g.Count() }).ToListAsync())
+            .Select(x => new AuditoriaDato(x.Key ?? "No informado", x.N)).OrderByDescending(x => x.Cantidad).ToList();
+        var dias = await q.GroupBy(a => (a.FechaUtc ?? a.Fecha).Date).Select(g => new { Dia = g.Key, N = g.Count() })
+            .OrderByDescending(x => x.Dia).Take(31).ToListAsync();
+        r.PorDia = dias.OrderBy(x => x.Dia).Select(x => new AuditoriaDato(x.Dia.ToString("dd/MM"), x.N)).ToList();
+        var usuarios = await q.Where(a => a.UsuarioId != null).GroupBy(a => a.UsuarioId).Select(g => new { Id = g.Key, N = g.Count() })
+            .OrderByDescending(x => x.N).ThenBy(x => x.Id).Take(8).ToListAsync();
+        var ids = usuarios.Select(x => x.Id).ToList();
+        var nombres = await _context.Usuarios.AsNoTracking().Where(u => ids.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Username);
+        r.PorUsuario = usuarios.Select(x => new AuditoriaDato((x.Id.HasValue ? nombres.GetValueOrDefault(x.Id.Value) : null) ?? $"#{x.Id}", x.N)).ToList();
+        return ServiceResult<AuditoriaResumen>.Ok(r);
+    }
+
+    /// Datos del archivo exportado: mismo filtro que la pantalla, tope de filas y el mismo control de acceso.
+    public async Task<ServiceResult<AuditoriaExportacion>> ExportarAsync(int usuarioId, AuditoriaFiltroViewModel filtro)
+    {
+        var resumen = await ResumenAsync(usuarioId, filtro);
+        if (!resumen.Exitoso) return ServiceResult<AuditoriaExportacion>.Error(resumen.Mensaje);
+        var filas = await Proyectar(Filtrar(_context.Auditorias.AsNoTracking(), filtro)
+            .OrderByDescending(a => a.FechaUtc ?? a.Fecha).ThenByDescending(a => a.Id).Take(AuditoriaExportacion.LimiteFilas)).ToListAsync();
+        return ServiceResult<AuditoriaExportacion>.Ok(new() { Filtro = filtro, Resumen = resumen.Data!, Registros = filas });
+    }
+}

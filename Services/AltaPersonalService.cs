@@ -53,6 +53,7 @@ public sealed class AltaPersonalService
         var entidadesPrevias = _db.ChangeTracker.Entries().Select(e => e.Entity).ToHashSet(ReferenceEqualityComparer.Instance);
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var confirmado = false;
+        (int UsuarioId, int PersonaId, string? Nombre, string Email, string Username, string Password)? creado = null;
         try
         {
             if (!await PuedeCrearAsync(actorId)) return ServiceResult.Error("No puede crear personal.");
@@ -85,10 +86,9 @@ public sealed class AltaPersonalService
             _auditoria.RegistrarOperacion("ROL_ASIGNADO", "Persona", persona.Id, actorId, $"Rol #{rol.Id}.");
             _auditoria.RegistrarOperacion("USUARIO_CREADO", "Usuario", usuario.Id, actorId);
             await _db.SaveChangesAsync();
-            await _usuarios.EnviarCredencialesAsync(emailLogin, username, password, persona.Nombre);
             await transaction.CommitAsync();
             confirmado = true;
-            return ServiceResult.Ok("El personal fue creado correctamente y se enviaron las credenciales de acceso.");
+            creado = (usuario.Id, persona.Id, persona.Nombre, emailLogin, username, password);
         }
         catch
         {
@@ -105,6 +105,51 @@ public sealed class AltaPersonalService
                         entry.State = EntityState.Detached;
                 }
             }
+        }
+
+        // La red (SMTP) no se espera con la transacción abierta ni con bloqueos de la base. Si el envío falla,
+        // se ejecuta una operación COMPENSATORIA (no un rollback de la transacción ya confirmada).
+        if (creado is not { } c) return ServiceResult.Error("No se pudo completar el alta y envío de credenciales. Revise los datos o intente nuevamente.");
+        try
+        {
+            await _usuarios.EnviarCredencialesAsync(c.Email, c.Username, c.Password, c.Nombre);
+            return ServiceResult.Ok("El personal fue creado correctamente y se enviaron las credenciales de acceso.");
+        }
+        catch
+        {
+            return await RevertirAltaAsync(c.UsuarioId, c.PersonaId, actorId, c.Password);
+        }
+    }
+
+    private async Task<ServiceResult> RevertirAltaAsync(int usuarioId, int personaId, int actorId, string passwordEmitida)
+    {
+        const string mensaje = "No se pudo completar el alta y envío de credenciales. Revise los datos o intente nuevamente.";
+        try
+        {
+            _db.ChangeTracker.Clear();
+            await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            var usuario = await _db.Usuarios.FirstOrDefaultAsync(u => u.Id == usuarioId && u.PersonaId == personaId);
+            var persona = await _db.Personas.FirstOrDefaultAsync(p => p.Id == personaId);
+            // Sólo se revierte lo que sigue siendo el alta recién hecha: sin primer ingreso completado ni otros vínculos.
+            // También debe seguir intacta: activa, con la credencial emitida y con el único rol del alta (si fue modificada
+            // legítimamente después, no se elimina).
+            if (usuario == null || persona == null || !usuario.PrimerLogin || !usuario.Activo || !persona.Activo ||
+                !BCrypt.Net.BCrypt.Verify(passwordEmitida, usuario.PasswordHash) ||
+                await _db.PersonaRoles.CountAsync(r => r.PersonaId == personaId) != 1 ||
+                await _db.Auditorias.AnyAsync(a => a.UsuarioId == usuarioId))
+            { await tx.RollbackAsync(); return ServiceResult.Error("La cuenta se creó pero no se pudieron entregar las credenciales. Contacte a un administrador antes de reintentar."); }
+            _db.PersonaRoles.RemoveRange(await _db.PersonaRoles.Where(r => r.PersonaId == personaId).ToListAsync());
+            _db.Usuarios.Remove(usuario);
+            _db.Personas.Remove(persona);
+            _auditoria.RegistrarOperacion("USUARIO_ALTA_REVERTIDA", "Usuario", usuarioId, actorId, "Credenciales no entregadas; alta de personal revertida.");
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return ServiceResult.Error(mensaje);
+        }
+        catch
+        {
+            _db.ChangeTracker.Clear();
+            return ServiceResult.Error("La cuenta se creó pero no se pudieron entregar las credenciales. Contacte a un administrador antes de reintentar.");
         }
     }
 }

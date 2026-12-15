@@ -6,6 +6,6 @@ else {
 <tbody>@foreach (var r in Model) {
 <tr><td>@r.FechaPresentacion.ToString("dd/MM/yyyy HH:mm:ss") <small>@r.BaseFecha</small></td>
 <td>@(r.Actor ?? "Sin actor registrado") @r.UsuarioId</td><td>@r.Etiqueta <small class="d-block">@r.Modulo · @r.Accion</small></td>
-<td>@r.Entidad #@r.EntidadId</td><td>@(r.Resultado ?? "No informado")</td><td><a asp-controller="Auditoria" asp-action="Detalle" asp-route-id="@r.Id" aria-label="Ver detalle del evento @r.Id">Ver detalle</a></td></tr>
+<td>@r.Entidad@(r.EntidadId.HasValue ? " #" + r.EntidadId : "")</td><td>@(r.Resultado ?? "No informado")</td><td><a asp-controller="Auditoria" asp-action="Detalle" asp-route-id="@r.Id" aria-label="Ver detalle del evento @r.Id">Ver detalle</a></td></tr>
 }</tbody></table></div>
 }

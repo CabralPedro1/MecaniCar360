@@ -13,6 +13,10 @@ public static class RegistroEntidadesProtegidas
         E<Persona>("Personas", "Id", "Id,Nombre,Apellido,Dni,Telefono,Email,Activo"),
         E<Rol>("Roles", "Id", "Id,Nombre,EsRolCliente,FechaCreacion,Activo"),
         E<PersonaRol>("PersonaRoles", "PersonaId,RolId", "PersonaId,RolId,FechaAlta,FechaBaja,OtorgadoPorUsuarioId"),
+        E<Familia>("Familias", "Id", "Id,Nombre,Descripcion,Activo,FamiliaPadreId"),
+        E<Patente>("Patentes", "Id", "Id,Nombre,Descripcion,Activo"),
+        E<RolFamilia>("RolFamilias", "RolId,FamiliaId", "RolId,FamiliaId"),
+        E<FamiliaPatente>("FamiliaPatentes", "FamiliaId,PatenteId", "FamiliaId,PatenteId"),
         E<Factura>("Facturas", "Id", "Id,OrdenTrabajoId,PresupuestoOrigenId,PresupuestoVersionOrigenId,Estado,Total,Subtotal,TipoDescuento,DescuentoValor,MontoDescuento,FechaEmision,NumeroFactura,Observaciones,LinkPago,QRPago"),
         E<FacturaItem>("FacturaItems", "Id", "Id,FacturaId,Descripcion,Cantidad,PrecioUnitario"),
         E<Pago>("Pagos", "Id", "Id,FacturaId,Monto,PagaCon,Cambio,FechaPago,MetodoPago,Estado,RegistradoPorUsuarioId"),
@@ -54,6 +58,15 @@ public static class RegistroEntidadesProtegidas
             E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha")
         });
         public static readonly IReadOnlyList<string> TablasNuevas = Array.AsReadOnly(new[] { "SesionesAuditoria" });
+    }
+    /// <summary>
+    /// Incorporacion de las tablas que determinan los permisos efectivos. No cambia campos de
+    /// entidades ya protegidas: solo agrega cuatro tablas sin linea base en instalaciones previas.
+    /// </summary>
+    public static class TransicionPermisos
+    {
+        public static readonly IReadOnlyList<string> TablasNuevas =
+            Array.AsReadOnly(new[] { "FamiliaPatentes", "Familias", "Patentes", "RolFamilias" });
     }
     public static void Configurar(ModelBuilder model)
     {

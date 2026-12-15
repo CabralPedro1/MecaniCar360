@@ -27,7 +27,7 @@ namespace MecaniCar360.Tests;
 // correo: el EmailService se reemplaza por uno que captura el mensaje en memoria.
 //
 //   MC360_CIRCUITO=1
-//   MC360_CIRCUITO_CONNECTION="Server=...;Database=MecaniCar360_<lo que sea>;Trusted_Connection=True;TrustServerCertificate=True;"
+//   MC360_CIRCUITO_CONNECTION="Server=...;Database=MecaniCar360_Concurrency_<GUID N>;Trusted_Connection=True;TrustServerCertificate=True;"
 //
 // La base no puede llamarse "MecaniCar360": el aislamiento del entorno es justamente eso.
 public sealed class CircuitoFactAttribute : FactAttribute
@@ -49,8 +49,11 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
         var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("MC360_CIRCUITO_CONNECTION"));
         Check(cs.DataSource.Length > 0 && cs.InitialCatalog.Length > 0 && cs.IntegratedSecurity,
             "la conexion indica servidor, base y autenticacion integrada");
-        Check(!cs.InitialCatalog.Equals("MecaniCar360", StringComparison.OrdinalIgnoreCase),
-            "la base NO es la de desarrollo por defecto: el circuito escribe y borra, y pide un entorno aislado");
+        Check(!cs.InitialCatalog.Equals("MecaniCar360", StringComparison.OrdinalIgnoreCase)
+            && !cs.InitialCatalog.Equals("MecaniCar360_Documentacion", StringComparison.OrdinalIgnoreCase)
+            && cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO"
+            && System.Text.RegularExpressions.Regex.IsMatch(cs.InitialCatalog, "^MecaniCar360_Concurrency_[0-9a-f]{32}$"),
+            "la base es descartable (MecaniCar360_Concurrency_<GUID>) y no es la de desarrollo ni la de documentación: el circuito escribe y borra");
 
         var marca = "CIRC" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
         var raiz = RaizDelRepositorio();
@@ -127,12 +130,44 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
             // --- rechazos de la segunda revision ------------------------------------
             await RechazosAsync(app, opciones, marca, adminId, mecanicoId, clienteId, clienteUsuarioId);
 
+            // Opt-in (base descartable ya verificada): deja presupuestos ENVIADOS y sin decidir del mismo cliente ficticio,
+            // para probar en el navegador la decision del CLIENTE (la clave es la ficticia de este mismo archivo).
+            var ordenAjena = 0;
+            if (Environment.GetEnvironmentVariable("MC360_CIRCUITO_PENDIENTES") == "1")
+                foreach (var suf in new[] { "PA", "PB", "PC" })
+                {
+                    var (ordenPend, _) = await AbrirOrdenAsync(app, opciones, marca, adminId, mecanicoId, clienteId, suf);
+                    await PresupuestarSinDecidirAsync(app, opciones, ordenPend, adminId);
+                    ordenAjena = ordenPend;
+                    output.WriteLine($"PENDIENTE orden={ordenPend} usuario={marca.ToLowerInvariant()}");
+                }
+
+            // Otro CLIENTE habilitado NO puede decidir presupuestos ajenos (ownership en el servicio), y el estado no cambia.
+            if (Environment.GetEnvironmentVariable("MC360_CIRCUITO_PENDIENTES") == "1")
+            {
+                var marca2 = "CIRX" + Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+                var (_, otroUsuarioId) = await CrearClienteHabilitadoAsync(app, opciones, marca2, adminId, correo);
+                int versionAjena;
+                await using (var db = new MecaniCarContext(opciones))
+                    versionAjena = await db.PresupuestoVersiones.AsNoTracking()
+                        .Where(v => v.Presupuesto.OrdenTrabajoId == ordenAjena)
+                        .OrderByDescending(v => v.Id).Select(v => v.Id).FirstAsync();
+                var apr = await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app, s => s.AprobarAsync(versionAjena, otroUsuarioId), otroUsuarioId);
+                var rech = await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app, s => s.RechazarAsync(versionAjena, otroUsuarioId, "ajeno"), otroUsuarioId);
+                Check(!apr.Exitoso && !rech.Exitoso, $"otro cliente no puede aprobar ni rechazar la version ajena #{versionAjena}: {apr.Mensaje} | {rech.Mensaje}");
+                await using var db2 = new MecaniCarContext(opciones);
+                var estadoAjeno = await db2.PresupuestoVersiones.AsNoTracking().Where(v => v.Id == versionAjena).Select(v => v.Presupuesto.Estado).SingleAsync();
+                Check(estadoAjeno == EstadoPresupuesto.Pendiente, $"la version ajena sigue sin decidir ({estadoAjeno})");
+            }
+
             Check(app.Services.GetRequiredService<EstadoIntegridad>().Resultado.EsValida,
                 "la integridad sigue valida al terminar el recorrido");
         }
         finally
         {
-            await LimpiarAsync(opciones, marca);
+            // Opt-in explícito (sólo base descartable, ya verificada arriba): conservar los datos ficticios para inspección en el navegador.
+            if (Environment.GetEnvironmentVariable("MC360_CIRCUITO_CONSERVAR") != "1")
+                await LimpiarAsync(opciones, marca);
             await using var db = new MecaniCarContext(opciones);
             var integridad = await new IntegridadService(db).VerificarAsync();
             Check(integridad.EsValida, "la integridad es valida DESPUES de borrar los datos de prueba");
@@ -319,6 +354,20 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
             s => s.AprobarAsync(versionId, clienteUsuarioId), clienteUsuarioId);
         Check(aprobado.Exitoso, $"el CLIENTE aprobo la version #{versionId} por {Moneda(total)}: {aprobado.Mensaje}");
         return total;
+    }
+
+    private async Task PresupuestarSinDecidirAsync(WebApplication app, DbContextOptions<MecaniCarContext> opciones, int ordenId, int adminId)
+    {
+        var creado = await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app, s => s.CrearAsync(ordenId, adminId), adminId);
+        Check(creado.Exitoso, $"presupuesto pendiente creado: {creado.Mensaje}");
+        int presupuestoId;
+        await using (var db = new MecaniCarContext(opciones))
+            presupuestoId = await db.Presupuestos.AsNoTracking().Where(p => p.OrdenTrabajoId == ordenId).Select(p => p.Id).SingleAsync();
+        var item = await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app,
+            s => s.AgregarItemAsync(presupuestoId, adminId, "Mano de obra pendiente", 1, 1000m + ordenId, null), adminId);
+        Check(item.Exitoso, $"renglon agregado: {item.Mensaje}");
+        var enviado = await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app, s => s.EnviarAprobacionAsync(presupuestoId, adminId, null), adminId);
+        Check(enviado.Exitoso, $"presupuesto enviado sin decidir: {enviado.Mensaje}");
     }
 
     private async Task CobrarAsync(WebApplication app, DbContextOptions<MecaniCarContext> opciones, int facturaId, int adminId)

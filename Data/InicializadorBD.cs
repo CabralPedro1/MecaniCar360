@@ -70,7 +70,61 @@ namespace MecaniCar360.Data
             context.Patentes.RemoveRange(context.Patentes
                 .Where(pt => pt.Nombre == "TURNO_CONFIRMAR").ToList());
             context.SaveChanges();
+            RetirarCatalogoObsoleto(context);
             transaction.Commit();
+        }
+
+        // Patentes sin ningún punto de verificación en el código (las decisiones de presupuesto del
+        // cliente usan CLIENTE_PRESUPUESTO_APROBAR/RECHAZAR) y las familias que quedan vacías sin ellas.
+        // Idempotente y sin efecto en una instalación nueva. No toca otras asociaciones.
+        public static readonly string[] PatentesRetiradas =
+        {
+            "DIAGNOSTICO_FINALIZAR", "ENTREGA_REGISTRAR", "PRESUPUESTO_APROBAR",
+            "PRESUPUESTO_RECHAZAR", "STOCK_ALERTAS"
+        };
+
+        public static readonly string[] FamiliasRetiradas = { "ALERTAS", "ENTREGA" };
+
+        // Patentes que introdujeron pasos únicos del seed: si faltan, la base no recibió la actualización del catálogo.
+        public static readonly string[] PatentesObligatorias =
+            { "SEGURIDAD_ADMINISTRAR", "CLIENTE_VEHICULO_CREAR", "ORDEN_CERRAR" };
+
+        /// <summary>
+        /// Diagnóstico de SOLO LECTURA del catálogo persistido (no escribe, no migra, no siembra). Sirve también en
+        /// modo aceptación, donde el seed se omite deliberadamente. Devuelve mensajes; vacío = consistente.
+        /// </summary>
+        public static IReadOnlyList<string> DiagnosticarCatalogo(MecaniCarContext context)
+        {
+            var nombres = context.Patentes.AsNoTracking().Select(p => p.Nombre).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var mensajes = new List<string>();
+            foreach (var faltante in PatentesObligatorias.Where(n => !nombres.Contains(n)))
+                mensajes.Add($"Patente obligatoria ausente: {faltante}. Inicie la aplicación sin Arranque:ModoAceptacion para aplicar la actualización del catálogo.");
+            foreach (var obsoleta in PatentesRetiradas.Append("TURNO_CONFIRMAR").Where(nombres.Contains))
+                mensajes.Add($"Patente obsoleta presente: {obsoleta}. Se retira al iniciar sin Arranque:ModoAceptacion.");
+            var familias = context.Familias.AsNoTracking().Select(f => f.Nombre).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var obsoleta in FamiliasRetiradas.Where(familias.Contains))
+                mensajes.Add($"Familia obsoleta presente: {obsoleta}.");
+            return mensajes;
+        }
+
+        private static void RetirarCatalogoObsoleto(MecaniCarContext context)
+        {
+            context.FamiliaPatentes.RemoveRange(context.FamiliaPatentes
+                .Where(fp => PatentesRetiradas.Contains(fp.Patente.Nombre)).ToList());
+            context.Patentes.RemoveRange(context.Patentes
+                .Where(pt => PatentesRetiradas.Contains(pt.Nombre)).ToList());
+            context.SaveChanges();
+
+            // Sólo se retira una familia obsoleta si quedó sin patentes ni hijas.
+            var vacias = context.Familias
+                .Where(f => FamiliasRetiradas.Contains(f.Nombre)
+                    && !f.Patentes.Any() && !f.FamiliasHijas.Any())
+                .ToList();
+            if (vacias.Count == 0) return;
+            var ids = vacias.Select(f => f.Id).ToList();
+            context.RolFamilias.RemoveRange(context.RolFamilias.Where(rf => ids.Contains(rf.FamiliaId)).ToList());
+            context.Familias.RemoveRange(vacias);
+            context.SaveChanges();
         }
 
         // =====================================================
@@ -307,10 +361,6 @@ namespace MecaniCar360.Data
                 "MOVIMIENTOS",
                 "STOCK");
 
-            CrearFamilia(
-                context,
-                "ALERTAS",
-                "STOCK");
 
             CrearFamilia(
                 context,
@@ -351,10 +401,6 @@ namespace MecaniCar360.Data
                 "PAGOS",
                 "FACTURACION");
 
-            CrearFamilia(
-                context,
-                "ENTREGA",
-                "FACTURACION");
 
 
             // -------------------------------------
@@ -613,9 +659,6 @@ namespace MecaniCar360.Data
                 context,
                 "DIAGNOSTICO_MODIFICAR");
 
-            CrearPatente(
-                context,
-                "DIAGNOSTICO_FINALIZAR");
 
             CrearPatente(
                 context,
@@ -642,13 +685,7 @@ namespace MecaniCar360.Data
                 context,
                 "PRESUPUESTO_ENVIAR");
 
-            CrearPatente(
-                context,
-                "PRESUPUESTO_APROBAR");
 
-            CrearPatente(
-                context,
-                "PRESUPUESTO_RECHAZAR");
 
             // -------------------------------------
             // GARANTIAS
@@ -705,9 +742,6 @@ namespace MecaniCar360.Data
             // Datos del negocio en los comprobantes
             CrearPatente(context, "NEGOCIO_CONFIGURAR");
 
-            CrearPatente(
-                context,
-                "STOCK_ALERTAS");
 
 
             // -------------------------------------
@@ -778,9 +812,6 @@ namespace MecaniCar360.Data
             // ENTREGA
             // -------------------------------------
 
-            CrearPatente(
-                context,
-                "ENTREGA_REGISTRAR");
 
 
             // -------------------------------------
@@ -1047,10 +1078,6 @@ namespace MecaniCar360.Data
                 "DIAGNOSTICOS",
                 "DIAGNOSTICO_MODIFICAR");
 
-            AsociarPatente(
-                context,
-                "DIAGNOSTICOS",
-                "DIAGNOSTICO_FINALIZAR");
 
             AsociarPatente(
                 context,
@@ -1082,15 +1109,7 @@ namespace MecaniCar360.Data
                 "PRESUPUESTOS",
                 "PRESUPUESTO_ENVIAR");
 
-            AsociarPatente(
-                context,
-                "PRESUPUESTOS",
-                "PRESUPUESTO_APROBAR");
 
-            AsociarPatente(
-                context,
-                "PRESUPUESTOS",
-                "PRESUPUESTO_RECHAZAR");
 
             // -------------------------------------
             // GARANTIAS
@@ -1158,10 +1177,6 @@ namespace MecaniCar360.Data
             // ALERTAS
             // -------------------------------------
 
-            AsociarPatente(
-                context,
-                "ALERTAS",
-                "STOCK_ALERTAS");
 
 
             // -------------------------------------
@@ -1255,10 +1270,6 @@ namespace MecaniCar360.Data
             // ENTREGA
             // -------------------------------------
 
-            AsociarPatente(
-                context,
-                "ENTREGA",
-                "ENTREGA_REGISTRAR");
 
 
             // -------------------------------------

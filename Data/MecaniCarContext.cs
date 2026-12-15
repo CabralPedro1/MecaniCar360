@@ -226,6 +226,12 @@ namespace MecaniCar360.Data
             Integridad.RegistroEntidadesProtegidas.Configurar(modelBuilder);
             modelBuilder.Entity<Persona>().HasIndex(p => p.Dni).IsUnique().HasFilter("[Dni] IS NOT NULL");
 
+            // Identificadores técnicos del catálogo de seguridad: únicos (la colación de la base es insensible a mayúsculas).
+            // RolFamilia y FamiliaPatente ya lo son por su clave primaria compuesta.
+            modelBuilder.Entity<Rol>().HasIndex(r => r.Nombre).IsUnique();
+            modelBuilder.Entity<Familia>().HasIndex(f => f.Nombre).IsUnique();
+            modelBuilder.Entity<Patente>().HasIndex(p => p.Nombre).IsUnique();
+
             // =============================
             // PERSONA - ROL
             // =============================

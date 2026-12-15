@@ -2,7 +2,7 @@
 
 ## Alcance y límites
 
-Tabla de cobertura actualizada desde `RegistroEntidadesProtegidas.Todas` el 11/12/2026: 15 conjuntos. Esta actualización documental no cambia el registro, sus campos ni los verificadores históricos.
+Tabla de cobertura actualizada desde `RegistroEntidadesProtegidas.Todas` (rama `refactor/optimizacion-seguridad`): **19 conjuntos**. Se incorporan `Familias`, `Patentes`, `RolFamilias` y `FamiliaPatentes` (las tablas que determinan los permisos efectivos); `Roles` y `PersonaRoles` ya estaban protegidas. Los campos y verificadores de las quince tablas previas no cambian. El texto histórico de este documento que menciona «doce» o «quince» conjuntos describe el estado en su fecha; el vigente es 19.
 
 ### Contrato transaccional del circuito de presupuesto
 
@@ -11,14 +11,14 @@ Referencia estática: `master`, `8e17456`, revisada el 27/10/2026. Este apartado
 - **Propietario de la transacción:** `Services/PresupuestoService.cs`, `DecidirAsync`, delega en `EjecutarAsync`. Este último inicia `Serializable`, bloquea la OT con `UPDLOCK, HOLDLOCK`, la refresca y ejecuta la operación. Ante resultado fallido hace rollback y limpia el tracking; ante excepción hace rollback, limpia y devuelve el conflicto reconocido o relanza. Guarda y confirma sólo si la operación termina correctamente.
 - **Autorización y versión:** `DecidirAsync` comprueba CLIENTE habilitado propietario antes y dentro de la operación protegida mediante `ClienteDecisorAsync`. Valida OT en `EsperandoAprobacion`, presupuesto/versiones pendientes, última versión y posibilidad de edición. El helper de consulta `PropietarioAsync` conserva su excepción administrativa; no habilita decisiones.
 - **Participación de stock:** `Services/StockService.Lotes.cs`, `ProcesarAprobacionIncrementalAsync`, exige una transacción `Serializable` existente y participa con el contexto compartido. No debe invocarse como una operación autónoma ni confirmar por su cuenta. Revalida versión/estado, bloquea inventario por repuesto en orden de ID y calcula consumo adicional descontando los egresos ya registrados para esa OT/repuesto. Puede consumir sólo lo disponible y devolver éxito con aviso de faltantes: no confundirlo con rechazo por falta de stock. Las operaciones manuales de stock usan `EjecutarStockAsync`, que sí es dueño de su transacción y rechaza una transacción previa.
-- **Integridad:** `Data/MecaniCarContext.cs` deriva el guardado a `CoordinadorIntegridad.GuardarAsync`. `IntegridadTransactionInterceptor` adquiere el bloqueo global mediante `sp_getapplock` al iniciar la transacción, antes de devolver el control al servicio y de los bloqueos de negocio. El coordinador verifica las tablas protegidas afectadas, comprueba DVH originales, guarda y mantiene DVH/DVV en la misma transacción. La cobertura actual está limitada a las quince tablas listadas abajo; OT y presupuesto no adquieren DVH por participar en este circuito.
+- **Integridad:** `Data/MecaniCarContext.cs` deriva el guardado a `CoordinadorIntegridad.GuardarAsync`. `IntegridadTransactionInterceptor` adquiere el bloqueo global mediante `sp_getapplock` al iniciar la transacción, antes de devolver el control al servicio y de los bloqueos de negocio. El coordinador verifica las tablas protegidas afectadas, comprueba DVH originales, guarda y mantiene DVH/DVV en la misma transacción. La cobertura actual está limitada a las diecinueve tablas listadas abajo; OT y presupuesto no adquieren DVH por participar en este circuito.
 - **Unidad de reversión:** decisión/fecha/actor/motivo de la versión, estado del presupuesto y OT, historial, movimientos y detalles de lote, existencias, auditoría, notificaciones persistidas dentro de la operación y verificadores afectados. Un fallo antes del commit no debe dejar una combinación parcial. Este resultado debe comprobarse con otro contexto en una prueba SQL autorizada; no queda demostrado sólo por leer los bloques try/catch.
 - **Después del commit:** `EjecutarAsync` llama a `OrdenSubject.NotificarAsync` fuera de la transacción. Si falla, registra advertencia y comunica que el cambio ya fue guardado. Ese fallo no revierte el negocio confirmado. No extender la garantía de rollback a efectos externos o posteriores al commit.
 - **Estados y validaciones:** `Patterns/State/OrdenStateService.CambiarEstado` impide cambiar una OT entregada y delega en el handler. No concentra todas las reglas: permisos, asignación, versión aprobada, horas, factura y pagos se comprueban en los servicios de negocio. Cambiar un handler no sustituye revisar `OrdenTrabajoService.IniciarReparacionAsync`, `FinalizarAsync`, `EntregarAsync` y `PresupuestoService.DecidirAsync`.
 
 No cambiar el orden de bloqueos, introducir transacciones anidadas ni reutilizar un contexto fallido al mantener estos métodos.
 
-La integridad detecta alteraciones de los datos y del conjunto de filas de las siguientes quince tablas. No sustituye las restricciones, permisos SQL, auditoría ni backups. SHA-256 no es una firma autenticada: un atacante con control completo de la base que recalcule también los verificadores puede eludir este control.
+La integridad detecta alteraciones de los datos y del conjunto de filas de las siguientes diecinueve tablas. No sustituye las restricciones, permisos SQL, auditoría ni backups. SHA-256 no es una firma autenticada: un atacante con control completo de la base que recalcule también los verificadores puede eludir este control.
 
 El registro de `Data/Integridad/RegistroEntidadesProtegidas.cs` define explícitamente este orden de campos:
 
@@ -28,6 +28,10 @@ El registro de `Data/Integridad/RegistroEntidadesProtegidas.cs` define explícit
 | Personas | Id, Nombre, Apellido, Dni, Telefono, Email, Activo |
 | Roles | Id, Nombre, EsRolCliente, FechaCreacion, Activo |
 | PersonaRoles | PersonaId, RolId, FechaAlta, FechaBaja, OtorgadoPorUsuarioId |
+| Familias | Id, Nombre, Descripcion, Activo, FamiliaPadreId |
+| Patentes | Id, Nombre, Descripcion, Activo |
+| RolFamilias | RolId, FamiliaId (clave compuesta) |
+| FamiliaPatentes | FamiliaId, PatenteId (clave compuesta) |
 | Facturas | Id, OrdenTrabajoId, PresupuestoOrigenId, PresupuestoVersionOrigenId, Estado, Total, Subtotal, TipoDescuento, DescuentoValor, MontoDescuento, FechaEmision, NumeroFactura, Observaciones, LinkPago, QRPago |
 | FacturaItems | Id, FacturaId, Descripcion, Cantidad, PrecioUnitario |
 | Pagos | Id, FacturaId, Monto, PagaCon, Cambio, FechaPago, MetodoPago, Estado, RegistradoPorUsuarioId |
@@ -40,7 +44,7 @@ El registro de `Data/Integridad/RegistroEntidadesProtegidas.cs` define explícit
 | Auditorias | Id, UsuarioId, Accion, Entidad, EntidadId, Descripcion, Fecha, FechaUtc, Resultado, SesionAuditoriaId |
 | SesionesAuditoria | Id, UsuarioId, RolesInicio, InicioUtc, CierreUtc, MotivoCierre |
 
-La cobertura es parcial: Familia, Patente, Presupuesto, OrdenTrabajo, Garantia, Vehiculo, Turno, EvidenciaTrabajo, Notificacion, InvitacionCliente, AutorregistroCliente y RepuestoModeloCompatible no están protegidas por este bloque. Tampoco lo están propiedades de las quince entidades que no figuran en la tabla. No se incluyen navegaciones.
+La cobertura es parcial: Presupuesto, OrdenTrabajo, Garantia, Vehiculo, Turno, EvidenciaTrabajo, Notificacion, InvitacionCliente, AutorregistroCliente y RepuestoModeloCompatible no están protegidas por este bloque. Tampoco lo están propiedades de las entidades que no figuran en la tabla. No se incluyen navegaciones.
 
 ## Representación versión 1
 
@@ -157,6 +161,18 @@ La migración `20261204231347_AuditoriaPorSesionYOperacion` requiere una transic
 `IntegridadService.TransicionarAuditoriaAsync` y el comando técnico `transicionar-auditoria` se validaron en SQL aislado y se ejecutaron sobre la base local autorizada el 05/12/2026 (27 migraciones, 15 conjuntos válidos). No repetirlos en una base ya transicionada. Exigen respaldo FULL con CHECKSUM verificado de la misma base, confirmación, ventana sin escrituras y contexto limpio. Verifican todos los conjuntos anteriores y Auditorias con su definición previa; rechazan sesiones/metadatos nuevos o una transición ya realizada. Bajo el bloqueo global, recalculan sólo Auditorias e inicializan el DVV de la tabla de sesiones vacía, verifican la nueva cobertura y confirman atómicamente. Un fallo revierte la transición; no se recurre a inicializar para ocultarlo.
 
 No iniciar la aplicación nueva entre migración y transición. El Down rechaza datos nuevos o DVV de sesiones; después de la transición no constituye una reversión válida. Consultar el [procedimiento de validación aislada](auditoria-sesiones.md) antes de cualquier autorización de ejecución. Los resultados SQL históricos anteriores no validan esta evolución.
+
+## Tablas de permisos (SEG-03, rama `refactor/optimizacion-seguridad`)
+
+La migración `SeguridadCatalogoIntegridad` agrega la columna `DVH` y su CHECK a `Familias`, `Patentes`, `RolFamilias` y `FamiliaPatentes`, y crea índices únicos sobre `Nombre` de `Roles`, `Familias` y `Patentes` (las asociaciones ya eran únicas por su clave primaria compuesta). Es una migración incremental; **no** consolida las anteriores.
+
+- **Instalación nueva:** `inicializar` cubre las 19 tablas, igual que antes.
+- **Base existente:** requiere una transición **distinta** y explícita, `IntegridadService.TransicionarPermisosAsync` / comando `transicionar-permisos`. Exige backup FULL con CHECKSUM de la misma base, confirmación, ventana sin escrituras y contexto limpio. Antes de escribir verifica que las otras 15 tablas sigan intactas con su definición vigente (sólo tolera la falta de DVV de las cuatro nuevas), rechaza una línea base previa o parcial de esas tablas, calcula DVH/DVV **del estado actual** (no legitima ninguna otra modificación) y confirma atómicamente. Un fallo revierte todo.
+- **Orden operativo:** respaldo → aplicar la migración → `transicionar-permisos` → recién entonces iniciar la aplicación normal. Entre la migración y la transición el arranque informa integridad comprometida (`DVV_FALTANTE`) y bloquea las peticiones con 503: es el comportamiento esperado, igual que en transiciones anteriores.
+- **Resultado verificado de la transición (base descartable con el catálogo anterior, 15/12/2026):** antes de transicionar el comando rechaza la ejecución sin confirmación y con una alteración previa en las 15 tablas ya protegidas (0 DVV escritos); la ejecución real escribió 19 DVV y dejó la integridad válida; una segunda ejecución se rechaza (ya hay línea base). Con el arranque normal posterior se incorporó `ORDEN_CERRAR` (a CAJA y ADMIN, que es la única diferencia de permisos efectivos), se retiraron las patentes/familias obsoletas y se conservaron usuarios y roles. Las altas del catálogo y los retiros pasan por el coordinador y mantienen DVH/DVV.
+- **Comando comprobado y significado de `--sin-escrituras`:** `dotnet run --project tools/Integridad/Integridad.csproj --configuration CierreB -- transicionar-permisos --proyecto . --backup "<bak FULL con CHECKSUM accesible para SQL Server>" --confirmar-transicion --sin-escrituras`, con la cadena de conexión de la base descartable en `ConnectionStrings__DefaultConnection`. `--sin-escrituras` **no** es una simulación: es la confirmación del operador de que existe una ventana exclusiva sin otros escritores (el servicio lo exige junto con `--confirmar-transicion`) y la ejecución **sí persiste** los DVH/DVV de las tablas nuevas (19 DVV en la prueba). Sin ambos indicadores el comando se rechaza sin escribir.
+- **Retiro de patentes/familias obsoletas:** al iniciar sin `Arranque:ModoAceptacion`, `InicializadorBD.InicializarSeguridad` retira las patentes sin verificación en el código y las familias que quedan vacías. Esas escrituras pasan por el coordinador: mantienen DVH/DVV. Por eso la transición debe hacerse **antes** de ese arranque.
+- **Alcance:** DVH/DVV detecta modificaciones, altas y bajas directas en SQL de estas tablas cuando se verifica. No es una firma autenticada: quien controle la base y recalcule los verificadores puede eludirlo. No sustituye permisos SQL, auditoría ni backups.
 
 ## AutorregistroCliente (fuera de DVH/DVV)
 

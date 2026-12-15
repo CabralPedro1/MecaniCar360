@@ -12,6 +12,7 @@
     <a asp-controller="Persona" asp-action="AdministrarRoles" asp-route-id="@Model.PersonaId"
        class="btn btn-primary mb-3">Administrar roles</a>
 }
+<a asp-controller="Usuario" asp-action="Permisos" asp-route-personaId="@Model.PersonaId" class="btn btn-outline-secondary mb-3">Ver roles y permisos</a>
 <p>@(Model.EsPersonal && Model.EsCliente ? "Personal y cliente: combinación de roles existente." : Model.EsCliente ? "Cliente" : "Personal")</p>
 <dl class="mc-facts">
     <dt>Nombre</dt><dd>@(Model.Nombre ?? "Pendiente")</dd>

@@ -116,7 +116,7 @@ public class AutorregistroCicloDeVidaTests
         Assert.DoesNotContain(typeof(InvitacionCliente), protegidas);
         Assert.Contains(typeof(Persona), protegidas);
         Assert.Contains(typeof(PersonaRol), protegidas);
-        Assert.Equal(15, RegistroEntidadesProtegidas.Todas.Count);   // la cobertura DVH/DVV no se amplió
+        Assert.Equal(19, RegistroEntidadesProtegidas.Todas.Count);   // 15 previas + Familias, Patentes, RolFamilias, FamiliaPatentes (SEG-03)
     }
 
     [Theory]

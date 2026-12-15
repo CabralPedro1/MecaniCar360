@@ -215,7 +215,7 @@ public class AuditoriaSesionesTests
         var missing=emitted.Where(code=>!catalog.Contains(code)).OrderBy(code=>code,StringComparer.Ordinal).ToArray();
         Assert.NotEmpty(emitted);
         // Retirados los cuatro emisores OAuth; las etiquetas históricas permanecen.
-        Assert.Equal(102,emitted.Count);   // 97 previos + ORDEN_CERRADA, 3 de ampliación y PRESUPUESTO_AMPLIACION_DESCARTADA (ahora detectados también dentro de ternarios anidados)
+        Assert.Equal(105,emitted.Count);   // 104 + ACCESO_DENEGADO
         Assert.DoesNotContain(emitted, code => code.Contains("GOOGLE", StringComparison.Ordinal));
         Assert.Empty(missing);
     }

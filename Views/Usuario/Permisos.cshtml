@@ -1,0 +1,21 @@
+@model MecaniCar360.Services.ConsultaPermisosViewModel
+@{ ViewData["Title"] = "Roles y permisos"; }
+<div class="mc-components">
+<header class="mc-page-header"><h1>Roles, familias y permisos efectivos</h1></header>
+<p>Consulta de solo lectura. La estructura (roles, familias, patentes) es fija; un usuario obtiene los permisos de las patentes de las familias de sus roles vigentes (ADMIN, además, tiene acceso total acotado a sus reglas de negocio).</p>
+@if (Model.Persona is { } p)
+{
+<section aria-labelledby="persona"><h2 id="persona" class="h4">@p.Nombre</h2>
+<dl class="mc-facts"><dt>Usuario</dt><dd>@(p.Usuario ?? "Sin cuenta")</dd><dt>Cuenta</dt><dd>@(p.CuentaActiva ? "Activa" : "Inactiva o inexistente")</dd>
+<dt>Roles vigentes</dt><dd>@(p.Roles.Count == 0 ? "Ninguno" : string.Join(", ", p.Roles))</dd>
+<dt>Permisos efectivos (@p.Patentes.Count)</dt><dd class="text-break">@(p.Patentes.Count == 0 ? "Ninguno" : string.Join(", ", p.Patentes))</dd></dl></section>
+}
+<h2 class="h4">Roles del sistema</h2>
+<div class="table-responsive" role="region" aria-label="Roles, familias y patentes" tabindex="0"><table class="table mc-table">
+<thead class="mc-table-heading"><tr><th scope="col">Rol</th><th scope="col">Familias asignadas</th><th scope="col">Patentes efectivas</th></tr></thead><tbody>
+@foreach (var r in Model.Roles) {
+<tr><th scope="row">@r.Rol @if (!r.Activo) { <small>(inactivo)</small> }</th><td class="text-break">@string.Join(", ", r.Familias)</td>
+<td class="text-break"><strong>@r.Patentes.Count</strong>@(r.BypassTotal ? " (acceso total)" : "")<br />@string.Join(", ", r.Patentes)</td></tr>
+}</tbody></table></div>
+<a asp-action="Administracion" class="btn btn-secondary">Volver</a>
+</div>

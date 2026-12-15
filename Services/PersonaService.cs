@@ -610,6 +610,9 @@ namespace MecaniCar360.Services
                             pr.FechaBaja == null && pr.Rol.Activo && RolesSistema.Internos.Contains(pr.Rol.Nombre)))
                         return ServiceResult.Error("Una cuenta interna activa debe conservar al menos un rol interno activo y vigente.");
                     relacion!.FechaBaja = DateTime.Now;
+                    // Revocación: rotar el stamp cierra las sesiones abiertas de la cuenta afectada.
+                    var cuenta = await _context.Usuarios.SingleOrDefaultAsync(u => u.PersonaId == personaId);
+                    if (cuenta != null) cuenta.SecurityStamp = Guid.NewGuid().ToString("N");
                 }
                 else
                 {

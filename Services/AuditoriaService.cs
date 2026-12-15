@@ -184,6 +184,50 @@ namespace MecaniCar360.Services
             if (tx != null) await tx.CommitAsync();
         }
 
+        // Denegaciones reales de [Permiso] en el borde HTTP (no las consultas de menú/vista). Un evento por
+        // usuario y destino cada 60 s para acotar el crecimiento; el fallo de auditoría nunca altera la denegación.
+        private static readonly Dictionary<(int, string), DateTime> UltimasDenegaciones = new();
+        internal static readonly TimeSpan VentanaDenegaciones = TimeSpan.FromSeconds(60);
+        private static DateTime _ultimaPodaDenegaciones = DateTime.MinValue;
+        public static Func<DateTime> RelojDenegaciones = () => DateTime.UtcNow;
+
+        public async Task RegistrarAccesoDenegadoAsync(int actor, string destino, IEnumerable<string> patentesRequeridas)
+        {
+            var clave = (actor, destino.Length > 80 ? destino[..80] : destino);
+            var reservada = false;
+            try
+            {
+                var ahora = RelojDenegaciones();
+                // Reserva atómica: solicitudes simultáneas del mismo usuario y destino emiten un único evento por ventana.
+                lock (UltimasDenegaciones)
+                {
+                    // Poda una vez por ventana: el diccionario sólo retiene claves (usuario, destino) de la última ventana,
+                    // de modo que no crece sin límite en una ejecución prolongada ni se recorre en cada denegación.
+                    if (ahora - _ultimaPodaDenegaciones >= VentanaDenegaciones || ahora < _ultimaPodaDenegaciones)
+                    {
+                        _ultimaPodaDenegaciones = ahora;
+                        foreach (var k in UltimasDenegaciones.Where(x => ahora - x.Value >= VentanaDenegaciones || x.Value > ahora).Select(x => x.Key).ToList())
+                            UltimasDenegaciones.Remove(k);
+                    }
+                    if (UltimasDenegaciones.TryGetValue(clave, out var previa) && ahora - previa < VentanaDenegaciones) return;
+                    UltimasDenegaciones[clave] = ahora;
+                    reservada = true;
+                }
+                await using var scope = _scopes.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<MecaniCarContext>();
+                if (!await db.Usuarios.AsNoTracking().AnyAsync(u => u.Id == actor)) return;
+                db.Auditorias.Add(Crear("ACCESO_DENEGADO", "Autorizacion", null, actor,
+                    $"Acceso denegado a {clave.Item2}. Requiere: {string.Join(" o ", patentesRequeridas)}."));
+                await db.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                // Si no se pudo auditar, liberar la reserva para que la próxima denegación sí se intente registrar.
+                if (reservada) lock (UltimasDenegaciones) UltimasDenegaciones.Remove(clave);
+                _logger.LogError("No se pudo registrar ACCESO_DENEGADO. Tipo de error: {Tipo}.", ex.GetType().Name);
+            }
+        }
+
         private async Task RegistrarSesionAsync(string accion, int? actor)
         {
             try
@@ -220,7 +264,7 @@ namespace MecaniCar360.Services
             {
                 UsuarioId = actor, Accion = accion, Entidad = entidad,
                 EntidadId = entidadId, Descripcion = descripcion, Fecha = utc.ToLocalTime(), FechaUtc = utc,
-                Resultado = accion is "LOGIN_FALLIDO"
+                Resultado = accion is "LOGIN_FALLIDO" or "ACCESO_DENEGADO"
                     ? "Rechazado" : accion.EndsWith("ENVIO_FALLIDO", StringComparison.Ordinal) ? "Fallo" : "Exito"
             };
         }

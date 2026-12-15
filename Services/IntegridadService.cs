@@ -174,6 +174,52 @@ SELECT (SELECT COUNT_BIG(*) FROM dbo.SesionesAuditoria) +
         await tx.CommitAsync(ct);
     }
 
+    // Transición de las tablas de permisos (Familias, Patentes, RolFamilias, FamiliaPatentes) sobre una
+    // instalación que ya tiene línea base del resto. No cambia verificadores existentes: sólo agrega los nuevos.
+    public async Task TransicionarPermisosAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default)
+    {
+        if (!confirmarTransicion || !confirmarVentanaSinEscrituras || db.Database.CurrentTransaction != null || db.ChangeTracker.HasChanges())
+            throw new InvalidOperationException("La transicion requiere confirmacion explicita, ventana sin escrituras y contexto nuevo.");
+        await VerificarBackupAsync(archivoBackupServidor, ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+
+        await using (var cmd = AlmacenIntegridad.Comando(db, "SELECT COUNT_BIG(*) FROM dbo.DigitosVerificadoresVerticales WITH(TABLOCKX,HOLDLOCK)"))
+            if (Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) == 0)
+                throw new InvalidOperationException("No hay linea base que migrar. Una instalacion nueva usa inicializar.");
+
+        var nuevas = RegistroEntidadesProtegidas.TransicionPermisos.TablasNuevas.ToHashSet(StringComparer.Ordinal);
+
+        // Una transicion previa o parcial no se sobrescribe ni se repara.
+        await using (var guard = AlmacenIntegridad.Comando(db,
+            "SELECT COUNT_BIG(*) FROM dbo.DigitosVerificadoresVerticales WHERE NombreEntidad IN ('Familias','Patentes','RolFamilias','FamiliaPatentes')"))
+            if (Convert.ToInt64(await guard.ExecuteScalarAsync(ct)) != 0)
+                throw new InvalidOperationException("Transicion rechazada: ya existe linea base de las tablas de permisos. No se sobrescribe.");
+
+        // 1. El resto de la historia debe verificar intacto; solo se tolera DVV_FALTANTE de las tablas nuevas.
+        var comoEstaba = RegistroEntidadesProtegidas.Todas.Where(e => !nuevas.Contains(e.Tabla)).ToList();
+        var bloqueantes = (await AlmacenIntegridad.VerificarAsync(db, comoEstaba, ct))
+            .Where(e => !(nuevas.Contains(e.Entidad) && e.Tipo == "DVV_FALTANTE")).ToList();
+        if (bloqueantes.Count != 0) throw new IntegridadException(bloqueantes);
+
+        // 2. Linea base de las tablas nuevas, tal como estan hoy (no se legitima ningun otro cambio).
+        foreach (var e in RegistroEntidadesProtegidas.Todas.Where(e => nuevas.Contains(e.Tabla)).OrderBy(e => e.Tabla, StringComparer.Ordinal))
+        {
+            var rows = await AlmacenIntegridad.LeerAsync(db, e, ct);
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var dvh = SerializadorCanonico.Dvh(e.Tabla, rows[i].Valores);
+                await AlmacenIntegridad.GuardarDvhAsync(db, e, rows[i], dvh, ct);
+                rows[i] = rows[i] with { Dvh = dvh };
+            }
+            await AlmacenIntegridad.GuardarDvvAsync(db, e, rows, true, ct);
+        }
+
+        // 3. Debe quedar valida con la definicion vigente, o no se confirma nada.
+        var despues = await AlmacenIntegridad.VerificarAsync(db, RegistroEntidadesProtegidas.Todas, ct);
+        if (despues.Count != 0) throw new IntegridadException(despues);
+        await tx.CommitAsync(ct);
+    }
+
     private async Task VerificarBackupAsync(string archivo, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(archivo)) throw new InvalidOperationException("Se requiere backup previo verificado.");

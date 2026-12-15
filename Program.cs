@@ -281,6 +281,9 @@ builder.Services.AddScoped<AltaPersonalService>();
                 PermisoService>();
 
             builder.Services.AddScoped<
+                ConsultaPermisosService>();
+
+            builder.Services.AddScoped<
                 EmailService>();
 
             builder.Services.AddScoped<
@@ -334,6 +337,15 @@ builder.Services.AddScoped<AltaPersonalService>();
                     scope.ServiceProvider.GetRequiredService<EstadoIntegridad>(),
                     () => InicializadorBD.Inicializar(context, builder.Configuration),
                     omitirInicializacion: builder.Configuration.GetValue<bool>("Arranque:ModoAceptacion")).GetAwaiter().GetResult();
+
+                // Diagnóstico de sólo lectura del catálogo de seguridad (también en modo aceptación).
+                try
+                {
+                    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CatalogoSeguridad");
+                    foreach (var mensaje in InicializadorBD.DiagnosticarCatalogo(context))
+                        logger.LogWarning("{Mensaje}", mensaje);
+                }
+                catch { /* sin esquema disponible: la verificación de integridad ya informa el estado */ }
             }
 
 

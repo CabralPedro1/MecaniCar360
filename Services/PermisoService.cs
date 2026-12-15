@@ -9,11 +9,33 @@ namespace MecaniCar360.Services
     {
         private readonly MecaniCarContext _context;
 
+        // Resolución memoizada SOLO durante la vida de esta instancia (una petición HTTP: servicio Scoped).
+        // No hay caché entre peticiones: una revocación se ve en la petición siguiente. Dentro de la petición
+        // se descarta ante cualquier guardado o fallo de guardado del contexto y no se usa dentro de una
+        // transacción, de modo que las revalidaciones transaccionales siempre leen el estado actual.
+        private sealed record PerfilPermisos(bool EsAdmin, HashSet<string> Patentes);
+        private sealed record CatalogoPermisos(
+            Dictionary<int, Familia> Familias,
+            Dictionary<int, List<Patente>> PatentesPorFamilia);
+
+        private readonly Dictionary<int, PerfilPermisos> _perfiles = new();
+        private CatalogoPermisos? _catalogo;
+
         public PermisoService(
             MecaniCarContext context)
         {
             _context = context;
+            _context.SavedChanges += (_, _) => Invalidar();
+            _context.SaveChangesFailed += (_, _) => Invalidar();
         }
+
+        internal void Invalidar()
+        {
+            _perfiles.Clear();
+            _catalogo = null;
+        }
+
+        private bool PuedeMemorizar => _context.Database.CurrentTransaction == null;
 
         // =====================================
         // VERIFICAR PERMISO
@@ -21,9 +43,8 @@ namespace MecaniCar360.Services
 
         public async Task<bool> TieneAlgunoAsync(int usuarioId, params string[] patentes)
         {
-            foreach (var patente in patentes)
-                if (await TienePermisoAsync(usuarioId, patente)) return true;
-            return false;
+            var perfil = await ObtenerPerfilAsync(usuarioId);
+            return perfil.EsAdmin || patentes.Any(perfil.Patentes.Contains);
         }
 
         public Task<int?> ObtenerPersonaActivaIdAsync(int usuarioId) =>
@@ -33,11 +54,7 @@ namespace MecaniCar360.Services
 
         public async Task<bool> EsAdministradorAsync(int usuarioId)
         {
-            var usuario =
-                await ObtenerUsuarioConPermisosAsync(
-                    usuarioId);
-
-            return usuario != null && EsAdministrador(usuario);
+            return (await ObtenerPerfilAsync(usuarioId)).EsAdmin;
         }
 
         public Task<bool> EsCajaAsync(int usuarioId) => _context.Usuarios.AsNoTracking()
@@ -64,6 +81,7 @@ namespace MecaniCar360.Services
                 throw new InvalidOperationException("La proteccion ADMIN requiere entidades de seguridad sin cambios pendientes.");
             foreach (var entrada in entradas)
                 await entrada.ReloadAsync();
+            Invalidar();
         }
 
         public async Task<bool> EsAdministradorEfectivoPersonaAsync(
@@ -97,25 +115,9 @@ namespace MecaniCar360.Services
                 int usuarioId,
                 string patente)
         {
-            var usuario =
-                await ObtenerUsuarioConPermisosAsync(
-                    usuarioId);
-
-            if (usuario == null || await ClientePendienteAsync(usuario))
-                return false;
-
-
-            // =====================================
-            // ADMINISTRADOR
-            // =====================================
-
-            if (EsAdministrador(usuario))
-                return true;
-
-
-            var componentes = await ConstruirComponentesAsync(usuario);
-            return RecorridoPermisos.ObtenerPatentes(componentes)
-                .Contains(patente, StringComparer.OrdinalIgnoreCase);
+            var perfil = await ObtenerPerfilAsync(usuarioId);
+            // ADMIN: bypass vigente (rol ADMIN activo y vigente); el resto, por patentes efectivas.
+            return perfil.EsAdmin || perfil.Patentes.Contains(patente);
         }
 
 
@@ -127,29 +129,15 @@ namespace MecaniCar360.Services
             ObtenerPatentesAsync(
                 int usuarioId)
         {
-            var usuario =
-                await ObtenerUsuarioConPermisosAsync(
-                    usuarioId);
-
-            if (usuario == null || await ClientePendienteAsync(usuario))
-                return new List<string>();
-
-
-            // =====================================
-            // ADMINISTRADOR
-            // =====================================
-
-            if (EsAdministrador(usuario))
+            var perfil = await ObtenerPerfilAsync(usuarioId);
+            if (perfil.EsAdmin)
             {
                 return await _context.Patentes
                     .Where(p => p.Activo)
                     .Select(p => p.Nombre)
                     .ToListAsync();
             }
-
-
-            var componentes = await ConstruirComponentesAsync(usuario);
-            return RecorridoPermisos.ObtenerPatentes(componentes).ToList();
+            return perfil.Patentes.ToList();
         }
 
         private async Task<bool> ClientePendienteAsync(Usuario usuario) =>
@@ -159,20 +147,78 @@ namespace MecaniCar360.Services
 
         public async Task<PermisosVisuales> ResolverParaVistaAsync(int usuarioId)
         {
-            var usuario = await ObtenerUsuarioConPermisosAsync(usuarioId);
-            if (usuario == null || await ClientePendienteAsync(usuario))
-                return new(false, Array.Empty<string>());
-            if (EsAdministrador(usuario)) return new(true, Array.Empty<string>());
-            return new(false, RecorridoPermisos.ObtenerPatentes(
-                await ConstruirComponentesAsync(usuario)).ToArray());
+            var perfil = await ObtenerPerfilAsync(usuarioId);
+            return perfil.EsAdmin
+                ? new(true, Array.Empty<string>())
+                : new(false, perfil.Patentes.ToArray());
         }
 
-        private async Task<IReadOnlyList<IComponentePermiso>> ConstruirComponentesAsync(Usuario usuario)
+        private async Task<PerfilPermisos> ObtenerPerfilAsync(int usuarioId)
+        {
+            var memorizar = PuedeMemorizar;
+            if (memorizar && _perfiles.TryGetValue(usuarioId, out var previo)) return previo;
+
+            var usuario = await ObtenerUsuarioConPermisosAsync(usuarioId);
+            PerfilPermisos perfil;
+            if (usuario == null || await ClientePendienteAsync(usuario))
+                perfil = new(false, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            else if (EsAdministrador(usuario))
+                perfil = new(true, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+            else
+            {
+                var componentes = await ConstruirComponentesAsync(usuario, memorizar);
+                perfil = new(false, new HashSet<string>(
+                    RecorridoPermisos.ObtenerPatentes(componentes), StringComparer.OrdinalIgnoreCase));
+            }
+            if (memorizar) _perfiles[usuarioId] = perfil;
+            return perfil;
+        }
+
+        // Árbol activo de familias y sus patentes: dos consultas agrupadas sin seguimiento (no una por familia).
+        private async Task<CatalogoPermisos> CargarCatalogoAsync(bool memorizar)
+        {
+            if (memorizar && _catalogo != null) return _catalogo;
+            var familias = await _context.Familias.AsNoTracking()
+                .Where(f => f.Activo).ToDictionaryAsync(f => f.Id);
+            var relaciones = await _context.FamiliaPatentes.AsNoTracking()
+                .Where(fp => fp.Familia.Activo)
+                .Select(fp => new { fp.FamiliaId, fp.Patente }).ToListAsync();
+            var porFamilia = relaciones.GroupBy(r => r.FamiliaId)
+                .ToDictionary(g => g.Key, g => g.Select(r => r.Patente).ToList());
+            var catalogo = new CatalogoPermisos(familias, porFamilia);
+            if (memorizar) _catalogo = catalogo;
+            return catalogo;
+        }
+
+        private async Task<IReadOnlyList<IComponentePermiso>> ConstruirComponentesAsync(Usuario usuario, bool memorizar)
         {
             var raices = usuario.Persona.Roles
                 .Where(pr => pr.FechaBaja == null && pr.Rol.Activo)
                 .SelectMany(pr => pr.Rol.Familias)
                 .Select(rf => rf.FamiliaId).Distinct().ToList();
+            return await ConstruirDesdeRaicesAsync(raices, memorizar);
+        }
+
+        // Consulta de sólo lectura: patentes efectivas de uno o más roles (familias del rol y sus hijas activas).
+        public async Task<List<string>> ObtenerPatentesDeRolesAsync(IEnumerable<int> rolIds)
+        {
+            var ids = rolIds.ToList();
+            var raices = await _context.RolFamilias.AsNoTracking()
+                .Where(rf => ids.Contains(rf.RolId) && rf.Rol.Activo).Select(rf => rf.FamiliaId).Distinct().ToListAsync();
+            var componentes = await ConstruirDesdeRaicesAsync(raices, PuedeMemorizar);
+            return RecorridoPermisos.ObtenerPatentes(componentes).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        private async Task<IReadOnlyList<IComponentePermiso>> ConstruirDesdeRaicesAsync(List<int> raices, bool memorizar)
+        {
+            if (raices.Count == 0) return Array.Empty<IComponentePermiso>();
+
+            var catalogo = await CargarCatalogoAsync(memorizar);
+            var hijasPorPadre = catalogo.Familias.Values
+                .Where(f => f.FamiliaPadreId != null)
+                .GroupBy(f => f.FamiliaPadreId!.Value)
+                .ToDictionary(g => g.Key, g => g.Select(f => f.Id).ToList());
+
             var pendientes = new Queue<int>(raices);
             var cargadas = new HashSet<int>();
             var familias = new Dictionary<int, FamiliaPermiso>();
@@ -182,33 +228,27 @@ namespace MecaniCar360.Services
             while (pendientes.TryDequeue(out var id))
             {
                 if (!cargadas.Add(id)) continue;
-
-                // Mantener la consulta/tracking existente; no consultar padres ni
-                // expandir ramas inactivas. No se modifica ninguna entidad EF.
-                var familia = await _context.Familias
-                    .Include(f => f.Patentes).ThenInclude(fp => fp.Patente)
-                    .Include(f => f.FamiliasHijas)
-                    .FirstOrDefaultAsync(f => f.Id == id && f.Activo);
-                if (familia == null) continue;
+                if (!catalogo.Familias.TryGetValue(id, out var familia)) continue;
 
                 var componente = new FamiliaPermiso(familia);
                 familias.Add(id, componente);
-                foreach (var relacion in familia.Patentes)
-                {
-                    if (!patentes.TryGetValue(relacion.PatenteId, out var hoja))
+                if (catalogo.PatentesPorFamilia.TryGetValue(id, out var propias))
+                    foreach (var patente in propias)
                     {
-                        hoja = new PatentePermiso(relacion.Patente);
-                        patentes.Add(relacion.PatenteId, hoja);
+                        if (!patentes.TryGetValue(patente.Id, out var hoja))
+                        {
+                            hoja = new PatentePermiso(patente);
+                            patentes.Add(patente.Id, hoja);
+                        }
+                        componente.Agregar(hoja);
                     }
-                    componente.Agregar(hoja);
-                }
 
-                foreach (var hija in familia.FamiliasHijas)
-                {
-                    if (!hija.Activo) continue;
-                    enlaces.Add((id, hija.Id));
-                    pendientes.Enqueue(hija.Id);
-                }
+                if (hijasPorPadre.TryGetValue(id, out var hijas))
+                    foreach (var hija in hijas)
+                    {
+                        enlaces.Add((id, hija));
+                        pendientes.Enqueue(hija);
+                    }
             }
 
             // Conectar los nodos ya cargados permite reutilizarlos incluso en ciclos.
@@ -235,7 +275,6 @@ namespace MecaniCar360.Services
                     .ThenInclude(p => p.Roles)
                         .ThenInclude(pr => pr.Rol)
                             .ThenInclude(r => r.Familias)
-                                .ThenInclude(rf => rf.Familia)
                 .FirstOrDefaultAsync(
                     u => u.Id == usuarioId &&
                          u.Activo &&

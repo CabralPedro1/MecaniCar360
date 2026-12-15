@@ -26,7 +26,7 @@ namespace MecaniCar360.Tests;
 
 // Opt-in: never migrates, recreates, repairs integrity or sends external email.
 // Run with MC360_INTEGRATION_12C1=1 and MC360_TEST_CONNECTION pointing to the
-// explicitly authorized local development database. All fixtures are removed via EF.
+// disposable database MecaniCar360_Concurrency_<GUID> (see ConcurrencySetup). Fixtures are removed via EF.
 public sealed class Sql12C1FactAttribute : FactAttribute
 {
     public Sql12C1FactAttribute()
@@ -42,8 +42,13 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
     public async Task RegistroCompleto_IdentidadInvitacionesDniContactoYRollback_SQLServer()
     {
         var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("MC360_TEST_CONNECTION"));
-        Assert.True(cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO" && cs.InitialCatalog == "MecaniCar360" && cs.IntegratedSecurity,
-            "Only the explicitly authorized local development database is allowed.");
+        // La prueba escribe y limpia datos de fixture: sólo una base descartable MecaniCar360_Concurrency_<GUID>
+        // en la instancia local autorizada. Nunca MecaniCar360 ni MecaniCar360_Documentacion.
+        Assert.True(cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO" && cs.IntegratedSecurity
+            && System.Text.RegularExpressions.Regex.IsMatch(cs.InitialCatalog, "^MecaniCar360_Concurrency_[0-9a-f]{32}$")
+            && !cs.InitialCatalog.Equals("MecaniCar360", StringComparison.OrdinalIgnoreCase)
+            && !cs.InitialCatalog.Equals("MecaniCar360_Documentacion", StringComparison.OrdinalIgnoreCase),
+            "Sólo una base descartable MecaniCar360_Concurrency_<GUID> en la instancia local está permitida.");
         var prefix = "TEST12C1_" + Guid.NewGuid().ToString("N")[..12];
         var password = "Fixture!9a" + Guid.NewGuid().ToString("N");
         Func<string, string> Email = suffix => prefix + suffix + "@example.invalid";
@@ -629,6 +634,31 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
         }
     }
     // Loopback-only SMTP capture for the real HTTP process; no external delivery or logging.
+    // El correo vigente es multipart/alternative con cada parte en base64 o quoted-printable: se decodifica parte por parte.
+    private static string DecodificarCuerpo(string raw)
+    {
+        static string Decodificar(string cabecera, string cuerpo)
+        {
+            if (cabecera.Contains("base64", StringComparison.OrdinalIgnoreCase))
+                try { return System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(Regex.Replace(cuerpo, "\\s+", ""))); } catch (FormatException) { return ""; }
+            var qp = cuerpo.Replace("=\r\n", "");
+            return Regex.Replace(qp, "=([0-9A-Fa-f]{2})", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
+        }
+        var corte = raw.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+        var cab = corte >= 0 ? raw[..corte] : "";
+        var cuerpoRaw = corte >= 0 ? raw[(corte + 4)..] : raw;
+        var limite = Regex.Match(cab, "boundary=\"?([^\";\\r\\n]+)", RegexOptions.IgnoreCase);
+        if (!limite.Success) return Decodificar(cab, cuerpoRaw);
+        var sb = new System.Text.StringBuilder();
+        foreach (var parte in cuerpoRaw.Split("--" + limite.Groups[1].Value.Trim(), StringSplitOptions.RemoveEmptyEntries))
+        {
+            var c = parte.IndexOf("\r\n\r\n", StringComparison.Ordinal);
+            if (c < 0) continue;
+            sb.Append(Decodificar(parte[..c], parte[(c + 4)..])).Append('\n');
+        }
+        return sb.ToString();
+    }
+
     private sealed class LocalMail : IDisposable
     {
         private readonly TcpListener listener = new(IPAddress.Loopback, 0);
@@ -653,14 +683,7 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                                 await writer.WriteLineAsync("354 data");
                                 var data = new System.Text.StringBuilder();
                                 while (await reader.ReadLineAsync(stop.Token) is string part && part != ".") data.Append(part).Append("\r\n");
-                                var raw = data.ToString(); var split = raw.IndexOf("\r\n\r\n", StringComparison.Ordinal);
-                                var body = split >= 0 ? raw[(split + 4)..] : raw;
-                                if (raw[..Math.Max(0, split)].Contains("base64", StringComparison.OrdinalIgnoreCase))
-                                    body = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(body));
-                                else {
-                                    body = body.Replace("=\r\n", "");
-                                    body = Regex.Replace(body, "=([0-9A-Fa-f]{2})", m => ((char)Convert.ToInt32(m.Groups[1].Value, 16)).ToString());
-                                }
+                                var body = DecodificarCuerpo(data.ToString());
                                 var match = Regex.Match(body, "<code>([^<]+)</code>");
                                 if (match.Success) Code = WebUtility.HtmlDecode(match.Groups[1].Value);
                                 var passwordToken = Regex.Match(body, "Restablecer#([^\"]+)");
