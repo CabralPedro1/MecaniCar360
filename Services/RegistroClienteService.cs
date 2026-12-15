@@ -11,8 +11,9 @@ namespace MecaniCar360.Services;
 
 public sealed class RegistroClienteService(MecaniCarContext db, IdentidadClienteService identidad,
     InvitacionClienteService invitaciones, AuditoriaService auditoria, ILogger<RegistroClienteService> logger,
-    SeguridadClienteService seguridad)
+    SeguridadClienteService seguridad, AutorregistroOpciones? opciones = null, TimeProvider? reloj = null)
 {
+    private readonly AutorregistroOpciones plazos = opciones ?? AutorregistroOpciones.Predeterminadas;
     public const string Respuesta = "Solicitud recibida. Si corresponde y el envío puede completarse, recibirás instrucciones por correo. Si no llegan, puedes volver a intentarlo más tarde o contactar al taller. Si ya tienes cuenta, puedes iniciar sesión.";
 
     public async Task<ServiceResult> SolicitarAsync(RegistroClienteViewModel model)
@@ -36,9 +37,24 @@ public sealed class RegistroClienteService(MecaniCarContext db, IdentidadCliente
                     .Select(u => (int?)u.Id).SingleOrDefaultAsync();
                 if (!cuentaExistente.HasValue)
                 {
-                    var personas = await db.Personas.Where(p => p.Email != null && p.Email.Trim().ToUpper() == email).ToListAsync();
+                    var ahora = (reloj ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+                    // Un autorregistro pendiente se reutiliza tal cual: sin nueva Persona, sin tocar sus datos y
+                    // sin reiniciar su vencimiento. Si ya venció, no se inicia otro hasta que la limpieza lo elimine.
+                    var pendiente = await db.AutorregistrosCliente.AsNoTracking()
+                        .SingleOrDefaultAsync(a => a.EmailNormalizado == email && a.FechaCierre == null);
+                    if (pendiente != null && ahora >= pendiente.FechaVencimiento) return ServiceResult.Ok(Respuesta);
+                    var personas = pendiente != null ? new List<Persona>()
+                        : await db.Personas.Where(p => p.Email != null && p.Email.Trim().ToUpper() == email).ToListAsync();
                     if (personas.Count > 1) return ServiceResult.Ok(Respuesta);
                     var persona = personas.SingleOrDefault();
+                    if (pendiente != null)
+                    {
+                        personaId = pendiente.PersonaId;
+                        auditoria.RegistrarOnboarding("AUTORREGISTRO_SOLICITADO", "Persona", pendiente.PersonaId);
+                        await db.SaveChangesAsync();
+                    }
+                    else
+                    {
                     if (persona != null)
                     {
                         if (!await identidad.ExclusivamenteClienteAsync(persona.Id) || await db.Usuarios.AnyAsync(u => u.PersonaId == persona.Id))
@@ -51,12 +67,15 @@ public sealed class RegistroClienteService(MecaniCarContext db, IdentidadCliente
                         persona = new Persona { Nombre = model.Nombre, Apellido = model.Apellido, Email = model.Email };
                         persona.Roles.Add(new PersonaRol { RolId = rol.Id });
                         db.Personas.Add(persona);
+                        db.AutorregistrosCliente.Add(new AutorregistroCliente { Persona = persona, EmailNormalizado = email,
+                            FechaSolicitud = ahora, FechaVencimiento = ahora + plazos.Vencimiento });
                         await db.SaveChangesAsync();
                         auditoria.RegistrarOnboarding("CLIENTE_CREADO", "Persona", persona.Id);
                     }
                     personaId = persona.Id;
                     auditoria.RegistrarOnboarding("AUTORREGISTRO_SOLICITADO", "Persona", persona.Id);
                     await db.SaveChangesAsync();
+                    }
                 }
                 await tx.CommitAsync();
             }

@@ -66,6 +66,11 @@
         <span asp-validation-for="StockMinimo" class="text-danger"></span>
     </div>
 
+    <div class="form-check mb-3">
+        <input asp-for="Recuperable" class="form-check-input" />
+        <label asp-for="Recuperable" class="form-check-label">Material recuperable (informativo: puede retirarse del vehículo y devolverse). Nunca se reintegra ni se cobra por su clasificación: al cerrar una orden se declara qué se utilizó o quedó instalado y qué se devolvió.</label>
+    </div>
+
     <div class="mc-actions">
         <button class="btn btn-primary">
             Guardar

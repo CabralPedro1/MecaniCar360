@@ -390,3 +390,11 @@ trace.zip
 /tests/e2e/screenshots/
 /tests/e2e/captures/
 /tests/e2e/traces/
+
+# Archivos auxiliares de herramientas de IA, locales y datos de trabajo (no forman parte del software)
+.agents/
+.claude/
+CLAUDE.md
+AGENTS.md
+lastdb.txt
+run-sql.ps1

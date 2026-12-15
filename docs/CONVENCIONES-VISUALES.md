@@ -85,7 +85,7 @@ En **cada fila**, ejecutar por separado 320, 375, 768 y 1366 px de ancho, y repe
 | Garant?as, calificaci?n y notificaciones | CAJA / ADMIN; recursos propios CLIENTE; avisos propios | Cobertura, anulaci?n, puntuaci?n y lectura | Ownership, mensajes y controles conservados | Pendiente | Pendiente | Pendiente | Pendiente; no ejecutado |
 | Estados vac?os, acceso denegado y errores | Seg?n recorrido | Sin registros, errores de validaci?n y retornos | Mensajes visibles y destino autorizado | Pendiente | Pendiente | Pendiente | Pendiente; no ejecutado |
 
-Para aprobar una fila: completar todas sus combinaciones aplicables y registrar fecha, commit m?s cambios locales, perfil, navegador, resoluci?n, zoom, pasos, resultado y captura sanitizada. Si falla, indicar reproducci?n y archivo probable. No guardar secretos, tokens ni datos personales en evidencias. Esta matriz complementa ACEPTACION-1.0.md; no reemplaza sus criterios funcionales.
+Para aprobar una fila: completar todas sus combinaciones aplicables y registrar fecha, commit m?s cambios locales, perfil, navegador, resoluci?n, zoom, pasos, resultado y captura sanitizada. Si falla, indicar reproducci?n y archivo probable. No guardar secretos, tokens ni datos personales en evidencias. Esta matriz complementa la matriz de aceptación; no reemplaza sus criterios funcionales.
 
 ## Circuitos funcionales pendientes en SQL Server aislado
 

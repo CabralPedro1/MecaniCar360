@@ -17,6 +17,7 @@ Requiere SDK capaz de compilar .NET 8, runtime ASP.NET Core 8 y SQL Server acces
 | `BootstrapAdmin:OperadorSid` | SID Windows del operador autorizado para emitir/reemitir localmente; además requiere consola elevada |
 | `Smtp:Host`, `Port`, `User`, `Password`, `EnableSsl` | EmailService usa User como remitente y autenticación; TLS por defecto true. No enviar correo real sin autorización |
 | `Invitaciones:UrlBase` | Origen público del enlace; para el perfil HTTPS local, https://localhost:7175. No cambiar puerto sin revisar coherencia del enlace |
+| `Autorregistro:RecordatorioHoras`, `VencimientoHoras`, `IntervaloMinutos`, `ReenvioMinimoMinutos` | Autorregistro público: recordatorio único (24 h), vencimiento definitivo y limpieza (48 h), período del worker (5 min) y espera mínima entre reenvíos (5 min). Se valida su coherencia al iniciar (vencimiento > recordatorio, ≤ 30 días) |
 | `Evidencias:Directorio` | Por defecto App_Data/Evidencias, privado, fuera de wwwroot; preservar archivos junto a la base |
 | `Integridad:DirectorioIncidentes` | Por defecto App_Data/Integridad; registro privado de incidentes, puede escribir archivos incluso en aceptación |
 
@@ -84,7 +85,7 @@ dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration C
 git diff --check
 ```
 
-No habilitar opt-in de integración ni ejecutar todos los proyectos indiscriminadamente. Resultado del 15/10: build 0 errores, 26 CS8618; 221 tests seleccionados aprobados, modelo/snapshot alineados. No se ejecutó SQL. Clasificación: [ADVERTENCIAS-1.0.md](ADVERTENCIAS-1.0.md).
+No habilitar opt-in de integración ni ejecutar todos los proyectos indiscriminadamente. Resultado vigente (15/12/2026): build sin errores ni advertencias; 935 pruebas no SQL aprobadas, con modelo/snapshot alineados; 35 escenarios SQL aprobados en una base descartable. El arnés con identidad restringida y las integraciones con opt-in no se ejecutaron.
 
 | Síntoma | Comprobación mínima | Qué evitar |
 |---|---|---|
@@ -97,7 +98,7 @@ No habilitar opt-in de integración ni ejecutar todos los proyectos indiscrimina
 
 ## Sesión manual por perfil
 
-Usar la matriz canónica [ACEPTACION-1.0.md](ACEPTACION-1.0.md), IDs AC/AD/CO/ST/CL/PV y grupos V-A–V-G. Antes de mutar datos, autorizar un escenario separado y registrar IDs en manifiesto privado externo. Login puede registrar auditoría; no equivale a consulta sin efectos. No se han confirmado aquí cuentas disponibles por rol.
+Usar la matriz de aceptación vigente (IDs AC/AD/CO/ST/CL/PV). Antes de mutar datos, autorizar un escenario separado y registrar IDs en manifiesto privado externo. Login puede registrar auditoría; no equivale a consulta sin efectos. No se han confirmado aquí cuentas disponibles por rol.
 
 | Perfil | Secuencia concreta | Esperado |
 |---|---|---|
@@ -107,7 +108,7 @@ Usar la matriz canónica [ACEPTACION-1.0.md](ACEPTACION-1.0.md), IDs AC/AD/CO/ST
 | MECANICO | Login → pendientes/asignadas → tomar voluntariamente OT disponible sin asignar, o abrir OT asignada directamente por ADMIN → diagnóstico/evidencias → presupuesto/repuestos → enviar → reparar/finalizar tras aprobación | Sólo OT permitida; no tomar OT ocupada por otro mecánico; consulta técnica sin datos comerciales; mensajes claros y estados/historial coherentes |
 | CLIENTE | Login → Mis datos/vehículos/turnos/órdenes → presupuesto propio → decidir → factura/garantía/calificación → seguridad de cuenta | Sólo recursos propios; acciones locales de contraseña según estado real; no acceso ajeno ni duplicación de cuenta |
 
-Ejecutar un camino aprobado y uno rechazado sobre registros diferentes. En el rechazado comprobar motivo y factura sólo de diagnóstico según regla existente. Importes: pago parcial, saldo final y rechazo de sobrepago; no realizar una transacción bancaria real.
+Ejecutar un camino aprobado y uno rechazado sobre registros diferentes. En el rechazado comprobar motivo y factura sólo de diagnóstico (sus consumibles no se facturan ni se reintegran). Importes: pago parcial, saldo final y rechazo de sobrepago; no realizar una transacción bancaria real.
 
 Visual: a 1366 px hacer recorrido completo; a 320/375 repetir menú y formularios representativos; a 768 tablas/menú; zoom 200 %, Tab/Shift+Tab/Enter/Espacio y foco visible. Esperado: acciones alcanzables, etiquetas persistentes, mensajes legibles, scroll limitado a tablas, sin errores JS/CSP que impidan operar. No guardar capturas con secretos ni URL de token completa. Registrar cada caso PASS/FAIL/NO EJECUTADO con fecha, versión, perfil e IDs, no sólo “se ve bien”.
 

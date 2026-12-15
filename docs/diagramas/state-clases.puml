@@ -1,0 +1,80 @@
+@startuml state-clases
+!include estilo.puml
+title Patrón State — estados de la orden de trabajo (implementación vigente)
+hide empty members
+
+interface IEstadoOrden <<State>> {
+  +Estado : EstadoOrden
+  +Destinos : IReadOnlyCollection<EstadoOrden>
+  +AdmiteTrabajoTecnico : bool
+  +AdmiteEvidencias : bool
+  +AdmiteSalidaStock : bool
+  +AdmiteFacturacion : bool
+  +AdmiteEntrega : bool
+  +AdmiteCalificacion : bool
+  +AdmiteCierre : bool
+  +AdmiteAmpliacion : bool
+  +PuedeTransicionarA(destino) : bool
+  +Transicionar(orden, destino) : void
+}
+
+abstract class EstadoOrdenBase {
+  +PuedeTransicionarA(destino) : bool
+  +Transicionar(orden, destino) : void
+  #MensajeRechazo(destino) : string
+  ' capacidades virtuales: false por defecto
+}
+
+class EstadoPendiente
+class EstadoDiagnostico
+class EstadoEsperandoAprobacion
+class EstadoAprobado
+class EstadoEnReparacion
+class EstadoFinalizado
+class EstadoRechazado
+class EstadoEntregado
+
+class EstadosOrden <<fábrica estática>> {
+  +Para(estado : EstadoOrden) : IEstadoOrden
+}
+
+class OrdenTrabajo <<contexto>> {
+  +EstadoActual : EstadoOrden  «persistido»
+  +Estado : IEstadoOrden  «NotMapped»
+  +HistorialEstados : List<OrdenTrabajoEstadoHistorial>
+}
+
+class OrdenStateService {
+  +CambiarEstado(orden, destino) : void
+}
+
+class OrdenTrabajoOperaciones <<servicios>> {
+  OrdenTrabajoService
+  PresupuestoService
+  DiagnosticoService
+  CierreOrdenService
+  FacturaService / StockService
+}
+
+IEstadoOrden <|.. EstadoOrdenBase
+EstadoOrdenBase <|-- EstadoPendiente
+EstadoOrdenBase <|-- EstadoDiagnostico
+EstadoOrdenBase <|-- EstadoEsperandoAprobacion
+EstadoOrdenBase <|-- EstadoAprobado
+EstadoOrdenBase <|-- EstadoEnReparacion
+EstadoOrdenBase <|-- EstadoFinalizado
+EstadoOrdenBase <|-- EstadoRechazado
+EstadoOrdenBase <|-- EstadoEntregado
+
+OrdenTrabajo ..> EstadosOrden : Estado => Para(EstadoActual)
+EstadosOrden ..> IEstadoOrden : crea
+OrdenStateService ..> IEstadoOrden : orden.Estado.Transicionar(...)
+OrdenTrabajoOperaciones ..> OrdenStateService : cambios de estado
+OrdenTrabajoOperaciones ..> IEstadoOrden : consulta capacidades
+
+note bottom of OrdenTrabajoOperaciones
+  Los servicios conservan autorización, transacción,
+  persistencia, auditoría y DVH/DVV. El estado sólo
+  decide transiciones y capacidades; no accede a datos.
+end note
+@enduml

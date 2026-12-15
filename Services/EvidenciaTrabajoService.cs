@@ -11,8 +11,7 @@ namespace MecaniCar360.Services;
 public sealed class EvidenciaTrabajoService(MecaniCarContext context, PermisoService permisos,
     AlmacenEvidencias almacen, AuditoriaService auditoria, ILogger<EvidenciaTrabajoService> logger)
 {
-    private static bool EstadoPermite(OrdenTrabajo o) => o.EstadoActual is EstadoOrden.Diagnostico or
-        EstadoOrden.EsperandoAprobacion or EstadoOrden.Aprobado or EstadoOrden.EnReparacion or EstadoOrden.Rechazado or EstadoOrden.Finalizado;
+    private static bool EstadoPermite(OrdenTrabajo o) => o.Estado.AdmiteEvidencias;
 
     private async Task<bool> AccesoAsync(OrdenTrabajo orden, int usuarioId, bool cargar)
     {

@@ -37,6 +37,10 @@ namespace MecaniCar360.Models
 
         public bool Activo { get; set; } = true;
 
+        /// Material recuperable: puede reintegrarse al inventario aunque se haya retirado de un vehículo. Si es falso
+        /// (consumible de un solo uso o material no recuperable), sólo vuelve al inventario lo que no se utilizó.
+        public bool Recuperable { get; set; }
+
         public DateTime FechaCreacion { get; set; } = DateTime.UtcNow;
 
         public List<ProveedorRepuesto> Proveedores { get; set; } = new();

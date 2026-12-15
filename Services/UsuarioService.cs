@@ -485,22 +485,22 @@ namespace MecaniCar360.Services
                 (!excluirId.HasValue || u.Id != excluirId.Value));
         }
 
-        internal Task EnviarCredencialesAsync(string email, string username, string password)
-            => _emailService.EnviarCorreoAsync(email, "Credenciales temporales MecaniCar360",
-                $"<p>Su usuario es <strong>{System.Net.WebUtility.HtmlEncode(username)}</strong>.</p>" +
-                $"<p>Su contraseña temporal es <strong>{System.Net.WebUtility.HtmlEncode(password)}</strong>.</p>" +
-                "<p>Deberá cambiarla en el primer ingreso.</p>" + EnlaceIngreso());
+        internal Task EnviarCredencialesAsync(string email, string username, string password, string? nombre = null)
+            => _emailService.EnviarPlantillaAsync(email, "Credenciales temporales MecaniCar360", MecaniCar360.Helpers.PlantillaCorreo.Construir(
+                "Tu cuenta de MecaniCar360 está lista", nombre,
+                ["Se creó tu cuenta de acceso a MecaniCar360.", "Tu usuario es: " + username, "Tu contraseña temporal es:"],
+                IngresoBoton(), destacado: password, vencimiento: "Vas a tener que cambiar la contraseña temporal en tu primer ingreso.",
+                avisos: ["No compartas estas credenciales. Si no esperabas este correo, avisá a tu administrador."]));
 
-        private string EnlaceIngreso()
+        private MecaniCar360.Helpers.PlantillaCorreo.Boton? IngresoBoton()
         {
             if (!Uri.TryCreate(_configuration["Invitaciones:UrlBase"], UriKind.Absolute, out var origen) ||
                 (origen.Scheme != Uri.UriSchemeHttps && origen.Scheme != Uri.UriSchemeHttp) ||
                 !string.IsNullOrEmpty(origen.UserInfo) || !string.IsNullOrEmpty(origen.Query) ||
                 !string.IsNullOrEmpty(origen.Fragment))
-                return string.Empty;
+                return null;
 
-            var ingreso = System.Net.WebUtility.HtmlEncode(new Uri(origen, "/Account/Login").AbsoluteUri);
-            return $"<p><a href=\"{ingreso}\">Ingresar a MecaniCar360</a>. Utilice este acceso también después de configurar su contraseña.</p>";
+            return new MecaniCar360.Helpers.PlantillaCorreo.Boton("Ingresar a MecaniCar360", new Uri(origen, "/Account/Login").AbsoluteUri);
         }
         internal static string GenerarContraseñaTemporal()
         {

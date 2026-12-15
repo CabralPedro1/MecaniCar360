@@ -44,10 +44,12 @@ namespace MecaniCar360.Data
             using var transaction = context.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
             var inicial = !context.Roles.Any() && !context.Familias.Any();
             var agregarAltaVehiculoPropio = !context.Patentes.Any(p => p.Nombre == "CLIENTE_VEHICULO_CREAR");
+            var agregarCierreOrden = !context.Patentes.Any(p => p.Nombre == "ORDEN_CERRAR");
             CrearRoles(context);
             CrearPatentes(context);
             CrearPatente(context, "SEGURIDAD_ADMINISTRAR");
             CrearPatente(context, "CLIENTE_VEHICULO_CREAR");
+            CrearPatente(context, "ORDEN_CERRAR");
             context.SaveChanges();
             if (inicial)
             {
@@ -58,6 +60,15 @@ namespace MecaniCar360.Data
             // Alta única de la capacidad nueva; no restaurar asociaciones revocadas posteriormente.
             if (agregarAltaVehiculoPropio)
                 AsociarPatente(context, "MIS_VEHICULOS", "CLIENTE_VEHICULO_CREAR");
+            // Cierre sin reparación / cancelación: CAJA por su familia; ADMIN las posee todas. Alta única (no restaura revocaciones).
+            if (agregarCierreOrden)
+                AsociarPatente(context, "ORDENES_CAJA", "ORDEN_CERRAR");
+            // Retirada TURNO_CONFIRMAR (los turnos nacen Confirmado; la operación no existe),
+            // también en bases ya sembradas. Patente/FamiliaPatente no integran DVH/DVV.
+            context.FamiliaPatentes.RemoveRange(context.FamiliaPatentes
+                .Where(fp => fp.Patente.Nombre == "TURNO_CONFIRMAR").ToList());
+            context.Patentes.RemoveRange(context.Patentes
+                .Where(pt => pt.Nombre == "TURNO_CONFIRMAR").ToList());
             context.SaveChanges();
             transaction.Commit();
         }
@@ -527,10 +538,6 @@ namespace MecaniCar360.Data
 
             CrearPatente(
                 context,
-                "TURNO_CONFIRMAR");
-
-            CrearPatente(
-                context,
                 "TURNO_CANCELAR");
 
 
@@ -954,11 +961,6 @@ namespace MecaniCar360.Data
                 context,
                 "TURNOS",
                 "TURNO_MODIFICAR");
-
-            AsociarPatente(
-                context,
-                "TURNOS",
-                "TURNO_CONFIRMAR");
 
             AsociarPatente(
                 context,

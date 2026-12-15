@@ -41,7 +41,7 @@ public class TurnoAltaAtomicidadTests
         Assert.NotNull(raiz);
         var fuente = File.ReadAllText(Path.Combine(raiz.FullName, "Services", "TurnoService.cs"));
         var inicio = fuente.IndexOf("private async Task<ServiceResult> CrearInternoAsync", StringComparison.Ordinal);
-        var fin = fuente.IndexOf("public async Task<ServiceResult> ConfirmarAsync", inicio, StringComparison.Ordinal);
+        var fin = fuente.IndexOf("public async Task<ServiceResult> CancelarAsync", inicio, StringComparison.Ordinal);
         var alta = fuente[inicio..fin];
         var pasos = new[] {
             "await using var transaction = await _context.Database.BeginTransactionAsync();",

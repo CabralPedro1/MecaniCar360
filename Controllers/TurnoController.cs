@@ -207,30 +207,6 @@ namespace MecaniCar360.Controllers
 
 
         // =====================================
-        // CONFIRMAR
-        // =====================================
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Permiso("TURNO_CONFIRMAR")]
-        public async Task<IActionResult> Confirmar(int id)
-        {
-            var resultado =
-                await _turnoService.ConfirmarAsync(
-                    id,
-                    ObtenerUsuarioId());
-
-            TempData[
-                resultado.Exitoso ? "Ok" : "Error"
-            ] = resultado.Mensaje;
-
-            return RedirectToAction(
-                nameof(Detalle),
-                new { id });
-        }
-
-
-        // =====================================
         // CANCELAR
         // =====================================
 

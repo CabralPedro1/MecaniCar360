@@ -43,7 +43,7 @@ public class PatronesAcademicosTests
             EstadoActual = EstadoOrden.EsperandoAprobacion
         };
 
-        new OrdenStateService().CambiarEstado(orden, new EstadoAprobadoHandler());
+        new OrdenStateService().CambiarEstado(orden, EstadoOrden.Aprobado);
 
         Assert.Equal(EstadoOrden.Aprobado, orden.EstadoActual);
         var historial = Assert.Single(orden.HistorialEstados);
@@ -57,7 +57,7 @@ public class PatronesAcademicosTests
         var orden = new OrdenTrabajo { EstadoActual = EstadoOrden.Entregado };
 
         Assert.Throws<InvalidOperationException>(() =>
-            new OrdenStateService().CambiarEstado(orden, new EstadoAprobadoHandler()));
+            new OrdenStateService().CambiarEstado(orden, EstadoOrden.Aprobado));
 
         Assert.Equal(EstadoOrden.Entregado, orden.EstadoActual);
         Assert.Empty(orden.HistorialEstados);

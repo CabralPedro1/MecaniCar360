@@ -27,6 +27,10 @@ namespace MecaniCar360.Models
 
         public EstadoOrden EstadoActual { get; set; } = EstadoOrden.Pendiente;
 
+        // Estado concreto (patrón State) derivado del valor persistido; no se mapea a la base.
+        [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+        public MecaniCar360.Patterns.State.IEstadoOrden Estado => MecaniCar360.Patterns.State.EstadosOrden.Para(EstadoActual);
+
         // =====================================
         // TIEMPOS
         // =====================================
@@ -73,7 +77,6 @@ namespace MecaniCar360.Models
 
         public string? Observaciones { get; set; }
 
-        public NivelUrgencia Urgencia { get; set; } = NivelUrgencia.Media;
 
         // =====================================
         // RESULTADOS
@@ -82,6 +85,9 @@ namespace MecaniCar360.Models
         public CalificacionTrabajo? Calificacion { get; set; }
 
         public Factura? Factura { get; set; }
+
+        /// Registro de cierre sin reparación o de cancelación de la reparación; ausente en el circuito normal.
+        public CierreOrden? Cierre { get; set; }
 
         public Garantia? Garantia { get; set; }
 

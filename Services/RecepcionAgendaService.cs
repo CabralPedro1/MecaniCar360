@@ -11,13 +11,13 @@ public sealed class RecepcionAgendaService(MecaniCarContext db, PermisoService p
 {
     private readonly TimeProvider tiempo = reloj ?? TimeProvider.System;
     public static bool ConsumeCupo(EstadoTurno estado) => estado is
-        EstadoTurno.Pendiente or EstadoTurno.Confirmado or EstadoTurno.Finalizado;
+        EstadoTurno.Confirmado or EstadoTurno.Finalizado;
     public static bool Vencido(EstadoTurno estado, DateTime fecha, bool ingresado, DateTime ahora, int tolerancia) =>
-        !ingresado && (estado is EstadoTurno.Pendiente or EstadoTurno.Confirmado) &&
+        !ingresado && estado == EstadoTurno.Confirmado &&
         fecha <= ahora.AddMinutes(-tolerancia);
     internal static IQueryable<Turno> Reservas(IQueryable<Turno> turnos, DateTime fecha) =>
         turnos.Where(t => t.FechaInicio >= fecha.Date && t.FechaInicio < fecha.Date.AddDays(1) &&
-            (t.Estado == EstadoTurno.Pendiente || t.Estado == EstadoTurno.Confirmado || t.Estado == EstadoTurno.Finalizado));
+            (t.Estado == EstadoTurno.Confirmado || t.Estado == EstadoTurno.Finalizado));
     internal Task<ConfiguracionRecepcion> ConfiguracionAsync() => db.ConfiguracionRecepcion.AsNoTracking().SingleAsync();
     private DateTime Ahora(ConfiguracionRecepcion config)
     {
@@ -48,7 +48,7 @@ public sealed class RecepcionAgendaService(MecaniCarContext db, PermisoService p
             var ahora = Ahora(config);
             var limite = ahora.AddMinutes(-config.ToleranciaMinutos);
             var ids = await db.Turnos.AsNoTracking().Where(t =>
-                (t.Estado == EstadoTurno.Pendiente || t.Estado == EstadoTurno.Confirmado) &&
+                t.Estado == EstadoTurno.Confirmado &&
                 t.FechaInicio <= limite && t.IngresoVehiculo == null).OrderBy(t => t.Id).Select(t => t.Id).ToListAsync(ct);
             var cantidad = 0;
             foreach (var id in ids)
@@ -101,7 +101,7 @@ public sealed class RecepcionAgendaService(MecaniCarContext db, PermisoService p
             var resumenDia = fecha.HasValue ? await DiaAsync(fecha.Value) : (Cupo: 0, Ocupados: 0);
             var exceso = fecha.HasValue ? resumenDia.Ocupados > resumenDia.Cupo :
                 await db.Turnos.AsNoTracking().Where(t => t.FechaInicio >= DateTime.Today &&
-                    (t.Estado == EstadoTurno.Pendiente || t.Estado == EstadoTurno.Confirmado || t.Estado == EstadoTurno.Finalizado) &&
+                    (t.Estado == EstadoTurno.Confirmado || t.Estado == EstadoTurno.Finalizado) &&
                     !db.CuposRecepcionFecha.Any(e => e.Fecha == t.FechaInicio.Date))
                     .GroupBy(t => t.FechaInicio.Date).AnyAsync(g => g.Count() > cupo);
             await tx.CommitAsync();

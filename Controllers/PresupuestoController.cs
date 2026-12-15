@@ -187,7 +187,8 @@ namespace MecaniCar360.Controllers
         private static bool PuedeDecidir(PresupuestoVersion v, bool actorAutorizado) =>
             actorAutorizado && v.Decision == EstadoPresupuestoVersion.Pendiente &&
             v.Presupuesto.Estado == EstadoPresupuesto.Pendiente &&
-            v.Presupuesto.OrdenTrabajo.EstadoActual == EstadoOrden.EsperandoAprobacion &&
+            (v.Presupuesto.OrdenTrabajo.EstadoActual == EstadoOrden.EsperandoAprobacion ||
+                v.NumeroVersion > 1 && v.Presupuesto.OrdenTrabajo.Estado.AdmiteAmpliacion) &&
             !v.Presupuesto.OrdenTrabajo.FechaFin.HasValue && v.Presupuesto.OrdenTrabajo.Factura == null;
 
         private static object Snapshot(PresupuestoVersion v) => new

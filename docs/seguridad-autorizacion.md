@@ -76,10 +76,10 @@ Revisión de código y pruebas en memoria. Las familias actuales de CAJA se cons
 | OrdenTrabajoController | ActualizarCostoDiagnostico (POST) | (ORDEN_MODIFICAR) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | ActualizarObservaciones (POST) | (ORDEN_MODIFICAR) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | AsignarMecanico (POST) | (ORDEN_ASIGNAR_MECANICO) | Solo ADMIN efectivo, revalidado en servicio bajo transaccion; CAJA no asigna aunque posea la patente | Implementado; prueba SQL/HTTP pendiente |
-| OrdenTrabajoController | CambiarUrgencia (POST) | (ORDEN_MODIFICAR) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | DeMecanico (conv.) | (ORDEN_VER) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | Detalle (conv.) | (ORDEN_VER_DETALLE) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | Entregar (POST) | (ORDEN_ENTREGAR) | Patente específica; reglas de asignación / entrega | OK (código) |
+| OrdenTrabajoController | Cerrar (GET y POST) | (ORDEN_CERRAR) | Patente específica (no se reutiliza ORDEN_MODIFICAR); ADMIN por su rol y CAJA por la familia ORDENES_CAJA. El servicio revalida patente, estado (`AdmiteCierre`), ausencia de factura y de cierre previo, motivo/detalle y cantidades bajo transacción Serializable; MECANICO y CLIENTE no la poseen. El botón de la vista sólo se muestra con la patente, pero no sustituye la autorización | OK (código, pruebas estructurales y SQL en base descartable) |
 | OrdenTrabajoController | Finalizar (POST) | (ORDEN_FINALIZAR) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | Index (conv.) | (ORDEN_VER) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | IniciarReparacion (POST) | (ORDEN_CAMBIAR_ESTADO) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
@@ -143,7 +143,6 @@ Revisión de código y pruebas en memoria. Las familias actuales de CAJA se cons
 | TurnoController | Cancelar (POST) | (TURNO_CANCELAR) | Operación administrativa por patente | OK (código) |
 | TurnoController | CancelarPropio (POST) | (CLIENTE_TURNO_CANCELAR) | Cliente de turno; titular del vehículo al crear | OK (código) |
 | TurnoController | ClienteAusente (POST) | (TURNO_MODIFICAR) | Operación administrativa por patente | OK (código) |
-| TurnoController | Confirmar (POST) | (TURNO_CONFIRMAR) | Operación administrativa por patente | OK (código) |
 | TurnoController | Crear (POST) | (TURNO_CREAR) | Operación administrativa por patente | OK (código) |
 | TurnoController | Crear (GET) | (TURNO_CREAR) | Operación administrativa por patente | OK (código) |
 | TurnoController | CrearPropio (POST) | (CLIENTE_TURNO_CREAR) | Cliente de turno; titular del vehículo al crear | OK (código) |
@@ -239,4 +238,4 @@ Se conserva la entidad, el esquema, las fechas locales existentes y la cobertura
 
 Revisión estática al 25/11/2026 sobre `c10d0ee`. Fuentes de auditoría: [entidad](../Models/Clases/Auditoria.cs), [servicio](../Services/AuditoriaService.cs), [controlador](../Controllers/AuditoriaController.cs), [listado](../Views/Auditoria/Index.cshtml) y [detalle](../Views/Auditoria/Detalle.cshtml). Los campos existentes permiten identificar actor, fecha, operación, entidad/ID y descripción; no existen columnas universales de antes/después. Las diferencias se describen explícitamente sólo en operaciones instrumentadas. No hay auditoría automática universal de cambios, ni debe atribuirse a esta consulta protección contra modificaciones SQL directas.
 
-No se accedió a bases ni sesiones reales. Los permisos descritos se respaldan en código, no certifican la configuración efectiva de una instalación. CU-060 y AD05 requieren aceptación de filtros, paginación, detalle y denegación por URL con sesiones reales. Ver [patrones y alcance académico](PATRONES-Y-DEFENSA.md).
+No se accedió a bases ni sesiones reales. Los permisos descritos se respaldan en código, no certifican la configuración efectiva de una instalación. CU-060 y AD05 requieren aceptación de filtros, paginación, detalle y denegación por URL con sesiones reales.

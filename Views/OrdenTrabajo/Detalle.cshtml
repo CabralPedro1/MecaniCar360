@@ -119,12 +119,6 @@
                     </p>
 
                     <p>
-                        <strong>Urgencia:</strong><br />
-
-                        @Model.Urgencia
-                    </p>
-
-                    <p>
                         <strong>Fecha de inicio:</strong><br />
 
                         @Model.FechaInicio.ToString(
@@ -535,10 +529,20 @@
                     <button type="submit" class="btn btn-outline-primary">Guardar costo</button>
                 </form>
             }
-            @if (Model.Factura == null && await Permisos.TienePermisoAsync(usuarioId, "FACTURA_CREAR") &&
-                Model.EstadoActual is EstadoOrden.Finalizado or EstadoOrden.Rechazado)
+            @if (Model.Cierre != null)
             {
-                <p>La orden finalizada se factura desde la última versión aprobada. La rechazada cobra solamente diagnóstico/revisión.</p>
+                <p><strong>Cierre anticipado:</strong> @(Model.Cierre.Resultado == ResultadoCierreOrden.ReparacionCancelada ? "reparación cancelada" : Model.Cierre.Resultado == ResultadoCierreOrden.PresupuestoInicialRechazado ? "cerrada con presupuesto rechazado" : "cerrada sin reparación")
+                    — motivo: @Model.Cierre.Motivo — @Model.Cierre.Fecha.ToString("dd/MM/yyyy HH:mm") — @Model.Cierre.Usuario.NombreCompleto<br />@Model.Cierre.Detalle</p>
+            }
+            @if (Model.Cierre == null && Model.Factura == null && !Model.FechaFin.HasValue && Model.Estado.AdmiteCierre &&
+                await Permisos.TienePermisoAsync(usuarioId, "ORDEN_CERRAR"))
+            {
+                <a asp-action="Cerrar" asp-route-id="@Model.Id" class="btn btn-outline-danger mb-3">@(Model.EstadoActual == EstadoOrden.EnReparacion ? "Cancelar reparación" : Model.EstadoActual == EstadoOrden.Rechazado ? "Cerrar orden rechazada" : "Cerrar sin reparación")</a>
+            }
+            @if (Model.Factura == null && await Permisos.TienePermisoAsync(usuarioId, "FACTURA_CREAR") &&
+                Model.EstadoActual == EstadoOrden.Finalizado)
+            {
+                <p>La orden finalizada se factura desde la última versión aprobada; la cerrada anticipadamente, desde su registro de cierre. La orden con presupuesto rechazado debe cerrarse antes de facturar: se cobra el diagnóstico y el material declarado como utilizado.</p>
                 <form asp-controller="Factura" asp-action="Emitir" method="post" class="row g-2 align-items-end">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="ordenTrabajoId" value="@Model.Id" />

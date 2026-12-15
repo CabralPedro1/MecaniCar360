@@ -1,0 +1,22 @@
+@startuml cierre-cancelacion-actividad
+!include estilo.puml
+title Cierre sin reparación y cancelación de reparación (ORDEN_CERRAR: ADMIN y CAJA)
+start
+:ADMIN/CAJA abre "Cerrar sin reparación" o "Cancelar reparación";
+:Orden en Pendiente, Diagnóstico, EsperandoAprobación,\nAprobado, EnReparación o Rechazado (cierre administrativo); sin factura ni cierre previo;
+:Indica motivo (obligatorio), detalle y cantidades:\n- trabajos realizados (0..aprobados)\n- material utilizado o instalado (0..comprometido);
+:Transacción Serializable (bloqueo de la OT);
+:Material no declarado como utilizado (devuelto o sin usar) -> movimiento\nReintegroOrdenTrabajo a los lotes de origen;
+:Versión pendiente sin decidir -> registrada como rechazada;
+:State: orden -> Finalizado (sin FechaFin);
+:CierreOrden: motivo, usuario, fecha, estado anterior/resultante,\nresultado, trabajos y material;
+:Historial de estados + auditoría ORDEN_CERRADA;
+:Factura (FACTURA_CREAR) desde el registro de cierre:\ndiagnóstico realizado + trabajos realizados + material utilizado;
+if (¿Total > 0?) then (sí)
+  :Pagos parciales / sin sobrepago;
+else (no)
+  :Factura sin conceptos, saldada;
+endif
+:Entrega con factura saldada (sin garantía);
+stop
+@enduml

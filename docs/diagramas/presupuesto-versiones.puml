@@ -1,0 +1,25 @@
+@startuml presupuesto-versiones
+!include estilo.puml
+title Presupuesto y versiones — decisión del cliente y ampliaciones
+hide empty description
+
+state "Versión Pendiente" as VP
+state "Versión Aprobada (vigente)" as VA
+state "Versión Rechazada" as VR
+
+[*] --> VP : mecánico envía (versión N)
+VP --> VA : cliente aprueba\n(stock: sólo la diferencia)
+VP --> VR : cliente rechaza (motivo)\nO cierre de la orden sin decidir
+VA --> [*] : la última versión aprobada fija\nel alcance facturable
+
+note right of VP
+  Presupuesto inicial (sin versión aprobada previa):
+  aprobar -> OT Aprobado | rechazar -> OT Rechazado.
+  Ampliación (existe una versión aprobada previa):
+  la OT conserva Aprobado/EnReparación;
+  aprobar -> nuevo alcance vigente;
+  rechazar -> se conserva la última aprobada,
+  el borrador vuelve a ese alcance y el
+  presupuesto sigue Aprobado.
+end note
+@enduml

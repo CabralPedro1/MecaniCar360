@@ -30,7 +30,6 @@ public class TurnoTransicionesAtomicidadTests
     }
 
     [Theory]
-    [InlineData("ConfirmarAsync", "TURNO_CONFIRMAR", "Pendiente", "Confirmado", "TURNO_CONFIRMADO")]
     [InlineData("MarcarClienteAusenteAsync", "TURNO_MODIFICAR", "Confirmado", "ClienteAusente", "CLIENTE_AUSENTE")]
     public void TransicionPermitida_LecturaFrescaYEscriturasDentroDeUnicaTransaccion(
         string metodo, string permiso, string origen, string destino, string evento)
@@ -48,7 +47,6 @@ public class TurnoTransicionesAtomicidadTests
     }
 
     [Theory]
-    [InlineData("ConfirmarAsync", "Solo se pueden confirmar turnos pendientes.")]
     [InlineData("MarcarClienteAusenteAsync", "El turno debe estar confirmado.")]
     public void TransicionRechazada_ConservaMensajeYRetornaAntesDeTodaEscritura(string metodo, string mensaje)
     {

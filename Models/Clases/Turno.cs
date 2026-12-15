@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Models.Enums;
+using MecaniCar360.Models.Enums;
 
 namespace MecaniCar360.Models
 {
@@ -35,7 +35,7 @@ namespace MecaniCar360.Models
         // =====================================
 
         public EstadoTurno Estado { get; set; } =
-            EstadoTurno.Pendiente;
+            EstadoTurno.Confirmado;
 
         // =====================================
         // INFORMACIÓN ADICIONAL

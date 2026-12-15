@@ -40,14 +40,14 @@ public sealed partial class SqlConcurrencyTests
     }
 
     [SqlConcurrencyTheory, Trait("Category", "SqlConcurrency"), Trait("Security", "CUPOS")]
-    [InlineData(false)] [InlineData(true)]
-    public async Task Ausencias_Concurrentes_ConsumenUnaSolaTransicion(bool pendiente)
+    [InlineData(false)]
+    public async Task Ausencias_Concurrentes_ConsumenUnaSolaTransicion(bool _)
     {
         var env = new ConcurrencyEnvironment();
         try
         {
             var f = await ConcurrencyFixtures.CreateAsync(env);
-            var id = await f.TurnoAsync(env, pendiente ? EstadoTurno.Pendiente : EstadoTurno.Confirmado);
+            var id = await f.TurnoAsync(env, EstadoTurno.Confirmado);
             await using (var setup = await env.OpenAsync(f.Admin))
             {
                 var t = await setup.Db.Turnos.SingleAsync(t => t.Id == id);

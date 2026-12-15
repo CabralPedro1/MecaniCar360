@@ -35,6 +35,8 @@ public class PresupuestoPresentacionTests
     [InlineData(true, "decidida", false)]
     [InlineData(true, "borrador", false)]
     [InlineData(true, "reparacion", false)]
+    [InlineData(true, "ampliacion", true)]
+    [InlineData(true, "ampliacionAprobada", false)]
     [InlineData(true, "finalizada", false)]
     [InlineData(true, "facturada", false)]
     public void Disponibilidad_ExigeAutorizacionDelActorYVersionElegible(bool autorizado, string estado, bool esperado)
@@ -43,8 +45,11 @@ public class PresupuestoPresentacionTests
         var presupuesto = new Presupuesto { Estado = EstadoPresupuesto.Pendiente, OrdenTrabajo = orden };
         var version = new PresupuestoVersion { Decision = EstadoPresupuestoVersion.Pendiente, Presupuesto = presupuesto };
         if (estado == "decidida") version.Decision = EstadoPresupuestoVersion.Aprobado;
-        if (estado == "borrador") presupuesto.Estado = EstadoPresupuesto.Modificado;
+        if (estado == "borrador") presupuesto.Estado = EstadoPresupuesto.Borrador;
         if (estado == "reparacion") orden.EstadoActual = EstadoOrden.EnReparacion;
+        // Ampliación: la orden conserva EnReparación y la versión pendiente es posterior a la inicial.
+        if (estado is "ampliacion" or "ampliacionAprobada") { orden.EstadoActual = EstadoOrden.EnReparacion; version.NumeroVersion = 2; }
+        if (estado == "ampliacionAprobada") version.Decision = EstadoPresupuestoVersion.Aprobado;
         if (estado == "finalizada") orden.FechaFin = DateTime.Today;
         if (estado == "facturada") orden.Factura = new Factura();
         var metodo = typeof(PresupuestoController).GetMethod("PuedeDecidir", BindingFlags.Static | BindingFlags.NonPublic);

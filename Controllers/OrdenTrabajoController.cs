@@ -1,5 +1,6 @@
 ﻿using MecaniCar360.Attributes;
 using MecaniCar360.Helpers;
+using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
 using MecaniCar360.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -13,11 +14,13 @@ namespace MecaniCar360.Controllers
     {
         private readonly OrdenTrabajoService _ordenTrabajoService;
         private readonly PermisoService _permisos;
+        private readonly CierreOrdenService _cierreOrdenService;
 
         public OrdenTrabajoController(
-            OrdenTrabajoService ordenTrabajoService, PermisoService permisos)
+            OrdenTrabajoService ordenTrabajoService, PermisoService permisos, CierreOrdenService cierreOrdenService)
         {
             _ordenTrabajoService = ordenTrabajoService;
+            _cierreOrdenService = cierreOrdenService;
             _permisos = permisos;
         }
 
@@ -460,55 +463,62 @@ namespace MecaniCar360.Controllers
 
 
         // =====================================================
-        // CAMBIAR URGENCIA
+        // CIERRE SIN REPARACIÓN / CANCELACIÓN DE REPARACIÓN
         //
-        // ADMIN / MECÁNICO ASIGNADO
+        // ADMIN / CAJA (ORDEN_CERRAR)
         // =====================================================
+
+        [HttpGet]
+        [Permiso("ORDEN_CERRAR")]
+        public async Task<IActionResult> Cerrar(int id)
+        {
+            var usuarioSolicitanteId = ObtenerUsuarioId();
+            if (usuarioSolicitanteId == null)
+                return RedirectToAction("Login", "Account");
+
+            var resultado = await _cierreOrdenService.ObtenerFormularioAsync(id, usuarioSolicitanteId.Value);
+            if (!resultado.Exitoso)
+            {
+                TempData["Error"] = resultado.Mensaje;
+                return RedirectToAction(nameof(Detalle), new { id });
+            }
+
+            await PrepararNavegacionAsync(usuarioSolicitanteId.Value);
+            return View(resultado.Data);
+        }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("ORDEN_MODIFICAR")]
-        public async Task<IActionResult>
-            CambiarUrgencia(
-                int ordenTrabajoId,
-                NivelUrgencia urgencia)
+        [Permiso("ORDEN_CERRAR")]
+        public async Task<IActionResult> Cerrar(CerrarOrdenRequest solicitud)
         {
             var usuarioSolicitanteId = ObtenerUsuarioId();
-
             if (usuarioSolicitanteId == null)
-                return RedirectToAction(
-                    "Login",
-                    "Account");
+                return RedirectToAction("Login", "Account");
 
-            var resultado =
-                await _ordenTrabajoService
-                    .CambiarUrgenciaAsync(
-                        ordenTrabajoId,
-                        urgencia,
-                        usuarioSolicitanteId.Value);
-
-            if (!resultado.Exitoso)
+            if (!ModelState.IsValid)
             {
-                TempData["Error"] =
-                    resultado.Mensaje;
-
-                return RedirectToAction(
-                    nameof(Detalle),
-                    new
-                    {
-                        id = ordenTrabajoId
-                    });
+                // Entrada inválida (cantidad vacía o fuera de rango): no se invoca al servicio y se conserva lo ingresado.
+                var formulario = await _cierreOrdenService.ObtenerFormularioAsync(solicitud.OrdenTrabajoId, usuarioSolicitanteId.Value);
+                if (!formulario.Exitoso)
+                {
+                    TempData["Error"] = formulario.Mensaje;
+                    return RedirectToAction(nameof(Detalle), new { id = solicitud.OrdenTrabajoId });
+                }
+                await PrepararNavegacionAsync(usuarioSolicitanteId.Value);
+                ViewData["Solicitud"] = solicitud;
+                return View(formulario.Data);
             }
 
-            TempData["Ok"] =
-                resultado.Mensaje;
+            var resultado = await _cierreOrdenService.CerrarAsync(solicitud, usuarioSolicitanteId.Value);
+            if (!resultado.Exitoso)
+            {
+                TempData["Error"] = resultado.Mensaje;
+                return RedirectToAction(nameof(Cerrar), new { id = solicitud.OrdenTrabajoId });
+            }
 
-            return RedirectToAction(
-                nameof(Detalle),
-                new
-                {
-                    id = ordenTrabajoId
-                });
+            TempData["Ok"] = resultado.Mensaje;
+            return RedirectToAction(nameof(Detalle), new { id = solicitud.OrdenTrabajoId });
         }
 
 

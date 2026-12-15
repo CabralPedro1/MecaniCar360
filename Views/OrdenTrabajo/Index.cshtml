@@ -44,8 +44,6 @@
 
                 <th scope="col">Estado</th>
 
-                <th scope="col">Urgencia</th>
-
                 <th scope="col">Inicio</th>
 
                 <th scope="col">Acciones</th>
@@ -127,25 +125,6 @@
                         }
 
                     <partial name="_SemaforoOrden" model="item" />
-                    </td>
-
-                    <td>
-
-                        @switch (item.Urgencia)
-                        {
-                            case MecaniCar360.Models.Enums.NivelUrgencia.Baja:
-                                <span class="badge bg-success">Baja</span>
-                                break;
-
-                            case MecaniCar360.Models.Enums.NivelUrgencia.Media:
-                                <span class="badge bg-warning text-dark">Media</span>
-                                break;
-
-                            case MecaniCar360.Models.Enums.NivelUrgencia.Alta:
-                                <span class="badge bg-danger">Alta</span>
-                                break;
-                        }
-
                     </td>
 
                     <td>

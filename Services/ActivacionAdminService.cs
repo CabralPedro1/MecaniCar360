@@ -138,9 +138,13 @@ public sealed class ActivacionAdminService(MecaniCarContext db, EmailService cor
         try
         {
             var url = new Uri(new Uri(origen.AbsoluteUri.TrimEnd('/') + "/"), "ActivacionAdmin/Activar").AbsoluteUri + "#" + token;
-            await correo.EnviarCorreoAsync(email, "Activación inicial de ADMIN — MecaniCar360",
-                "El enlace vence en 10 minutos y sólo puede utilizarse una vez. Ábralo en el equipo de la instalación local. " +
-                "No lo comparta. <a href=\"" + System.Net.WebUtility.HtmlEncode(url) + "\">Establecer contraseña administrativa</a>");
+            await correo.EnviarPlantillaAsync(email, "Activación inicial de ADMIN — MecaniCar360", MecaniCar360.Helpers.PlantillaCorreo.Construir(
+                "Activación inicial de la cuenta administrativa", null,
+                ["Se solicitó la activación inicial de la cuenta administrativa (ADMIN) de MecaniCar360.",
+                 "Abrí el enlace en el equipo donde está instalado el sistema para elegir la contraseña."],
+                new MecaniCar360.Helpers.PlantillaCorreo.Boton("Establecer contraseña administrativa", url),
+                vencimiento: "El enlace vence en 10 minutos y sólo puede utilizarse una vez.",
+                avisos: ["No compartas este enlace con nadie."]));
             return true;
         }
         catch (Exception ex)

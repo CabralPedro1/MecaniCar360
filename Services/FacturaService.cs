@@ -98,7 +98,7 @@ namespace MecaniCar360.Services
                     .FirstOrDefaultAsync();
                 if (orden == null) return ServiceResult<Factura>.Error("Orden no encontrada.");
                 await _context.Entry(orden).ReloadAsync();
-                if (orden.EstadoActual is not (EstadoOrden.Finalizado or EstadoOrden.Rechazado))
+                if (!orden.Estado.AdmiteFacturacion)
                     return ServiceResult<Factura>.Error("La orden debe estar finalizada o rechazada.");
                 if (await _context.Facturas.AnyAsync(f => f.OrdenTrabajoId == orden.Id))
                     return ServiceResult<Factura>.Error("La orden ya tiene una factura.");
@@ -108,29 +108,73 @@ namespace MecaniCar360.Services
                     Estado = EstadoFactura.Emitida,
                     NumeroFactura = $"FAC-{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid():N}"
                 };
-                if (orden.EstadoActual == EstadoOrden.Rechazado)
+                var cierre = await _context.CierresOrden.AsNoTracking()
+                    .Include(c => c.Items).ThenInclude(i => i.PresupuestoVersionItem)
+                    .Include(c => c.Materiales).ThenInclude(m => m.Repuesto)
+                    .FirstOrDefaultAsync(c => c.OrdenTrabajoId == orden.Id);
+                if (cierre != null)
                 {
-                    if (!orden.CostoDiagnostico.HasValue || !ImporteValido(orden.CostoDiagnostico.Value))
-                        return ServiceResult<Factura>.Error("Debe establecer un costo de diagnóstico/revisión válido desde la orden.");
-                    factura.Total = orden.CostoDiagnostico.Value;
-                    factura.Observaciones = "Cobro correspondiente al diagnóstico/revisión.";
-                    factura.Items.Add(new FacturaItem
+                    // Cierre sin reparación o reparación cancelada: se cobra sólo lo declarado en el registro de cierre.
+                    var vigente = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
+                        .Where(v => v.Presupuesto.OrdenTrabajoId == orden.Id && v.Decision == EstadoPresupuestoVersion.Aprobado)
+                        .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
+                    // El diagnóstico se factura una sola vez: si el presupuesto aprobado ya lo incluye como trabajo realizado, no se repite.
+                    var diagnosticoYaFacturado = cierre.Items.Any(i => i.CantidadRealizada > 0 &&
+                        string.Equals(i.PresupuestoVersionItem.Descripcion?.Trim(), DescripcionDiagnostico, StringComparison.OrdinalIgnoreCase));
+                    if (!diagnosticoYaFacturado && await DiagnosticoCobrableAsync(orden))
+                        factura.Items.Add(ItemDiagnostico(orden.CostoDiagnostico!.Value));
+                    foreach (var trabajo in cierre.Items.Where(i => i.CantidadRealizada > 0).OrderBy(i => i.PresupuestoVersionItemId))
+                        factura.Items.Add(new FacturaItem
+                        {
+                            Descripcion = trabajo.PresupuestoVersionItem.Descripcion, Cantidad = trabajo.CantidadRealizada,
+                            PrecioUnitario = trabajo.PresupuestoVersionItem.PrecioUnitario
+                        });
+                    // Imputación determinista: el material utilizado de cada repuesto se asigna a las líneas aprobadas de ese
+                    // repuesto por Id ascendente (orden de carga del presupuesto: primero las líneas más antiguas y luego las
+                    // incorporadas por ampliaciones), hasta la cantidad de cada línea y a su precio unitario aprobado.
+                    // Lo utilizado que exceda lo autorizado es una inconsistencia: no se factura.
+                    foreach (var material in cierre.Materiales.Where(m => m.CantidadUtilizada > 0).OrderBy(m => m.RepuestoId))
                     {
-                        Descripcion = "Diagnóstico/revisión del vehículo", Cantidad = 1,
-                        PrecioUnitario = factura.Total
-                    });
+                        var pendiente = material.CantidadUtilizada;
+                        foreach (var linea in (vigente?.Items ?? []).Where(i => i.RepuestoId == material.RepuestoId).OrderBy(i => i.Id))
+                        {
+                            if (pendiente <= 0) break;
+                            var cantidad = Math.Min(pendiente, linea.Cantidad);
+                            if (cantidad <= 0) continue;
+                            factura.Items.Add(new FacturaItem { Descripcion = linea.Descripcion, Cantidad = cantidad, PrecioUnitario = linea.PrecioUnitario });
+                            pendiente -= cantidad;
+                        }
+                        if (pendiente > 0)
+                            return ServiceResult<Factura>.Error($"El cierre declara material utilizado ({material.Repuesto.Nombre}) que supera lo autorizado en el presupuesto aprobado. No se factura material no autorizado.");
+                    }
+                    factura.Total = factura.Items.Sum(i => i.Cantidad * i.PrecioUnitario);
+                    if (factura.Total < 0 || factura.Total > ImporteMaximo)
+                        return ServiceResult<Factura>.Error("El total del cierre excede el importe admitido.");
+                    factura.Observaciones = factura.Items.Count == 0
+                        ? $"Cierre de la orden ({cierre.Resultado}): sin conceptos a cobrar."
+                        : $"Cierre de la orden ({cierre.Resultado}): sólo diagnóstico, trabajos realizados y material utilizado.";
+                }
+                else if (orden.EstadoActual == EstadoOrden.Rechazado)
+                {
+                    // Presupuesto inicial rechazado: no se factura material no verificado. Primero debe cerrarse
+                    // administrativamente la orden declarando el material utilizado y el devuelto.
+                    return ServiceResult<Factura>.Error("La orden tiene el presupuesto rechazado: ciérrela (declarando materiales utilizados y devueltos) antes de facturar.");
                 }
                 else
                 {
                     var presupuesto = await _context.Presupuestos.AsNoTracking()
                         .FirstOrDefaultAsync(p => p.OrdenTrabajoId == orden.Id);
-                    if (presupuesto == null || presupuesto.Estado != EstadoPresupuesto.Aprobado)
-                        return ServiceResult<Factura>.Error("El presupuesto vigente no está aprobado.");
+                    if (presupuesto == null)
+                        return ServiceResult<Factura>.Error("La orden no tiene presupuesto.");
+                    // Alcance vigente: la última versión aprobada. Una ampliación rechazada no lo reemplaza ni lo invalida.
                     var version = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
-                        .Where(v => v.PresupuestoId == presupuesto.Id)
+                        .Where(v => v.PresupuestoId == presupuesto.Id && v.Decision == EstadoPresupuestoVersion.Aprobado)
                         .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
-                    if (version == null || version.Decision != EstadoPresupuestoVersion.Aprobado)
-                        return ServiceResult<Factura>.Error("La última versión enviada debe estar aprobada.");
+                    if (version == null)
+                        return ServiceResult<Factura>.Error("La orden no tiene una versión aprobada del presupuesto.");
+                    if (await _context.PresupuestoVersiones.AnyAsync(v => v.PresupuestoId == presupuesto.Id &&
+                            v.NumeroVersion > version.NumeroVersion && v.Decision == EstadoPresupuestoVersion.Pendiente))
+                        return ServiceResult<Factura>.Error("Hay una ampliación pendiente de decisión: resuélvala antes de facturar.");
                     if (!ImporteValido(version.Total) || version.Items.Count == 0 ||
                         version.Items.Any(i => i.Cantidad <= 0 || i.PrecioUnitario < 0 ||
                             string.IsNullOrWhiteSpace(i.Descripcion)) ||
@@ -266,6 +310,18 @@ namespace MecaniCar360.Services
                 throw;
             }
         }
+
+        // El diagnóstico se cobra una sola vez y sólo si se realizó (hay contenido) y tiene un costo establecido.
+        private async Task<bool> DiagnosticoCobrableAsync(OrdenTrabajo orden) =>
+            orden.CostoDiagnostico.HasValue && ImporteValido(orden.CostoDiagnostico.Value) &&
+            await _context.Diagnosticos.AsNoTracking().AnyAsync(d => d.OrdenTrabajoId == orden.Id && d.DescripcionActual != null && d.DescripcionActual != "");
+
+        private const string DescripcionDiagnostico = "Diagnóstico/revisión del vehículo";
+
+        private static FacturaItem ItemDiagnostico(decimal costo) => new()
+        {
+            Descripcion = DescripcionDiagnostico, Cantidad = 1, PrecioUnitario = costo
+        };
 
         private IQueryable<Factura> Consulta() => _context.Facturas.AsNoTracking()
             .Include(f => f.OrdenTrabajo).ThenInclude(o => o.IngresoVehiculo).ThenInclude(i => i.Turno).ThenInclude(t => t.Cliente)

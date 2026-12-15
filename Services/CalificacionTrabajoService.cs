@@ -4,6 +4,7 @@ using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
 using Microsoft.EntityFrameworkCore;
 
+using MecaniCar360.Patterns.State;
 namespace MecaniCar360.Services
 {
     public class CalificacionTrabajoService
@@ -95,7 +96,7 @@ namespace MecaniCar360.Services
             bool titularActual, bool existente)
         {
             if (propietario != cliente) return "La orden no pertenece al cliente autenticado.";
-            if (estado != EstadoOrden.Entregado) return "Solo se puede calificar una orden de trabajo entregada.";
+            if (!EstadosOrden.Para(estado).AdmiteCalificacion) return "Solo se puede calificar una orden de trabajo entregada.";
             if (existente) return "Esta orden de trabajo ya fue calificada.";
             if (!titularActual) return "El cliente no puede calificar esta orden de trabajo.";
             return null;

@@ -1,0 +1,17 @@
+' Estilo común de los diagramas técnicos de MecaniCar360 (se incluye con !include estilo.puml).
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundCorner 8
+skinparam ArrowColor #37474F
+skinparam ClassBorderColor #37474F
+skinparam ClassBackgroundColor #F5F7FA
+skinparam ClassHeaderBackgroundColor #E3EAF2
+skinparam StateBorderColor #37474F
+skinparam StateBackgroundColor #F5F7FA
+skinparam ActivityBorderColor #37474F
+skinparam ActivityBackgroundColor #F5F7FA
+skinparam NoteBackgroundColor #FFF8E1
+skinparam NoteBorderColor #A1887F
+skinparam ClassAttributeIconSize 0

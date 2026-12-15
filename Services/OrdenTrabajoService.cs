@@ -182,8 +182,7 @@ namespace MecaniCar360.Services
 
                         o.MecanicoId == null)
 
-                    .OrderBy(o => o.Urgencia)
-                    .ThenBy(o => o.FechaInicio)
+                    .OrderBy(o => o.FechaInicio)
 
                     .ToListAsync();
 
@@ -254,7 +253,8 @@ namespace MecaniCar360.Services
 
                     .Where(o =>
                         o.MecanicoId == mecanicoId &&
-                        o.FechaFin == null)
+                        o.FechaFin == null &&
+                        o.EstadoActual != EstadoOrden.Finalizado)
 
                     .OrderBy(o => o.FechaInicio)
 
@@ -527,7 +527,7 @@ namespace MecaniCar360.Services
 
             if (!await TienePresupuestoVigenteAprobadoAsync(ordenTrabajoId))
                 return ServiceResult.Error(
-                    "No se puede iniciar la reparación porque el presupuesto vigente y su última versión enviada deben estar aprobados.");
+                    "No se puede iniciar la reparación porque no existe una versión aprobada del presupuesto.");
 
             // =====================================
             // STATE PATTERN
@@ -535,7 +535,7 @@ namespace MecaniCar360.Services
 
             _ordenStateService.CambiarEstado(
                 orden,
-                new EstadoEnReparacionHandler());
+                EstadoOrden.EnReparacion);
 
             var historial =
                 orden.HistorialEstados.LastOrDefault();
@@ -547,12 +547,14 @@ namespace MecaniCar360.Services
                     esAdmin ? null : mecanicoId;
             }
 
+            var descartada = await DescartarReduccionesPendientesAsync(orden.Id, usuarioSolicitanteId);
             _auditoria.RegistrarOperacion("ORDEN_INICIADA", "OrdenTrabajo", orden.Id, usuarioSolicitanteId);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            return ServiceResult.Ok(
-                "Reparación iniciada correctamente.");
+            return ServiceResult.Ok(descartada
+                ? "Reparación iniciada. Se descartó una modificación pendiente del presupuesto que reducía lo ya aprobado; el cliente fue notificado."
+                : "Reparación iniciada correctamente.");
         }
 
 
@@ -623,9 +625,9 @@ namespace MecaniCar360.Services
                     "Las horas reales no son válidas.");
             }
 
-            if (!await TienePresupuestoVigenteAprobadoAsync(ordenTrabajoId))
+            if (!await TienePresupuestoVigenteAprobadoAsync(ordenTrabajoId, exigirSinAmpliacionPendiente: true))
                 return ServiceResult.Error(
-                    "No se puede finalizar la reparación porque el presupuesto vigente y su última versión enviada deben estar aprobados.");
+                    "No se puede finalizar la reparación: debe existir una versión aprobada y ninguna ampliación pendiente de decisión.");
 
             // =====================================
             // STATE PATTERN
@@ -633,7 +635,7 @@ namespace MecaniCar360.Services
 
             _ordenStateService.CambiarEstado(
                 orden,
-                new EstadoFinalizadoHandler());
+                EstadoOrden.Finalizado);
 
             orden.FechaFin =
                 DateTime.Now;
@@ -710,10 +712,7 @@ namespace MecaniCar360.Services
                         "El vehículo ya fue entregado.");
                 }
 
-                if (orden.EstadoActual !=
-                        EstadoOrden.Finalizado &&
-                    orden.EstadoActual !=
-                        EstadoOrden.Rechazado)
+                if (!orden.Estado.AdmiteEntrega)
                 {
                     return ServiceResult.Error(
                         "La orden debe estar finalizada o rechazada antes de entregar el vehículo.");
@@ -787,7 +786,7 @@ namespace MecaniCar360.Services
 
                 _ordenStateService.CambiarEstado(
                     orden,
-                    new EstadoEntregadoHandler());
+                    EstadoOrden.Entregado);
 
                 ingreso.FechaEgreso =
                     DateTime.Now;
@@ -807,74 +806,6 @@ namespace MecaniCar360.Services
                 _context.ChangeTracker.Clear();
                 throw;
             }
-        }
-
-
-        // =====================================================
-        // CAMBIAR URGENCIA
-        //
-        // ADMIN o MECÁNICO ASIGNADO
-        // =====================================================
-
-        public async Task<ServiceResult>
-            CambiarUrgenciaAsync(
-                int ordenTrabajoId,
-                NivelUrgencia urgencia,
-                int usuarioSolicitanteId)
-        {
-            var usuario = await ObtenerUsuarioAutorizadoAsync(
-                usuarioSolicitanteId, "ORDEN_MODIFICAR");
-
-            if (usuario == null)
-                return ServiceResult.Error(
-                    "Usuario inactivo o sin permisos para esta operación.");
-
-            var personaSolicitanteId = usuario.PersonaId;
-
-            if (!Enum.IsDefined(typeof(NivelUrgencia), urgencia))
-                return ServiceResult.Error("El nivel de urgencia no es válido.");
-
-            var orden =
-                await _context.OrdenesTrabajo
-                    .FirstOrDefaultAsync(o =>
-                        o.Id == ordenTrabajoId);
-
-            if (orden == null)
-            {
-                return ServiceResult.Error(
-                    "Orden de trabajo no encontrada.");
-            }
-
-            bool esAdmin =
-                await _permisoService.EsAdministradorAsync(usuarioSolicitanteId);
-
-            bool esMecanicoAsignado =
-                await EsMecanicoActivoAsync(
-                    personaSolicitanteId) &&
-                orden.MecanicoId ==
-                    personaSolicitanteId;
-
-            if (!esAdmin &&
-                !esMecanicoAsignado)
-            {
-                return ServiceResult.Error(
-                    "No tiene permisos para modificar esta orden.");
-            }
-
-            if (orden.EstadoActual ==
-                EstadoOrden.Entregado)
-            {
-                return ServiceResult.Error(
-                    "No se puede modificar una orden entregada.");
-            }
-
-            orden.Urgencia =
-                urgencia;
-
-            await _context.SaveChangesAsync();
-
-            return ServiceResult.Ok(
-                "Nivel de urgencia actualizado.");
         }
 
 
@@ -968,9 +899,7 @@ namespace MecaniCar360.Services
             if (!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) &&
                 !(orden.MecanicoId == usuario.PersonaId && await EsMecanicoActivoAsync(usuario.PersonaId)))
                 return ServiceResult.Error("Sólo el mecánico asignado o ADMIN puede establecer este costo.");
-            if (orden.FechaFin.HasValue || orden.EstadoActual is not
-                (EstadoOrden.Diagnostico or EstadoOrden.EsperandoAprobacion or EstadoOrden.Aprobado or
-                 EstadoOrden.EnReparacion or EstadoOrden.Rechazado) ||
+            if (orden.FechaFin.HasValue || !orden.Estado.AdmiteTrabajoTecnico ||
                 await _context.Facturas.AnyAsync(f => f.OrdenTrabajoId == orden.Id))
                 return ServiceResult.Error("No se puede modificar el costo fuera del trabajo de diagnóstico/reparación o después de facturar.");
             orden.CostoDiagnostico = costoDiagnostico;
@@ -1053,13 +982,53 @@ namespace MecaniCar360.Services
         }
 
 
-        private Task<bool> TienePresupuestoVigenteAprobadoAsync(int ordenTrabajoId) =>
+        // Al iniciarse la reparación, una versión pendiente enviada antes que reduce el alcance ya aprobado no podrá
+        // aprobarse: se registra como rechazada para no bloquear la finalización ni la facturación. El presupuesto
+        // vuelve a la versión aprobada vigente.
+        private async Task<bool> DescartarReduccionesPendientesAsync(int ordenTrabajoId, int usuarioId)
+        {
+            var pendiente = await _context.PresupuestoVersiones.Include(v => v.Items).Include(v => v.Presupuesto).ThenInclude(p => p.Items)
+                .Where(v => v.Presupuesto.OrdenTrabajoId == ordenTrabajoId && v.Decision == EstadoPresupuestoVersion.Pendiente)
+                .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
+            if (pendiente == null) return false;
+            var vigente = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
+                .Where(v => v.PresupuestoId == pendiente.PresupuestoId && v.NumeroVersion < pendiente.NumeroVersion &&
+                    v.Decision == EstadoPresupuestoVersion.Aprobado)
+                .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
+            if (vigente == null ||
+                PresupuestoService.ConservaAlcance(
+                    vigente.Items.Select(i => new PresupuestoService.LineaAlcance(i.RepuestoId, i.Descripcion, i.Cantidad, i.PrecioUnitario)),
+                    pendiente.Items.Select(i => new PresupuestoService.LineaAlcance(i.RepuestoId, i.Descripcion, i.Cantidad, i.PrecioUnitario))))
+                return false;
+            var ahora = DateTime.Now;
+            pendiente.Decision = EstadoPresupuestoVersion.Rechazado;
+            pendiente.FechaDecision = ahora;
+            pendiente.MotivoRechazo = "Reducía el alcance aprobado y la reparación ya fue iniciada.";
+            pendiente.Presupuesto.Estado = EstadoPresupuesto.Aprobado;
+            pendiente.Presupuesto.MotivoRechazo = null;
+            pendiente.Presupuesto.FechaUltimaModificacion = ahora;
+            _context.PresupuestoItems.RemoveRange(pendiente.Presupuesto.Items.ToList());
+            pendiente.Presupuesto.Items = vigente.Items.Select(i => new PresupuestoItem
+            {
+                Descripcion = i.Descripcion, Cantidad = i.Cantidad, PrecioUnitario = i.PrecioUnitario, RepuestoId = i.RepuestoId
+            }).ToList();
+            pendiente.Presupuesto.Total = vigente.Total;
+            _auditoria.RegistrarOperacion("PRESUPUESTO_AMPLIACION_DESCARTADA", "PresupuestoVersion", pendiente.Id, usuarioId,
+                $"Orden #{ordenTrabajoId}; versión {pendiente.NumeroVersion} reducía el alcance aprobado.");
+            await _notificaciones.ClienteAsync(ordenTrabajoId, "Se descartó una modificación del presupuesto: reducía lo ya aprobado y la reparación comenzó",
+                TipoRecursoNotificacion.PresupuestoPropio, ordenTrabajoId);
+            return true;
+        }
+
+        // Alcance vigente = última versión aprobada. Mientras una ampliación esté pendiente (última versión sin decidir)
+        // pueden continuar los trabajos autorizados, pero no cerrarse la reparación; una ampliación rechazada no lo impide.
+        private Task<bool> TienePresupuestoVigenteAprobadoAsync(int ordenTrabajoId, bool exigirSinAmpliacionPendiente = false) =>
             _context.Presupuestos.AsNoTracking().AnyAsync(p =>
                 p.OrdenTrabajoId == ordenTrabajoId &&
-                p.Estado == EstadoPresupuesto.Aprobado &&
-                p.Versiones.OrderByDescending(v => v.NumeroVersion)
-                    .Select(v => (EstadoPresupuestoVersion?)v.Decision).FirstOrDefault()
-                    == EstadoPresupuestoVersion.Aprobado);
+                p.Versiones.Any(v => v.Decision == EstadoPresupuestoVersion.Aprobado) &&
+                (!exigirSinAmpliacionPendiente ||
+                 p.Versiones.OrderByDescending(v => v.NumeroVersion)
+                    .Select(v => (EstadoPresupuestoVersion?)v.Decision).FirstOrDefault() != EstadoPresupuestoVersion.Pendiente));
 
         private async Task<ServiceResult<OrdenTrabajo>> CompletarDiagnosticoVisibleAsync(
             OrdenTrabajo orden, int usuarioSolicitanteId)
@@ -1110,6 +1079,9 @@ namespace MecaniCar360.Services
 
                 .Include(o => o.Factura)
                     .ThenInclude(f => f!.Pagos)
+
+                .Include(o => o.Cierre)
+                    .ThenInclude(c => c!.Usuario)
 
                 .Include(o => o.HistorialEstados)
                     .ThenInclude(h => h.Mecanico)
