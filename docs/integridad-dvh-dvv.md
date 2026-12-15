@@ -16,7 +16,7 @@ Referencia estática: `master`, `8e17456`, revisada el 27/10/2026. Este apartado
 - **Después del commit:** `EjecutarAsync` llama a `OrdenSubject.NotificarAsync` fuera de la transacción. Si falla, registra advertencia y comunica que el cambio ya fue guardado. Ese fallo no revierte el negocio confirmado. No extender la garantía de rollback a efectos externos o posteriores al commit.
 - **Estados y validaciones:** `Patterns/State/OrdenStateService.CambiarEstado` impide cambiar una OT entregada y delega en el handler. No concentra todas las reglas: permisos, asignación, versión aprobada, horas, factura y pagos se comprueban en los servicios de negocio. Cambiar un handler no sustituye revisar `OrdenTrabajoService.IniciarReparacionAsync`, `FinalizarAsync`, `EntregarAsync` y `PresupuestoService.DecidirAsync`.
 
-Para verificar resultados y rechazos usar los criterios complementarios del circuito en [ACEPTACION-1.0.md](ACEPTACION-1.0.md). No cambiar el orden de bloqueos, introducir transacciones anidadas ni reutilizar un contexto fallido al mantener estos métodos.
+No cambiar el orden de bloqueos, introducir transacciones anidadas ni reutilizar un contexto fallido al mantener estos métodos.
 
 La integridad detecta alteraciones de los datos y del conjunto de filas de las siguientes quince tablas. No sustituye las restricciones, permisos SQL, auditoría ni backups. SHA-256 no es una firma autenticada: un atacante con control completo de la base que recalcule también los verificadores puede eludir este control.
 
@@ -40,7 +40,7 @@ El registro de `Data/Integridad/RegistroEntidadesProtegidas.cs` define explícit
 | Auditorias | Id, UsuarioId, Accion, Entidad, EntidadId, Descripcion, Fecha, FechaUtc, Resultado, SesionAuditoriaId |
 | SesionesAuditoria | Id, UsuarioId, RolesInicio, InicioUtc, CierreUtc, MotivoCierre |
 
-La cobertura es parcial: Familia, Patente, Presupuesto, OrdenTrabajo, Garantia, Vehiculo, Turno, EvidenciaTrabajo, Notificacion, InvitacionCliente y RepuestoModeloCompatible no están protegidas por este bloque. Tampoco lo están propiedades de las quince entidades que no figuran en la tabla. No se incluyen navegaciones.
+La cobertura es parcial: Familia, Patente, Presupuesto, OrdenTrabajo, Garantia, Vehiculo, Turno, EvidenciaTrabajo, Notificacion, InvitacionCliente, AutorregistroCliente y RepuestoModeloCompatible no están protegidas por este bloque. Tampoco lo están propiedades de las quince entidades que no figuran en la tabla. No se incluyen navegaciones.
 
 ## Representación versión 1
 
@@ -157,3 +157,12 @@ La migración `20261204231347_AuditoriaPorSesionYOperacion` requiere una transic
 `IntegridadService.TransicionarAuditoriaAsync` y el comando técnico `transicionar-auditoria` se validaron en SQL aislado y se ejecutaron sobre la base local autorizada el 05/12/2026 (27 migraciones, 15 conjuntos válidos). No repetirlos en una base ya transicionada. Exigen respaldo FULL con CHECKSUM verificado de la misma base, confirmación, ventana sin escrituras y contexto limpio. Verifican todos los conjuntos anteriores y Auditorias con su definición previa; rechazan sesiones/metadatos nuevos o una transición ya realizada. Bajo el bloqueo global, recalculan sólo Auditorias e inicializan el DVV de la tabla de sesiones vacía, verifican la nueva cobertura y confirman atómicamente. Un fallo revierte la transición; no se recurre a inicializar para ocultarlo.
 
 No iniciar la aplicación nueva entre migración y transición. El Down rechaza datos nuevos o DVV de sesiones; después de la transición no constituye una reversión válida. Consultar el [procedimiento de validación aislada](auditoria-sesiones.md) antes de cualquier autorización de ejecución. Los resultados SQL históricos anteriores no validan esta evolución.
+
+## AutorregistroCliente (fuera de DVH/DVV)
+
+Registro de ciclo de vida del autorregistro público (vencimiento, recordatorio, cierre), como `InvitacionCliente`: no concede identidad ni permisos. La limpieza revalida contra datos protegidos (Usuario, Persona, PersonaRol y relaciones) y sólo elimina Personas sin cuenta ni relaciones; manipular la tabla sólo adelanta o demora el cierre de una Persona pendiente, con auditoría (`AUTORREGISTRO_*`, sin tokens). La eliminación de Persona pasa por el coordinador DVH/DVV. Ampliar la cobertura exigiría un procedimiento de transición.
+
+## Cierre de órdenes y reintegros (15/12/2026)
+
+- Los reintegros de material son movimientos `TipoMovimientoStock.ReintegroOrdenTrabajo` (valor 3, cantidad positiva, con `OrdenTrabajoId` y desglose por lote de origen). Entran en `MovimientosStock`, ya cubierta por DVH/DVV; la restricción `CK_MovimientosStock_TipoDatos` se amplió para admitirlos. No se amplió la cobertura ni se recalculó ninguna línea base.
+- `CierresOrden`, `CierreOrdenItems`, `CierreOrdenMateriales` y la columna `Repuestos.Recuperable` **no** integran DVH/DVV (igual que OrdenesTrabajo y Presupuestos). La integridad de lo facturado y de los movimientos de stock sí se verificó (`IntegridadService.VerificarAsync`) al final de cada escenario SQL en base descartable.

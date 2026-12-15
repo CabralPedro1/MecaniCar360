@@ -1,31 +1,18 @@
-# BLOQUE 12 — Tests académicos
+# Pruebas de MecaniCar360
 
-> **Cierre de limpieza — 12/12/2026:** [acta verificada, hashes y alcance](LIMPIEZA-FINAL.md#cierre-verificado-de-limpieza--12122026). Campaña focalizada `bf3c59c872e8403189178d471c4363fc`: TRX inspeccionado, 6/6 aprobadas y únicas; estado guardado con código 0, claim 1, 28 migraciones y 15 conjuntos válidos. Antecedente `dfc0266…`: 67/71 aprobadas, cuatro fallas conservadas y luego corregidas; no se repitió esa campaña. Las 889 pruebas no SQL y builds limpios corresponden a la validación previa. Limpieza técnica lista para revisión de commit/PR; no equivale a aceptación general en navegador. No se abrió SQL en esta revisión.
+## Estado de validación vigente (15/12/2026, cambios sin commit)
 
+| Validación | Resultado |
+|---|---|
+| Compilación completa (`CierreB`, `-t:Rebuild`) | Sin errores ni advertencias |
+| Suite no SQL (`MecaniCar360.Tests`, excluidas las integraciones SQL con opt-in) | 932 aprobadas, 0 fallidas; incluye la comparación modelo/snapshot |
+| SQL sobre base descartable `MecaniCar360_Concurrency_<GUID>` (autorregistro, cierre de órdenes, ampliaciones, facturación y entrega) | 25 escenarios aprobados; DVH/DVV y claves foráneas verificados al finalizar cada uno; la base se eliminó |
+| Migraciones nuevas (Up/Down/Up en base descartable) | Aprobadas, con conservación de datos; el `Down` de `CierreOrdenYMaterialRecuperable` no es seguro tras usar las funciones nuevas |
+| Arnés de concurrencia con identidad restringida (28 escenarios) | No ejecutado |
+| `OnboardingSqlIntegrationTests` y `FacturacionCircuitoSqlIntegrationTests` | No ejecutados (requieren opt-in y base preparada) |
+| Recorridos en navegador y POST HTTP reales | No ejecutados |
 
-## Referencia vigente — 25/11/2026
-
-Código local revisado: `c10d0ee`, incluida la ampliación de auditoría. Resultado comunicado en la sesión del 24/11: **785 pruebas .NET sin SQL aprobadas, 0 fallidas y 0 omitidas**, build sin errores y 4 advertencias en `scripts/E2E.SafeCopy.cs`. No se ejecutaron pruebas, SQL ni navegador para esta revisión documental. Los recuentos de 26 CS8618 y 212/221/248 tests de octubre son históricos. Ver [advertencias](ADVERTENCIAS-1.0.md).
-
-La auditoría implementa filtros, páginas de 25 y detalle con AUDITORIA_VER; su aceptación de navegador y persistencia/rollback real de los nuevos eventos sigue pendiente. Playwright tiene seis casos rápidos, tres de circuito (incluidos dos negativos) y un visual omitido explícitamente; código presente no equivale a circuito aprobado. Ver [E2E](../tests/e2e/README.md). Los cierres SQL se atribuyen sólo a sus campañas/filtros, no acreditan los 28 casos originales completos ni cierran B1. Ninguna fila manual pasa a PASS por esta edición.
-
-
-> Alcance vigente — 11/12/2026: Google OAuth retirado definitivamente; no existe proveedor, controlador ni servicio de autenticación externa. Se mantienen los flujos locales. Migración 28 aplicada y verificada en la base local autorizada (ver LIMPIEZA-FINAL.md); las migraciones y evidencias históricas se conservan.
-
-
-## Antecedente de referencia — 27/10/2026
-
-Código inspeccionado: `master`, `8e17456`. Último resultado ejecutado registrado: **248 pruebas no SQL aprobadas, 0 fallos**, build sin errores y 26 CS8618 existentes; incluye 27 casos de `AutorizacionOperacionesP1Tests`. No se ejecutó de nuevo en esta actualización documental. La comparación modelo/snapshot forma parte de la suite; no prueba las migraciones aplicadas ni la integridad de una base.
-
-La suite actual combina comportamiento de componentes, filtros en memoria, metadatos/traducción EF sin conexión y comprobaciones estructurales. Los tests que leen fuentes no equivalen a operaciones HTTP/SQL completas. La aceptación está en [ACEPTACION-1.0.md](ACEPTACION-1.0.md).
-
-Ejecutar sólo el proyecto principal con `--filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests'` para la suite no SQL. Onboarding SQL es opt-in y escribe fixtures en la base habitual autorizada: no comparte el aislamiento del [harness de concurrencia](../tests/MecaniCar360.ConcurrencyTests/README.md). Sus 28 escenarios siguen sin ejecutar; preparación y ejecución necesitan autorización separada. B1 no acredita espera observada en SQL.
-
-## Antecedente histórico: bloque académico original
-
-Los checkpoints, herramientas de ejecución y resultados de las secciones numeradas siguientes corresponden al bloque original y a sus actualizaciones fechadas; no son el inventario ni el resultado completo vigente.
-
-> Referencia histórica del bloque original. Resultado historico del 15/10/2026: 221 pruebas no SQL aprobadas, 0 fallos; build 0 errores y 26 CS8618. Los recuentos originales siguientes no describen la suite completa actual. Ver [operación local](OPERACION-LOCAL-1.0.md), [advertencias](ADVERTENCIAS-1.0.md) y [aceptación pendiente](ACEPTACION-1.0.md). Ejecutar la suite actual con `--filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests'`; no ejecutar integración SQL implícitamente.
+Los resultados anteriores a esta fecha (campañas de octubre a diciembre de 2026) se conservan en el archivo de desarrollo y no describen la suite actual. Se distinguen siempre inspección estática, pruebas en memoria, SQL y navegador; la ausencia de una ejecución no se presenta como aprobación.
 
 ## 1. Objetivo y estrategia
 
@@ -231,11 +218,11 @@ Inventario de acciones POST de los módulos solicitados (los nombres corresponde
 | Módulo / operaciones | Validación, rechazo y conservación | Éxito / actualización |
 |---|---|---|
 | Turno: Crear | `ModelState`, errores del servicio y reconstrucción de opciones; conserva ViewModel | Redirección existente |
-| Turno: Confirmar, Cancelar, ClienteAusente, Reprogramar | Confirmación/ausencia mantienen TempData. **Corregido:** cancelación/reprogramación recuperan entrada y errores en detalle autorizado; horarios se vuelven a consultar y sólo se reseleccionan si siguen disponibles | GET de detalle; estado revalidado en servicio |
+| Turno: Cancelar, ClienteAusente, Reprogramar | Ausencia mantiene TempData. **Corregido:** cancelación/reprogramación recuperan entrada y errores en detalle autorizado; horarios se vuelven a consultar y sólo se reseleccionan si siguen disponibles | GET de detalle; estado revalidado en servicio |
 | Turno: CrearPropio, CancelarPropio | Contratos HTTP auxiliares, no confundirlos con los formularios HTML del portal | Respuestas HTTP existentes; sin conversión a MVC HTML |
 | Vehiculo: Crear, Editar, CambiarEstado | Alta/edición conservan modelo y catálogos; estado usa mensaje general | PRG existente |
 | IngresoVehiculo: Registrar | Conserva ViewModel y recarga información de pantalla; servicio revalida turno | PRG existente; no se modifica la atomicidad de ingreso/OT |
-| OrdenTrabajo: AsignarMecanico, TomarOrden, IniciarReparacion, Finalizar, Entregar, CambiarUrgencia, ActualizarObservaciones, ActualizarCostoDiagnostico | **Corregido:** Finalizar, ActualizarObservaciones y ActualizarCostoDiagnostico conservan entrada/errores y no invocan escritura con binding inválido; reconstruyen detalle autorizado. Las otras transiciones conservan mensajes/redirección | GET de detalle; ADMIN asigna, MECANICO toma; no se amplían permisos |
+| OrdenTrabajo: AsignarMecanico, TomarOrden, IniciarReparacion, Finalizar, Entregar, ActualizarObservaciones, ActualizarCostoDiagnostico | **Corregido:** Finalizar, ActualizarObservaciones y ActualizarCostoDiagnostico conservan entrada/errores y no invocan escritura con binding inválido; reconstruyen detalle autorizado. Las otras transiciones conservan mensajes/redirección | GET de detalle; ADMIN asigna, MECANICO toma; no se amplían permisos |
 | Diagnostico: Iniciar, Guardar | Corregido en segunda pasada: Guardar conserva descripción/ModelState y reutiliza un parcial con controles de acceso y estado | GET de OT tras éxito; error reconstruye formulario desde consulta autorizada de OT |
 | Presupuesto: Crear, AgregarItem, EliminarItem, EnviarAprobacion, Aprobar, Rechazar | Corregido en segunda pasada: recupera formulario autorizado, entrada y evidencias; ErrorOperacion es fallback si falta contexto o cambia el recurso/versión | PRG a Detalle/Propio; decide sólo propietario habilitado; versiones no se sustituyen al reintentar |
 | Stock: Crear, Editar, CambiarEstado | Alta/edición ya conservan modelo y opciones; cambio de estado no requiere borrador | PRG existente |
@@ -336,7 +323,7 @@ Implementaci?n en `StockService.Idempotencia.cs`, `StockService.Lotes.cs`, `Stoc
 
 Migraci?n generada `20261103234453_AgregarIdempotenciaMovimientosStock`: crea una tabla vac?a con PK de clave, ?ndice ?nico de movimiento, ?ndice de usuario y FKs sin cascada; no modifica datos hist?ricos. **No aplicada.** No iniciar la aplicaci?n para aplicarla: el arranque normal puede migrar/ejecutar seed. Su aplicaci?n futura requiere autorizaci?n y procedimiento controlado.
 
-La tabla t?cnica queda fuera de DVH/DVV conforme a la cobertura expl?cita de doce tablas en `integridad-dvh-dvv.md` y al alcance de `PLAN-CIERRE.md`. No se cambia el registro ni la l?nea base. Movimientos, lotes, repuestos y auditor?as conservan su protecci?n transaccional. Una alteraci?n directa de la nueva tabla no se detecta mediante DVH/DVV; la huella de solicitud no es un verificador de integridad de dicha tabla.
+La tabla t?cnica queda fuera de DVH/DVV conforme a la cobertura explícita de tablas descrita en `integridad-dvh-dvv.md`. No se cambia el registro ni la l?nea base. Movimientos, lotes, repuestos y auditor?as conservan su protecci?n transaccional. Una alteraci?n directa de la nueva tabla no se detecta mediante DVH/DVV; la huella de solicitud no es un verificador de integridad de dicha tabla.
 
 Pruebas sin SQL: `StockIdempotenciaTests` ejercita huellas (culturas, importes, par?metros y null), comparaci?n de actor/operaci?n/solicitud, rechazo de clave vac?a antes de transacci?n, conservaci?n y renovaci?n de claves de formulario y metadatos de modelo/migraci?n. No simulan una demostraci?n de bloqueo ni de rollback SQL.
 
@@ -494,3 +481,31 @@ Metadatos: tabla `dbo.Facturas`, columnas `Id` y `Estado`, ambas int NOT NULL. R
 La conexión inicial dentro del sandbox falló antes de consultar; la conexión Windows integrada fuera del sandbox permitió los SELECT autorizados, sin cambiar certificados, permisos ni configuración. No se realizaron escrituras SQL, pruebas SQL, migraciones, seeds ni recalculado DVH/DVV.
 
 Se reutilizan el build Debug sin errores/advertencias y las 893 pruebas no SQL del apartado anterior: no hubo cambios de código posteriores que requirieran repetirlos. La campaña focalizada de seis escenarios corresponde al cierre previo y NO verifica esta modificación de estados. Continúan pendientes la aceptación de navegador y la comprobación de cualquier instalación distinta de la inspeccionada. Los pendientes de datos descritos durante la implementación quedan resueltos sólo para el destino anterior; se conservan como antecedente.
+
+## Autorregistro, correos y estados de turno (14/12/2026)
+
+- **Autorregistro:** unidad no SQL (`AutorregistroCicloDeVidaTests`: opciones, plantilla, modelo, exclusión DVH) y 13 escenarios SQL (`AutorregistroSqlTests`) sobre una base descartable `MecaniCar360_Concurrency_<GUID>` ya eliminada: unicidad de correo consecutiva/equivalente/concurrente, cuenta activa, recordatorio único y su falla, activación, DNI duplicado, vencimiento aunque se abra el enlace, nuevo registro tras la limpieza, conservación de clientes del taller y de Personas con relaciones, activación contra limpieza. Resultado: 13 PASS; al final de cada caso DVH/DVV y claves foráneas válidos. Un nuevo registro posterior a las 48 h pero anterior a la limpieza recibe respuesta neutra y no crea Persona ni correo.
+- **Turnos:** `EstadoTurno` = Confirmado(1), Finalizado(2), Cancelado(3), ClienteAusente(4); el valor 0 (Pendiente) fue retirado del modelo funcional sin migración (columna int). Se retiró la acción de confirmación manual (`TurnoService.ConfirmarAsync`, `TurnoController.Confirmar`, botón y caso SQL asociados). La patente `TURNO_CONFIRMAR` permanece en el seed sin acción asociada, pendiente de decisión. Un registro histórico con valor 0 se presenta como «Estado histórico retirado». Verificación: `TurnoEstadosTests` y suite no SQL (915 PASS).
+- **Correos:** las plantillas se verifican con transporte simulado; las vistas previas HTML con datos ficticios se conservan en el archivo de desarrollo.
+
+## Estados de la orden, ampliaciones y cierre (15/12/2026)
+
+- **Sin SQL (PASS):** `EstadoOrdenStateTests` (matriz 8×8 definitiva y capacidades `AdmiteCierre`/`AdmiteAmpliacion`/`AdmiteSalidaStock`), `CierreOrdenAutorizacionTests` (patente `ORDEN_CERRAR` en GET/POST, antiforgery, modelo sin campos sensibles, estados que admiten cierre), `PresupuestoPresentacionTests` (decisión de ampliaciones) y la comparación modelo/snapshot con la migración `CierreOrdenYMaterialRecuperable`.
+- **SQL sobre base descartable preparada con ConcurrencySetup (PASS, DVH/DVV y claves foráneas verificados al final de cada escenario)** — `CierreOrdenSqlTests`: rechazo inicial con consumibles utilizados y material recuperable; ampliación pendiente/rechazada/aprobada/sucesiva/reducida con conservación de la última versión aprobada y sin consumo duplicado; cierre desde Pendiente, Diagnóstico, EsperandoAprobación, Aprobado y EnReparación (registro de cierre, historial, auditoría, reintegros, facturación, pagos parciales, rechazo de sobrepago, entrega, sin garantía); cierre sin respuesta del cliente; cierre por imposibilidad técnica tras rechazo de ampliación; autorización (CLIENTE y MECANICO rechazados, CAJA y ADMIN permitidos) y validaciones sin persistencia; alta de `ORDEN_CERRAR` en bases ya sembradas.
+- **Migración:** Up/Down/Up verificada en base descartable con conservación de un repuesto existente (`Recuperable` = 0). El `Down` no puede revertir la restricción si ya existen movimientos de reintegro, y elimina las tablas de cierre.
+- **No ejecutado:** el arnés de concurrencia con identidad restringida (`SqlConcurrencyTests`); la integración SQL de `Onboarding` y `FacturacionCircuito`; navegador/responsive de las vistas nuevas (`Cerrar.cshtml`, botones de `Detalle.cshtml`).
+
+### 16/12/2026 — Coherencia de materiales, reducciones y auditoría
+
+- **Materiales:** la clasificación `Recuperable` es informativa. Al cerrar, el usuario declara por repuesto la cantidad utilizada o que permanece instalada (se factura y no se reintegra); el resto se reintegra con `ReintegroOrdenTrabajo`. Ya no hay reintegro automático por ser recuperable ni exención de cobro; el rechazo inicial no reintegra y factura el material entregado a la orden y no devuelto, junto al diagnóstico.
+- **Reducciones:** con la reparación en curso (`EnReparacion`) una versión que reduce material ya descontado se rechaza al aprobarla (no se presume devolución); en `Aprobado` sí se reintegra lo quitado.
+- **Auditoría:** la prueba de códigos emitidos extrae ahora todos los literales del primer argumento de cada `RegistrarOperacion/Onboarding/SesionAsync` (con paréntesis y ternarios anidados). Total detectado: 101, todos en el catálogo.
+- **Resultados:** build 0 advertencias; suite sin SQL 932 PASS; SQL en base descartable `MecaniCar360_Concurrency_<GUID>` (creada y eliminada): `AutorregistroSqlTests` + `CierreOrdenSqlTests` 24/24 PASS, DVH/DVV y FKs verificados en cada caso. NO EJECUTADO: arnés de identidad restringida, `OnboardingSqlIntegrationTests`/`FacturacionCircuitoSqlIntegrationTests` (requieren `MC360_INTEGRATION_12C1`/`MC360_CIRCUITO*` y su propia base preparada), navegador.
+- **Migración `CierreOrdenYMaterialRecuperable`:** el `Down` **no es seguro tras usar las funcionalidades**: borra las tablas de cierre y falla si existen movimientos de reintegro (no se eliminan movimientos históricos para forzarlo). Procedimiento soportado: `Up` (aditivo, `Recuperable` = 0); revertir sólo sobre bases sin uso, o restaurar un respaldo previo.
+
+### 15/12/2026 — Cierre administrativo de órdenes rechazadas y alcance durante la reparación
+
+- **Estado:** `Rechazado`→`Finalizado` (`AdmiteCierre`) con `CierreOrden` (resultado `PresupuestoInicialRechazado`); `Rechazado`→`Entregado` se conserva sólo para órdenes anteriores. `FacturaService` rechaza facturar una orden `Rechazado` sin cierre.
+- **Sin SQL (PASS, 932):** matriz de transiciones y capacidades actualizada (`EstadoOrdenStateTests`) y `CierreOrdenAutorizacionTests` (Rechazado admite cierre).
+- **SQL en base descartable (PASS 25/25, DVH/DVV y FKs verificados por caso):** `RechazoInicial_ExigeCierreAdministrativo_...` (sin materiales; consumible parcial + recuperable devuelto; ADMIN con todo utilizado/instalado; no se factura sin cierre; actores no autorizados; excedente; cierre único sin reintegros duplicados; facturación, pago y entrega) y `EnReparacion_SoloAmpliaciones_...` (modificación libre antes de iniciar; con reparación iniciada no se quitan trabajos ni materiales; ampliación válida; el rechazo conserva el alcance). Se adaptó `Ampliaciones_...` (la reducción durante la reparación ahora no se envía).
+- **NO EJECUTADO:** arnés de identidad restringida, `OnboardingSql`/`FacturacionCircuitoSql` (opt-in propio), navegador y POST HTTP reales.

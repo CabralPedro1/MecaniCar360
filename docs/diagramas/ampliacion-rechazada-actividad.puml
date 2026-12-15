@@ -1,0 +1,24 @@
+@startuml ampliacion-rechazada-actividad
+!include estilo.puml
+title Ampliación del presupuesto — rechazo
+start
+:Mecánico agrega ítems al presupuesto aprobado\ny envía la ampliación (versión N+1);
+:La orden conserva su estado (Aprobado / EnReparación);
+note right: Trabajos autorizados continúan.\nNo se finaliza ni se factura con la ampliación pendiente.
+:Cliente decide;
+if (¿Aprueba?) then (sí)
+  :Stock: se consume sólo la diferencia\n(o se reintegra lo que la versión quita);
+  :Versión N+1 = alcance vigente;
+else (no, con motivo)
+  :Versión N+1 = Rechazada (historial conservado);
+  :Presupuesto sigue Aprobado;
+  :Borrador vuelve a los ítems de la última versión aprobada;
+  :Sin cambios de stock; la orden NO pasa a Rechazado;
+endif
+if (¿Puede completarse con seguridad el alcance aprobado?) then (sí)
+  :Finalizar y facturar la última versión aprobada;
+else (no)
+  :Cierre / cancelación (ORDEN_CERRAR)\nmotivo: ampliación rechazada sin continuidad;
+endif
+stop
+@enduml

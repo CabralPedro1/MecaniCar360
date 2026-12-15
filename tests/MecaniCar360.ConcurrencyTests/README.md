@@ -597,3 +597,7 @@ Validación SIN SQL de esta preparación: builds de ambos proyectos con 0 errore
 0 advertencias; 714 pruebas del proyecto principal y 31 pruebas puras del harness
 (15 de metadatos/aislamiento y 16 SnapshotJson), todas aprobadas, sin omitidas.
 Los 24 escenarios SQL y los modos de migración/reversión están **NO EJECUTADOS**.
+
+## Autorregistro (13 casos SQL, ejecutados 14/12/2026)
+
+`AutorregistroSqlTests` usa `AutorregistroSqlEnvironment` (variables `MC360_AUTOREG_EXECUTE=1` y `MC360_AUTOREG_CONNECTION`). Sólo acepta la instancia local y bases `MecaniCar360_Concurrency_<GUID>` preparadas con `ConcurrencySetup`; cada caso termina verificando DVH/DVV y claves foráneas. Corre con la identidad del preparador (no con la identidad restringida del arnés de concurrencia). Resultado: 13/13 PASS. La base se comparte entre casos: las aserciones son por Persona.

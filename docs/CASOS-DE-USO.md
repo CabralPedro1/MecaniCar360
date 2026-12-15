@@ -22,9 +22,9 @@ Se identificaron **65 casos de uso: 61 de aplicación y 4 de operación técnica
 
 Se contrastaron documentación de `docs/`, controladores, servicios, modelos/DTO/ViewModels/enums, vistas/partials, recursos locales, permisos/seed, pruebas, scripts y herramientas. Las referencias de cada ficha indican símbolos o familias de vistas existentes, no una enumeración de todas las líneas internas.
 
-**No se encontró en el repositorio una especificación original completa de requerimientos funcionales con IDs RF ni un catálogo original de CU.** Por eso no se inventan códigos RF ni se afirma cobertura contractual completa. Los códigos AC/AD/CO/ST/CL/PV proceden de [ACEPTACION-1.0.md](ACEPTACION-1.0.md): son referencias de aceptación, **no IDs de requerimientos originales**. El vínculo RF original de todas las fichas queda “no localizado”; se aporta trazabilidad sustituta explícita hacia esas fuentes. `T07` es la referencia conservada en la documentación de backup, no una numeración RF extrapolada.
+**No se encontró en el repositorio una especificación original completa de requerimientos funcionales con IDs RF ni un catálogo original de CU.** Por eso no se inventan códigos RF ni se afirma cobertura contractual completa. Los códigos de aceptación AC/AD/CO/ST/CL/PV pertenecen a una matriz de aceptación externa a este repositorio. El vínculo RF original de todas las fichas queda “no localizado”; se aporta trazabilidad sustituta explícita hacia esas fuentes. `T07` es la referencia conservada en la documentación de backup, no una numeración RF extrapolada.
 
-Fuentes de contexto: [PLAN-CIERRE.md](PLAN-CIERRE.md), [OPERACION-LOCAL-1.0.md](OPERACION-LOCAL-1.0.md), [seguridad-autorizacion.md](seguridad-autorizacion.md), [testing.md](testing.md), [backup-restore.md](backup-restore.md), [integridad-dvh-dvv.md](integridad-dvh-dvv.md), [VALIDACION-12C1.md](../tests/MecaniCar360.Tests/VALIDACION-12C1.md) y [README del harness](../tests/MecaniCar360.ConcurrencyTests/README.md).
+Fuentes de contexto: [OPERACION-LOCAL-1.0.md](OPERACION-LOCAL-1.0.md), [seguridad-autorizacion.md](seguridad-autorizacion.md), [testing.md](testing.md), [backup-restore.md](backup-restore.md), [integridad-dvh-dvv.md](integridad-dvh-dvv.md), [VALIDACION-12C1.md](../tests/MecaniCar360.Tests/VALIDACION-12C1.md) y [README del harness](../tests/MecaniCar360.ConcurrencyTests/README.md).
 
 ### Estados y evidencia
 
@@ -66,7 +66,7 @@ Proveedor es una entidad comercial, **no** un actor con portal implementado. No 
 - `UsuarioService.PuedeAdministrarPersonaAsync` limita CAJA a clientes exclusivos; el alta interna no está abierta a CAJA.
 - Asignación/quita de roles requiere ROL_MODIFICAR; no se encontró esa familia asignada por defecto a CAJA.
 - Regla definitiva: CAJA recibe y genera OT; MECANICO toma OT disponible sin asignar; solo ADMIN efectivo asigna directamente. El servicio exige rol ADMIN activo ademas de la patente, antes y dentro de la transaccion. No se consulto ni cambio SQL.
-- Urgencia/observaciones/costo de diagnóstico requieren ORDEN_MODIFICAR y ADMIN o mecánico asignado en servicio: CU-035 no se atribuye a CAJA.
+- Observaciones/costo de diagnóstico requieren ORDEN_MODIFICAR y ADMIN o mecánico asignado en servicio: CU-035 no se atribuye a CAJA.
 - Las asignaciones efectivas de la base actual no fueron consultadas. No se proponen ni aplican ampliaciones de permisos.
 
 ## 3. Catálogo numerado
@@ -101,7 +101,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 | CU-024 | Consultar vehículos e historial autorizado | Vehículos y catálogos | I |
 | CU-025 | Consultar agenda y turnos | Turnos | I |
 | CU-026 | Reservar turno | Turnos | I |
-| CU-027 | Confirmar turno | Turnos | I |
+| CU-027 | Confirmar turno (RETIRADO: el turno nace Confirmado) | Turnos | — |
 | CU-028 | Cancelar turno | Turnos | I |
 | CU-029 | Reprogramar turno | Turnos | I |
 | CU-030 | Registrar ausencia del cliente | Turnos | I |
@@ -140,6 +140,8 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 | CU-063 | Restaurar base y evidencias | Operación técnica | I |
 | CU-064 | Verificar integridad DVH/DVV | Operación técnica | I |
 | CU-065 | Inicializar línea base de integridad autorizada | Operación técnica | I |
+| CU-066 | Ampliar el presupuesto de una orden con alcance aprobado | Presupuestos y reparación | I |
+| CU-067 | Cerrar administrativamente o cancelar una orden de trabajo | Recepción y órdenes | I |
 
 ## 4. Descripción de los casos
 
@@ -207,6 +209,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Flujo principal:** Enviar correo; recibir respuesta neutra; si es elegible, recibir enlace para CU-007.
 - **Alternativas relevantes:** Correo existente: no duplicar cuenta, orientación verificada cuando corresponde; límite o fallo operativo: tratamiento seguro sin enumeración.
 - **Postcondiciones:** Solicitud elegible deja invitación emitida, todavía sin activar cuenta.
+- **Ciclo de vida (autorregistro):** la Persona nueva queda con un `AutorregistroCliente` (un pendiente por correo normalizado, índice único filtrado). A las 24 h se envía un único recordatorio con enlace nuevo; a las 48 h el plazo definitivo vence y `AutorregistroMantenimientoWorker` elimina la Persona sólo si nunca se activó, no tiene cuenta ni relaciones; en otro caso cierra el autorregistro como conservado. Reenvíos, aperturas del enlace y activaciones fallidas no reinician el plazo. Un correo con cuenta activa no genera nuevo autorregistro; un reintento tras 48 h sin limpieza recibe respuesta neutra. Eventos `AUTORREGISTRO_*` sin tokens. Parámetros: `Autorregistro:*`.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CL01.
 - **Implementación:** RegistroClienteController.Index/Orientacion; RegistroClienteService, InvitacionClienteService, EmailService.
 - **Vistas/interfaz:** RegistroCliente/Index; RegistroCliente/Solicitada; RegistroCliente/Orientacion.
@@ -231,7 +234,7 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Objetivo:** Crear el acceso local verificando la titularidad del correo.
 - **Precondiciones:** Invitación vigente y no consumida; datos requeridos disponibles.
 - **Flujo principal:** Abrir enlace con fragmento; validar sin consumir; completar formulario; confirmar POST; consumir invitación y crear acceso.
-- **Alternativas relevantes:** Token vencido/usado/alterado, DNI/correo conflictivo o datos inválidos: no activar; invitación sobre Persona existente la conserva.
+- **Alternativas relevantes:** Token vencido/usado/alterado, autorregistro vencido, DNI/correo conflictivo (el DNI se valida sólo en la activación) o datos inválidos: no activar; invitación sobre Persona existente la conserva.
 - **Postcondiciones:** Usuario asociado a la Persona correcta, acceso habilitado si cumple requisitos y token consumido una vez.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CL01.
 - **Implementación:** ActivacionClienteController.Index/Completada; InvitacionClienteService; RegistroCompletoClienteService.
@@ -473,18 +476,9 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Vistas/interfaz:** Turno/Crear; PortalCliente/NuevoTurno; Turno/_HorariosScript.
 - **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
 
-#### CU-027 — Confirmar turno histórico pendiente
+#### CU-027 — Confirmar turno (RETIRADO)
 
-- **Actor principal:** CAJA, ADMIN. **Secundarios:** —.
-- **Objetivo:** Confirmar una reserva histórica Pendiente; no es un paso requerido para reservas nuevas.
-- **Precondiciones:** Patente y turno en estado permitido.
-- **Flujo principal:** Seleccionar turno; validar estado vigente bajo protección; confirmar.
-- **Alternativas relevantes:** Estado incompatible: rechazo sin historial/auditoría de éxito.
-- **Postcondiciones:** Turno confirmado con registros asociados.
-- **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CO02.
-- **Implementación:** TurnoController.Confirmar; TurnoService.ConfirmarAsync.
-- **Vistas/interfaz:** Turno/Detalle; Turno/_Lista.
-- **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
+- **Estado:** retirado. Los turnos nacen Confirmado; el estado Pendiente no existe en el modelo funcional (estados: Confirmado, Finalizado, Cancelado, ClienteAusente). Se retiraron `TurnoController.Confirmar` y `TurnoService.ConfirmarAsync`; se conserva el número para no renumerar las fichas.
 
 #### CU-028 — Cancelar turno
 
@@ -584,11 +578,11 @@ Convenciones de referencias: `XController.Accion` se encuentra en `Controllers/X
 - **Actor principal:** ADMIN, MECANICO. **Secundarios:** —.
 - **Objetivo:** Mantener datos operativos editables sin alterar indebidamente el ciclo.
 - **Precondiciones:** Patente, asignación y estado exigidos para cada campo.
-- **Flujo principal:** Abrir OT; modificar urgencia, observaciones o costo de diagnóstico mediante la acción autorizada.
+- **Flujo principal:** Abrir OT; modificar observaciones o costo de diagnóstico mediante la acción autorizada.
 - **Alternativas relevantes:** Campo/estado/actor no permitido o importe inválido: rechazo.
 - **Postcondiciones:** Datos admitidos actualizados y trazables; cada acción mantiene su autorización propia.
 - **Requerimiento relacionado:** RF original no localizado; referencia de alcance/aceptación: CO06, CO12.
-- **Implementación:** OrdenTrabajoController.CambiarUrgencia/ActualizarObservaciones/ActualizarCostoDiagnostico; OrdenTrabajoService.
+- **Implementación:** OrdenTrabajoController.ActualizarObservaciones/ActualizarCostoDiagnostico; OrdenTrabajoService.
 - **Vistas/interfaz:** OrdenTrabajo/Detalle.
 - **Estado:** implementado sin validación completa (I). Inspección estática; alcance de pruebas y aceptación pendiente en sección 6.
 
@@ -1049,9 +1043,9 @@ Todas las rutas/servicios citados son evidencia de implementación, no de ejecuc
 | Onboarding SQL | `OnboardingSqlIntegrationTests`, documento VALIDACION-12C1 | No se ejecutó aquí; no extrapolar evidencia histórica a todos los CU actuales |
 | Concurrencia | 28 escenarios en `tests/MecaniCar360.ConcurrencyTests` | Ninguno ejecutado; B1 sigue limitado a coordinación, no observación de bloqueo efectivo |
 | CU-062–065 | Scripts, herramienta y procedimientos documentados | Backup/restore/inicialización/VERIFYONLY actuales no ejecutados en este relevamiento |
-| Resto del CORE y administración | Matriz ACEPTACION y código relacionado | Falta acta vigente de ejecución completa por perfil; no se deduce ausencia total de pruebas históricas |
+| Resto del CORE y administración | Matriz de aceptación externa y código relacionado | Falta acta vigente de ejecución completa por perfil; no se deduce ausencia total de pruebas históricas |
 
-Para cerrar la validación, usar los IDs de ACEPTACION existentes y añadir CU a cada evidencia: fecha, commit, entorno, actor, pasos, resultado y referencias sanitizadas. No repetir pruebas sólo para elevar el conteo. No ejecutar operaciones mutantes ni herramientas técnicas sin autorización; preservar `TEST_CIERRE10_A123`.
+Para cerrar la validación, usar los IDs de la matriz de aceptación y añadir CU a cada evidencia: fecha, commit, entorno, actor, pasos, resultado y referencias sanitizadas. No repetir pruebas sólo para elevar el conteo. No ejecutar operaciones mutantes ni herramientas técnicas sin autorización; preservar `TEST_CIERRE10_A123`.
 
 ## 7. Duplicaciones resueltas y elementos fuera del recuento
 
@@ -1071,7 +1065,7 @@ Para cerrar la validación, usar los IDs de ACEPTACION existentes y añadir CU a
 | Emisión automática de notificaciones, auditoría y verificadores | Efectos internos. Bandeja, consulta de auditoría y herramienta explícita de integridad sí son objetivos |
 | Home/Index, Home/Error, AccesoDenegado y páginas NoDisponible | Navegación/información/alternativas; no nuevos objetivos funcionales |
 | `DominioVehicularService.TransferirVehiculoAsync` y `FinalizarTitularidadAsync` | Se encontraron métodos, pero no invocaciones desde controladores/vistas u otro recorrido del actor en la búsqueda de símbolos. Capacidad de backend sin exposición identificada; no contar transferencia/baja de titularidad como CU utilizable |
-| `EstadoReclamoGarantia` | Un enum no demuestra flujo de reclamo. No se encontró recorrido de gestión de reclamos; no se inventa ni se agrega como requisito pendiente |
+| Reclamos de garantía | No existen: el enum `EstadoReclamoGarantia` fue retirado y no hay entidad ni recorrido. El sistema gestiona garantías (alta al entregar, consulta de vigencia y anulación manual), no reclamos; no se incorpora como requisito pendiente |
 | Harness, seeds, migraciones, bootstrap, arranque automático | Infraestructura de instalación/prueba y pasos internos; no objetivos web de negocio |
 | Contratos/DTO, model binding, DI, reflexión y EF | No se declaran obsoletos por no tener referencias directas. Se revisan como soporte del recorrido, no se cuentan como CU |
 
@@ -1079,7 +1073,7 @@ Para cerrar la validación, usar los IDs de ACEPTACION existentes y añadir CU a
 
 1. **CU originalmente documentados pero no implementados:** no hay un catálogo original disponible que permita producir una lista nominal fiable. Se registran **0 faltantes confirmados respecto de una fuente original**, no “cobertura original del 100 %”.
 2. **Funciones implementadas ausentes de la documentación original:** no puede demostrarse esa ausencia sin el documento original. Onboarding mixto, enlaces de contraseña, evidencias, notificaciones, herramientas de backup/integridad y portal sí tienen soporte actual; su trazabilidad RF original queda pendiente, como la de los demás CU.
-3. **Capacidades sin recorrido público identificado:** transferencia/finalización de titularidad y el enum de reclamos se documentan como evidencia limitada, fuera del total. No son automáticamente funcionalidades obligatorias pendientes.
+3. **Capacidades sin recorrido público identificado:** transferencia/finalización de titularidad se documenta como evidencia limitada (los reclamos de garantía no existen en el sistema), fuera del total. No son automáticamente funcionalidades obligatorias pendientes.
 4. **Responsabilidades aclaradas:** CAJA recibe y genera OT; MECANICO toma OT disponible sin asignar; ADMIN efectivo asigna directamente. La correccion P1 agrega la comprobacion explicita del perfil en el servicio, sin ampliar patentes. La aceptacion SQL y en navegador sigue pendiente.
 5. Para completar la comparación académica basta aportar la especificación original y mapear sus RF a estos IDs. Mantener los CU estables; no multiplicarlos para coincidir con cantidad de pantallas.
 
@@ -1211,3 +1205,11 @@ note right of Pagada
 end note
 @enduml
 ```
+
+## Ampliaciones, cierre y cancelación de órdenes — 15/12/2026
+
+Se documentan como **extensión de CU-038, CU-040 y CU-041**. Para la documentación académica reciben identificadores propios, sin renumerar los existentes: **CU-066** (ampliación del presupuesto) y **CU-067** (cierre o cancelación de la orden):
+
+- **CU-038/CU-040 (ampliación):** con una versión aprobada, un nuevo envío es una *ampliación*: la orden conserva su estado, los trabajos autorizados continúan, los adicionales requieren aprobación y la orden no puede finalizarse ni facturarse mientras la ampliación esté pendiente. Aprobada, pasa a ser el alcance vigente (el stock sólo descuenta la diferencia). Antes de iniciar la reparación una nueva versión puede quitar o reducir conceptos; iniciada, sólo admite agregar y ampliar: lo previamente autorizado no puede quitarse ni reducirse (para reducir se cancela declarando lo realizado). Rechazada, se conserva la última versión aprobada, la orden **no** pasa a `Rechazado` y el borrador vuelve a ese alcance. Sólo el rechazo del presupuesto inicial lleva la orden a `Rechazado`.
+- **CU-041 (cierre anticipado):** ADMIN y CAJA (patente `ORDEN_CERRAR`) pueden cerrar una orden sin reparación o cancelar una reparación desde Pendiente, Diagnóstico, EsperandoAprobación, Aprobado, EnReparación o Rechazado (cierre administrativo), indicando motivo obligatorio y las cantidades de trabajo realizado y material utilizado. La orden pasa a `Finalizado` (cierre técnico, sin `FechaFin` ni garantía) y queda el registro de cierre. CAJA sigue sin asignar mecánicos.
+- **Facturación:** orden cerrada → diagnóstico realizado (si tiene costo) + trabajos realizados + material declarado como utilizado o instalado (cualquiera sea su clasificación); presupuesto inicial rechazado → no se factura hasta cerrar la orden; luego, diagnóstico + material declarado como utilizado o instalado (lo devuelto se reintegra y no se cobra). Sin conceptos a cobrar, la factura resuelve en 0 y queda saldada. Pagos parciales, prevención de sobrepago y entrega con factura saldada no cambian.

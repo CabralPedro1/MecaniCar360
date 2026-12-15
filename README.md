@@ -1,6 +1,6 @@
 # MecaniCar360
 
-> Revisión documental: 25/11/2026, código local `c10d0ee`. No se ejecutaron pruebas ni se consultó SQL en esta revisión. Último resultado comunicado en la sesión de auditoría del 24/11: 785 pruebas .NET sin SQL aprobadas, 0 fallidas/omitidas; build sin errores y 4 advertencias en `scripts/E2E.SafeCopy.cs`. No equivale a aceptación integral. Ver [estado vigente](docs/PLAN-CIERRE.md#estado-vigente).
+> **Estado de validación (15/12/2026, cambios sin commit):** compilación sin errores ni advertencias; 932 pruebas no SQL aprobadas (incluye la comparación modelo/snapshot); 25 escenarios SQL aprobados sobre una base descartable, con verificación de DVH/DVV y claves foráneas. No ejecutados: el arnés de concurrencia con identidad restringida, las integraciones `OnboardingSql` y `FacturacionCircuitoSql`, los recorridos en navegador y los POST HTTP reales. Detalle en [testing](docs/testing.md).
 
 Proyecto académico de Ingeniería en Sistemas para la gestión de un taller mecánico. MecaniCar360 integra la atención al cliente, el trabajo técnico, los repuestos y el circuito administrativo en una aplicación web local.
 
@@ -9,7 +9,7 @@ Su objetivo es centralizar información que suele quedar dispersa entre reservas
 ## Funcionalidades
 
 - **Clientes y acceso:** alta presencial, autorregistro por correo, invitaciones, autenticación local y enlaces seguros de contraseña. Google OAuth fue retirado definitivamente; ADMIN inicial se activa por correo sin contraseña predeterminada.
-- **Vehículos y turnos:** marcas/modelos de catálogo o excepciones manuales por vehículo; titularidad, agenda y reservas automáticamente Confirmadas. Cupos diarios y por horario, excepciones por fecha, cancelación, reprogramación y ausencias automáticas. La confirmación manual queda para pendientes históricos.
+- **Vehículos y turnos:** marcas/modelos de catálogo o excepciones manuales por vehículo; titularidad, agenda y reservas automáticamente Confirmadas. Cupos diarios y por horario, excepciones por fecha, cancelación, reprogramación y ausencias automáticas. Estados de turno: Confirmado (inicial), Finalizado (recepcionado), Cancelado y ClienteAusente; no existe un estado Pendiente ni confirmación manual.
 - **Taller:** recepción, generación de órdenes de trabajo (OT), toma/asignación, diagnóstico e historial, evidencias, presupuestos versionados, aprobación/rechazo, reparación, semaforización informativa y entrega.
 - **Stock:** repuestos, proveedores, precios de compra, lotes, ingresos, salidas, ajustes y movimientos. El alta de repuesto no genera existencias iniciales. ADMIN mantiene los catálogos y las compatibilidades informativas por modelo; se admiten presupuestos manuales y mixtos.
 - **Administración y postventa:** facturas, pagos parciales/totales, garantías, calificaciones, notificaciones, auditoría, indicadores y reportes PDF. Los pagos son registros académicos, no una pasarela bancaria.
@@ -38,7 +38,7 @@ La autorizacion se valida en servidor mediante patentes efectivas, estado de cue
 - Cookies de autenticación, BCrypt.Net-Next 4.0.3, correo SMTP; Sin proveedor OAuth ni identidades externas en el modelo vigente.
 - PDFsharp 6.2.4 para reportes; xUnit 2.9.2 para pruebas.
 
-Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. Los cuatro patrones seleccionados para el requisito académico son Strategy, State, Composite y Observer. State tiene alcance acotado: las reglas completas de transición permanecen en los servicios de negocio. Template Method aparece en el transporte de correo, pero no se contabiliza entre los cuatro. Facade, Memento y el Observer de notificaciones sin consumidor se retiraron; el Observer de correo funcional se conserva. No se requiere implementar Singleton GoF ni se alteraron los ciclos de vida de DI. Ver [patrones y defensa académica](docs/PATRONES-Y-DEFENSA.md).
+Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. Los cuatro patrones seleccionados para el requisito académico son Strategy, State, Composite y Observer. State modela los ocho estados de la orden de trabajo (`IEstadoOrden`, `EstadoOrdenBase` y un estado concreto por valor): cada estado define sus transiciones y capacidades, y los servicios conservan la autorización y las reglas económicas. Template Method aparece en el transporte de correo, pero no se contabiliza entre los cuatro. Facade, Memento y el Observer de notificaciones sin consumidor se retiraron; el Observer de correo funcional se conserva. No se requiere implementar Singleton GoF ni se alteraron los ciclos de vida de DI.
 
 ```text
 Controllers/  Services/  Models/     # HTTP, negocio y modelos/DTO/ViewModels
@@ -48,7 +48,7 @@ Patterns/                          # Patrones de diseño
 Views/        wwwroot/              # Razor y recursos locales
 tests/                             # Suite principal y harness SQL aislado
 scripts/      tools/Integridad/     # Backup, restore e integridad
-docs/                              # Operación, aceptación y trazabilidad
+docs/                              # Operación, seguridad, integridad, pruebas y casos de uso
 ```
 
 ## Requisitos y ejecución local
@@ -71,7 +71,7 @@ El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del
 
 ### Preparación de base de datos
 
-El repositorio conserva **28 migraciones**, sus metadatos y el ModelSnapshot. La presencia en el repositorio no demuestra cuáles se aplicaron en una instalación. No deben eliminarse ni consolidarse para instalar el sistema.
+El repositorio conserva **31 migraciones**, sus metadatos y el ModelSnapshot. La presencia en el repositorio no demuestra cuáles se aplicaron en una instalación. No deben eliminarse ni consolidarse para instalar el sistema.
 
 Una instalación nueva requiere un procedimiento separado y autorizado: confirmar destino, aplicar las migraciones existentes mediante EF fuera del arranque web, preparar backup verificado e inicializar la línea base sobre las tablas preparadas antes del primer seed; luego ejecutar bootstrap normal y verificar integridad. Consultar la secuencia y condiciones exactas en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
 
@@ -84,7 +84,7 @@ Los datos de cualquier instalación existente deben preservarse. Las menciones h
 Desde la raíz, ejecutar la suite principal excluyendo expresamente la integración SQL:
 
 ```powershell
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests' -v:q
 git diff --check
 ```
 
@@ -95,7 +95,7 @@ La suite combina validaciones unitarias, contratos, marcado, HTTP en memoria y m
 
 ## Estado de la versión 1.0
 
-El flujo principal y los módulos tienen implementación identificada. El catálogo documenta **65 casos de uso: 61 de aplicación y 4 técnicos**, no 65 casos validados integralmente. Continúa pendiente la aceptación funcional completa por perfiles y la comprobación visual en navegador.
+El flujo principal y los módulos tienen implementación identificada. El catálogo documenta **65 casos de uso: 61 de aplicación y 4 técnicos**, no 65 casos validados integralmente. Continúan pendientes la aceptación funcional completa por perfiles y la comprobación visual en navegador.
 
 Los resultados SQL se registran por campaña y filtro en el [README del harness](tests/MecaniCar360.ConcurrencyTests/README.md). No extrapolar cierres parciales a los 28 escenarios originales ni repetir campañas con claim consumido. B1 permanece como limitación: las barreras coordinan llamadas, pero no acreditan observación de espera efectiva en SQL Server. El antecedente de advertencias y su actualización se explican en [ADVERTENCIAS-1.0.md](docs/ADVERTENCIAS-1.0.md).
 
@@ -106,9 +106,7 @@ Las dos discrepancias P1 de asignacion y decision de presupuestos estan corregid
 | Documento | Contenido |
 |---|---|
 | [Casos de uso](docs/CASOS-DE-USO.md) | Catálogo, actores, implementación y trazabilidad |
-| [Aceptación 1.0](docs/ACEPTACION-1.0.md) | Recorridos por perfil, resultados y pruebas manuales pendientes |
 | [Operación local](docs/OPERACION-LOCAL-1.0.md) | Configuración, arranque y diagnóstico |
-| [Plan de cierre](docs/PLAN-CIERRE.md) | Tareas y criterios de aceptación de la entrega |
 | [Seguridad y autorización](docs/seguridad-autorizacion.md) | Patentes, restricciones y evidencia disponible |
 
 Los documentos distinguen inspección estática, pruebas automatizadas y ejecución real. Una compilación correcta no certifica por sí sola el circuito completo, los servicios externos ni el diseño responsive.
@@ -129,5 +127,3 @@ Antes de solicitar revisión: inspeccionar el diff y archivos nuevos, comprobar 
 Un colaborador distinto del autor revisa y aprueba; resolver observaciones antes de integrar. Propuesta de protección de `master`: exigir PR, aprobación cruzada, resolución de conversaciones y checks disponibles; impedir force-push y borrado. **No se verificó ni configuró esa protección en GitHub**: un administrador del repositorio debe confirmarla. No suponer que existen checks CI por haber ejecutado pruebas localmente.
 
 Pruebas de navegador y su despliegue independiente: [E2E](tests/e2e/README.md). La aceptación manual sigue en su matriz; pruebas visuales sin referencias aprobadas no se consideran PASS.
-
-Informe de la revisión integral y propuestas pendientes: [Limpieza final](docs/LIMPIEZA-FINAL.md).
