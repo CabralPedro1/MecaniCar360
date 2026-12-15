@@ -45,7 +45,7 @@ namespace MecaniCar360.Services
                 if (await _context.Diagnosticos.AnyAsync(d => d.OrdenTrabajoId == ordenTrabajoId))
                     return ServiceResult.Error("La orden ya tiene un diagnóstico.");
 
-                _ordenStateService.CambiarEstado(orden, new EstadoDiagnosticoHandler());
+                _ordenStateService.CambiarEstado(orden, EstadoOrden.Diagnostico);
                 var historial = orden.HistorialEstados.LastOrDefault();
                 if (historial != null)
                     historial.MecanicoId = await MecanicoActorAsync(usuario);
@@ -218,8 +218,6 @@ namespace MecaniCar360.Services
         private async Task<int?> MecanicoActorAsync(Usuario usuario) =>
             await _permisoService.EsAdministradorAsync(usuario.Id) ? null : usuario.PersonaId;
 
-        private static bool AdmiteModificacion(EstadoOrden estado) => estado is
-            EstadoOrden.Diagnostico or EstadoOrden.EsperandoAprobacion or
-            EstadoOrden.Aprobado or EstadoOrden.EnReparacion or EstadoOrden.Rechazado;
+        private static bool AdmiteModificacion(EstadoOrden estado) => EstadosOrden.Para(estado).AdmiteTrabajoTecnico;
     }
 }

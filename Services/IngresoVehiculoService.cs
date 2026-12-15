@@ -210,11 +210,10 @@ namespace MecaniCar360.Services
                         "El turno ya fue atendido.");
                 }
 
-                if (turno.Estado != EstadoTurno.Pendiente &&
-                    turno.Estado != EstadoTurno.Confirmado)
+                if (turno.Estado != EstadoTurno.Confirmado)
                 {
                     return ServiceResult<OrdenTrabajo>.Error(
-                        "Solo se puede registrar el ingreso de un turno pendiente o confirmado.");
+                        "Solo se puede registrar el ingreso de un turno confirmado.");
                 }
 
 
@@ -353,10 +352,7 @@ namespace MecaniCar360.Services
                         DateTime.Now,
 
                     CreadaPorUsuarioId =
-                        usuarioSolicitanteId,
-
-                    Urgencia =
-                        NivelUrgencia.Media
+                        usuarioSolicitanteId
                 };
 
                 _context.OrdenesTrabajo.Add(

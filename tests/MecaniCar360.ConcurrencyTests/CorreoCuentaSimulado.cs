@@ -42,11 +42,16 @@ internal sealed class CorreoCuentaSimulado() : EmailService(new ConfigurationBui
     public int Intentos => Volatile.Read(ref attempts);
     public bool Fallar { get; set; }
     public string UltimoToken => tokens.Last();
+    public string UltimoCuerpo { get; private set; } = "";
+    public string UltimoAsunto { get; private set; } = "";
+    public int UltimasVistasTexto { get; private set; }
     protected override Task EnviarMensajeAsync(SmtpClient smtp, MailMessage mail)
     {
         var match = Regex.Match(mail.Body, "(?:Restablecer|Index)#([^\"]+)");
         if (!match.Success) throw new InvalidOperationException("Unexpected fixture mail format.");
         tokens.Enqueue(WebUtility.HtmlDecode(match.Groups[1].Value));
+        UltimoCuerpo = mail.Body; UltimoAsunto = mail.Subject;
+        UltimasVistasTexto = mail.AlternateViews.Count(v => v.ContentType.MediaType == "text/plain");
         Interlocked.Increment(ref attempts);
         if (Fallar) throw new SmtpException("Simulated transport failure.");
         return Task.CompletedTask;

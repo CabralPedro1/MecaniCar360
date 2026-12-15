@@ -2,9 +2,10 @@
 {
     public enum EstadoPresupuesto
     {
-        Pendiente,
-        Aprobado,
-        Rechazado,
-        Modificado 
+        Pendiente = 0,
+        Aprobado = 1,
+        Rechazado = 2,
+        // Borrador editable, aún no enviado al cliente (valor persistido 3, antes «Modificado»).
+        Borrador = 3
     }
 }

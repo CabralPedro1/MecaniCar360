@@ -203,7 +203,9 @@ builder.Services.AddScoped<AltaPersonalService>();
                 sp.GetRequiredService<IHttpContextAccessor>()));
             builder.Services.AddScoped<AltaClienteService>();
             builder.Services.AddScoped<IdentidadClienteService>();
+            builder.Services.AddSingleton(AutorregistroOpciones.Leer(builder.Configuration));
             builder.Services.AddScoped<RegistroClienteService>();
+            builder.Services.AddScoped<AutorregistroMantenimientoService>();
 
             builder.Services.AddScoped<VehiculoPropioAltaService>();
             builder.Services.AddScoped<DatosClienteService>();
@@ -216,6 +218,7 @@ builder.Services.AddScoped<AltaPersonalService>();
             builder.Services.AddScoped<AgendaService>();
             builder.Services.AddScoped<RecepcionAgendaService>();
             builder.Services.AddHostedService<AusenciasTurnosWorker>();
+            builder.Services.AddHostedService<AutorregistroMantenimientoWorker>();
             builder.Services.AddScoped<AuditoriaService>();
             builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
             builder.Services.AddScoped<SeguridadService>();
@@ -240,6 +243,9 @@ builder.Services.AddScoped<AltaPersonalService>();
 
             builder.Services.AddScoped<
                 PresupuestoService>();
+
+            builder.Services.AddScoped<
+                CierreOrdenService>();
 
             builder.Services.AddScoped<
                 FacturaService>();

@@ -58,14 +58,14 @@ public class RecepcionLecturaVigenteTests
     }
 
     [Fact]
-    public void ConservaUnicamentePendienteYConfirmadoComoEstadosAdmitidos()
+    public void ConservaUnicamenteConfirmadoComoEstadoAdmitido()
     {
         var fuente = Recepcion();
-        var inicio = fuente.IndexOf("if (turno.Estado != EstadoTurno.Pendiente &&", StringComparison.Ordinal);
+        var inicio = fuente.IndexOf("if (turno.Estado != EstadoTurno.Confirmado)", StringComparison.Ordinal);
         Assert.True(inicio > fuente.IndexOf("ReloadAsync()", StringComparison.Ordinal));
         var fin = fuente.IndexOf('}', inicio);
         Assert.Contains("turno.Estado != EstadoTurno.Confirmado", fuente[inicio..fin]);
-        Assert.Contains("Solo se puede registrar el ingreso de un turno pendiente o confirmado.", fuente[inicio..fin]);
+        Assert.Contains("Solo se puede registrar el ingreso de un turno confirmado.", fuente[inicio..fin]);
         Assert.True(fin < fuente.IndexOf("new IngresoVehiculo", StringComparison.Ordinal));
     }
 }

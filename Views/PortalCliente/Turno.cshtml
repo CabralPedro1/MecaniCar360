@@ -17,7 +17,7 @@
         <a asp-action="Orden" asp-route-id="@orden.Id" class="btn btn-outline-primary mb-3">Ver orden de trabajo</a>
     }
 </div>
-@if (Model.IngresoVehiculo == null && Model.Estado is EstadoTurno.Pendiente or EstadoTurno.Confirmado && await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CANCELAR")) {
+@if (Model.IngresoVehiculo == null && Model.Estado == EstadoTurno.Confirmado && await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CANCELAR")) {
     <form asp-action="CancelarTurno" method="post" class="mc-form-panel">
         @Html.AntiForgeryToken()
         <input type="hidden" name="id" value="@Model.Id" />

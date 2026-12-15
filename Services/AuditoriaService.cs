@@ -78,6 +78,16 @@ namespace MecaniCar360.Services
             _context.Auditorias.Add(Crear(accion, entidad, entidadId, actor, null));
         }
 
+        // Ciclo de vida del autorregistro. La entidad es la Persona (sólo su Id): la traza subsiste aunque
+        // la Persona y la fila de AutorregistrosCliente se eliminen. Sin correo, DNI, token ni nombre.
+        internal void RegistrarAutorregistro(string accion, int personaId, string? descripcion = null)
+        {
+            if (accion is not ("AUTORREGISTRO_RECORDATORIO_ENVIADO" or "AUTORREGISTRO_RECORDATORIO_ENVIO_FALLIDO" or
+                "AUTORREGISTRO_ACTIVADO" or "AUTORREGISTRO_VENCIDO" or "AUTORREGISTRO_ELIMINADO" or "AUTORREGISTRO_VENCIDO_CONSERVADO"))
+                throw new ArgumentException("Evento de autorregistro no permitido.");
+            _context.Auditorias.Add(Crear(accion, "Persona", personaId, null, descripcion));
+        }
+
         public async Task<Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaPaginaViewModel>> ConsultarAsync(
             int usuarioId, Models.ViewModels.AuditoriaFiltroViewModel filtro)
         {

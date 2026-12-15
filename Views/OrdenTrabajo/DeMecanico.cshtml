@@ -20,10 +20,10 @@
 @if (!Model.Any()) { <p class="mc-empty">No hay ordenes para mostrar.</p> }
 else {
 <div class="table-responsive" role="region" aria-label="Órdenes asignadas" tabindex="0">
-<table class="table table-striped mc-table"><thead class="mc-table-heading"><tr><th scope="col">Orden</th><th scope="col">Vehiculo</th><th scope="col">Patente</th><th scope="col">Inicio</th><th scope="col">Estado</th><th scope="col">Urgencia</th><th scope="col">Acciones</th></tr></thead><tbody>
+<table class="table table-striped mc-table"><thead class="mc-table-heading"><tr><th scope="col">Orden</th><th scope="col">Vehiculo</th><th scope="col">Patente</th><th scope="col">Inicio</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead><tbody>
 @foreach (var orden in Model) {
 <tr><td>@orden.Id</td><td>@orden.IngresoVehiculo.Vehiculo.MarcaVisible @orden.IngresoVehiculo.Vehiculo.ModeloVisible</td>
-<td>@orden.IngresoVehiculo.Vehiculo.Patente</td><td>@orden.FechaInicio.ToString("dd/MM/yyyy HH:mm")</td><td><span class="mc-state">@orden.EstadoActual</span><partial name="_SemaforoOrden" model="orden" /></td><td>@orden.Urgencia</td><td>
+<td>@orden.IngresoVehiculo.Vehiculo.Patente</td><td>@orden.FechaInicio.ToString("dd/MM/yyyy HH:mm")</td><td><span class="mc-state">@orden.EstadoActual</span><partial name="_SemaforoOrden" model="orden" /></td><td>
     <div class="mc-actions">    <div class="mc-actions">
     @if (verDetalle) { <a asp-action="Detalle" asp-route-id="@orden.Id" class="btn btn-sm btn-info">Detalle</a> }
     @if (asignar && orden.MecanicoId == null && !orden.FechaFin.HasValue && orden.EstadoActual is not (EstadoOrden.Finalizado or EstadoOrden.Entregado)) {

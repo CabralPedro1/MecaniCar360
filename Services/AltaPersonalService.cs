@@ -85,7 +85,7 @@ public sealed class AltaPersonalService
             _auditoria.RegistrarOperacion("ROL_ASIGNADO", "Persona", persona.Id, actorId, $"Rol #{rol.Id}.");
             _auditoria.RegistrarOperacion("USUARIO_CREADO", "Usuario", usuario.Id, actorId);
             await _db.SaveChangesAsync();
-            await _usuarios.EnviarCredencialesAsync(emailLogin, username, password);
+            await _usuarios.EnviarCredencialesAsync(emailLogin, username, password, persona.Nombre);
             await transaction.CommitAsync();
             confirmado = true;
             return ServiceResult.Ok("El personal fue creado correctamente y se enviaron las credenciales de acceso.");

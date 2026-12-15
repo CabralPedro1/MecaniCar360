@@ -16,11 +16,23 @@ namespace MecaniCar360.Services
         // ENVIAR CORREO
         // =====================================
 
-        internal async Task EnviarCorreoAsync(
+        internal Task EnviarCorreoAsync(
             string destino,
             string asunto,
             string cuerpo,
             bool esHtml = true)
+            => EnviarNucleoAsync(destino, asunto, cuerpo, esHtml, null);
+
+        // Plantilla institucional: HTML con alternativa en texto plano (multipart/alternative).
+        internal Task EnviarPlantillaAsync(string destino, string asunto, MecaniCar360.Helpers.PlantillaCorreo.Mensaje mensaje)
+            => EnviarNucleoAsync(destino, asunto, mensaje.Html, true, mensaje.Texto);
+
+        private async Task EnviarNucleoAsync(
+            string destino,
+            string asunto,
+            string cuerpo,
+            bool esHtml,
+            string? textoAlternativo)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(destino);
             ArgumentException.ThrowIfNullOrWhiteSpace(asunto);
@@ -59,6 +71,9 @@ namespace MecaniCar360.Services
                 Body = cuerpo,
                 IsBodyHtml = esHtml
             };
+            // El cuerpo sigue siendo el HTML; el texto plano viaja como vista alternativa (multipart/alternative).
+            if (textoAlternativo != null)
+                mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(textoAlternativo, System.Text.Encoding.UTF8, "text/plain"));
 
             mail.To.Add(destino);
 

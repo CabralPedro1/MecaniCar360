@@ -11,7 +11,7 @@
         Model.OrdenTrabajo.EstadoActual is EstadoOrden.Diagnostico or EstadoOrden.EsperandoAprobacion or
             EstadoOrden.Aprobado or EstadoOrden.EnReparacion or EstadoOrden.Rechazado;
     var editar = activa && await Permisos.TienePermisoAsync(usuarioId, "PRESUPUESTO_MODIFICAR");
-    var enviar = activa && Model.Estado == EstadoPresupuesto.Modificado && Model.Items.Any() &&
+    var enviar = activa && Model.Estado == EstadoPresupuesto.Borrador && Model.Items.Any() &&
         await Permisos.TienePermisoAsync(usuarioId, "PRESUPUESTO_ENVIAR");
 }
 <div class="mc-components">

@@ -71,6 +71,11 @@
                 </p>
 
                 <p>
+                    <strong>Material:</strong>
+                    @(Model.Recuperable ? "Recuperable" : "Consumible / no recuperable")
+                </p>
+
+                <p>
                     <strong>Fecha de alta:</strong>
                     @Model.FechaCreacion.ToLocalTime().ToString("dd/MM/yyyy")
                 </p>

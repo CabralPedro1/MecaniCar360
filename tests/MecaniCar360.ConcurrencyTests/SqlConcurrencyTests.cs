@@ -128,8 +128,6 @@ public sealed partial class SqlConcurrencyTests
 
     [SqlConcurrencyTheory]
     [Trait("Category","SqlConcurrency")]
-    [InlineData("confirmar","cancelar",false)] [InlineData("confirmar","cancelar",true)]
-    [InlineData("confirmar","recepcion",false)] [InlineData("confirmar","recepcion",true)]
     [InlineData("ausente","recepcion",false)] [InlineData("ausente","recepcion",true)]
     [InlineData("ausente","cancelar",false)] [InlineData("ausente","cancelar",true)]
     [InlineData("ausente","reprogramar",false)] [InlineData("ausente","reprogramar",true)]
@@ -139,21 +137,20 @@ public sealed partial class SqlConcurrencyTests
         try
         {
             var f=await ConcurrencyFixtures.CreateAsync(env);
-            var turno=await f.TurnoAsync(env,operation=="confirmar"?EstadoTurno.Pendiente:EstadoTurno.Confirmado,past:operation=="ausente");
+            var turno=await f.TurnoAsync(env,EstadoTurno.Confirmado,past:operation=="ausente");
             var first=reverse?rival:operation; var second=reverse?operation:rival;
             var (a,b)=await Race(env,f.Admin,f.Admin,"Turnos",s=>Act(s,first,f,turno),s=>Act(s,second,f,turno));
             Assert.True(a.Success,a.Message);
-            var both=first=="confirmar";
-            Assert.Equal(both,b.Success);
+            const bool both=false;                                          // las transiciones rivales son excluyentes
+            Assert.False(b.Success);
             if(!both)
             {
                 var expected=second switch {
-                    "confirmar"=>"Solo se pueden confirmar turnos pendientes.",
                     "ausente" when first=="reprogramar"=>"No se puede marcar como ausente antes del horario del turno.",
                     "ausente"=>"El turno debe estar confirmado.",
                     "recepcion"=>"El cliente fue marcado como ausente.",
                     "cancelar"=>"No se puede cancelar un turno marcado como cliente ausente.",
-                    "reprogramar"=>"Solo se pueden reprogramar turnos pendientes o confirmados.",
+                    "reprogramar"=>"Solo se pueden reprogramar turnos confirmados.",
                     _=>throw new InvalidOperationException()
                 };
                 Assert.Equal(expected,b.Message);
@@ -171,7 +168,7 @@ public sealed partial class SqlConcurrencyTests
             Assert.Equal(count,await read.Db.IngresosVehiculo.CountAsync(i=>i.TurnoId==turno));
             Assert.Equal(count,await read.Db.OrdenesTrabajo.CountAsync(o=>o.IngresoVehiculo.TurnoId==turno));
             Assert.Equal(both?2:1,await read.Db.Auditorias.CountAsync(x=>x.UsuarioId==f.Admin));
-            string Audit(string op) => op switch { "confirmar"=>"TURNO_CONFIRMADO", "cancelar"=>"TURNO_CANCELADO",
+            string Audit(string op) => op switch { "cancelar"=>"TURNO_CANCELADO",
                 "ausente"=>"CLIENTE_AUSENTE", "reprogramar"=>"TURNO_REPROGRAMADO", "recepcion"=>"INGRESO_VEHICULO_ORDEN_CREADA", _=>throw new InvalidOperationException() };
             var audits=await read.Db.Auditorias.Where(x=>x.UsuarioId==f.Admin).OrderBy(x=>x.Id).Select(x=>x.Accion).ToArrayAsync();
             Assert.Equal(both?new[]{Audit(first),Audit(second)}:new[]{Audit(first)},audits);
@@ -187,7 +184,7 @@ public sealed partial class SqlConcurrencyTests
             return new(r.Exitoso,r.Mensaje);
         }
         return Outcome.From(await (operation switch {
-            "confirmar"=>s.Turnos.ConfirmarAsync(turno,f.Admin), "cancelar"=>s.Turnos.CancelarAsync(turno,f.Admin),
+            "cancelar"=>s.Turnos.CancelarAsync(turno,f.Admin),
             "ausente"=>s.Turnos.MarcarClienteAusenteAsync(turno,f.Admin),
             "reprogramar"=>s.Turnos.ReprogramarAsync(turno,f.Slot,f.Admin),
             _=>throw new InvalidOperationException()
@@ -220,8 +217,8 @@ public sealed partial class SqlConcurrencyTests
 
     [SqlConcurrencyTheory]
     [Trait("Category","SqlConcurrency")]
-    [InlineData("alta",false)] [InlineData("toma",false)] [InlineData("confirmar",false)] [InlineData("ausente",false)] [InlineData("recepcion",false)]
-    [InlineData("alta",true)] [InlineData("toma",true)] [InlineData("confirmar",true)] [InlineData("ausente",true)] [InlineData("recepcion",true)]
+    [InlineData("alta",false)] [InlineData("toma",false)] [InlineData("ausente",false)] [InlineData("recepcion",false)]
+    [InlineData("alta",true)] [InlineData("toma",true)] [InlineData("ausente",true)] [InlineData("recepcion",true)]
     public async Task FalloDespuesDeDml_RevierteTodo(string operation,bool beforeCommit)
     {
         var env=new ConcurrencyEnvironment();
@@ -229,7 +226,7 @@ public sealed partial class SqlConcurrencyTests
         {
             var f=await ConcurrencyFixtures.CreateAsync(env);
             var id=operation=="toma"?await f.OrdenAsync(env):operation=="alta"?0:
-                await f.TurnoAsync(env,operation=="confirmar"?EstadoTurno.Pendiente:EstadoTurno.Confirmado,true);
+                await f.TurnoAsync(env,EstadoTurno.Confirmado,true);
             var before=await ConcurrencyFixtures.SnapshotAsync(env);
             var evidence=new WriteEvidence();
             var failure=new FailAfterWrite(evidence);

@@ -5,6 +5,7 @@ public static class PresentacionTurno
     public static string Estado(EstadoTurno estado) => estado switch {
         EstadoTurno.Finalizado => "Recepcionado",
         EstadoTurno.ClienteAusente => "Cliente ausente",
-        _ => estado.ToString()
+        EstadoTurno.Confirmado or EstadoTurno.Cancelado => estado.ToString(),
+        _ => "Estado histórico retirado"
     };
 }

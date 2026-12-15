@@ -425,61 +425,6 @@ namespace MecaniCar360.Services
 
 
         // =====================================
-        // CONFIRMAR
-        // =====================================
-
-        public async Task<ServiceResult> ConfirmarAsync(
-            int turnoId,
-            int usuarioId)
-        {
-            if (!await _permisoService.TienePermisoAsync(
-                usuarioId,
-                "TURNO_CONFIRMAR"))
-            {
-                return ServiceResult.Error(
-                    "No posee permisos para confirmar turnos.");
-            }
-
-            // El inicio adquiere el mutex DVH/DVV antes del bloqueo del turno.
-            await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-            var turno = await _context.Turnos.FromSqlInterpolated(
-                $"SELECT * FROM [Turnos] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {turnoId}").FirstOrDefaultAsync();
-            if (turno != null) await _context.Entry(turno).ReloadAsync();
-
-            if (turno == null)
-            {
-                return ServiceResult.Error(
-                    "Turno no encontrado.");
-            }
-
-            if (turno.Estado != EstadoTurno.Pendiente)
-            {
-                return ServiceResult.Error(
-                    "Solo se pueden confirmar turnos pendientes.");
-            }
-
-            turno.Estado = EstadoTurno.Confirmado;
-
-            _context.TurnoEstados.Add(
-                new TurnoEstadoHistorial
-                {
-                    TurnoId = turno.Id,
-                    Estado = EstadoTurno.Confirmado,
-                    FechaCambio = DateTime.Now,
-                    UsuarioId = usuarioId,
-                    Observaciones = "Turno confirmado."
-                });
-
-            _auditoria.RegistrarOperacion("TURNO_CONFIRMADO", "Turno", turno.Id, usuarioId);
-            await _context.SaveChangesAsync();
-            await tx.CommitAsync();
-
-            return ServiceResult.Ok(
-                "Turno confirmado correctamente.");
-        }
-
-
-        // =====================================
         // CANCELAR
         // =====================================
 
@@ -708,11 +653,10 @@ namespace MecaniCar360.Services
                         "Turno no encontrado.");
                 }
 
-                if (turno.Estado != EstadoTurno.Pendiente &&
-                    turno.Estado != EstadoTurno.Confirmado)
+                if (turno.Estado != EstadoTurno.Confirmado)
                 {
                     return ServiceResult.Error(
-                        "Solo se pueden reprogramar turnos pendientes o confirmados.");
+                        "Solo se pueden reprogramar turnos confirmados.");
                 }
 
                 if (turno.IngresoVehiculo != null)
@@ -733,7 +677,7 @@ namespace MecaniCar360.Services
                 // ---------------------------------
 
                 if (turno.VehiculoId.HasValue && await _context.Turnos.AnyAsync(t => t.Id != turno.Id &&
-                    t.VehiculoId == turno.VehiculoId && (t.Estado == EstadoTurno.Pendiente || t.Estado == EstadoTurno.Confirmado)))
+                    t.VehiculoId == turno.VehiculoId && t.Estado == EstadoTurno.Confirmado))
                     return ServiceResult.Error("El vehículo ya posee un turno activo.");
                 var disponibilidad =
                     await _agendaService.ValidarDisponibilidadAsync(

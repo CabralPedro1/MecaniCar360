@@ -116,7 +116,7 @@ namespace MecaniCar360.Services
                 _context.Presupuestos.Add(new Presupuesto
                 {
                     OrdenTrabajoId = orden.Id, MecanicoId = orden.MecanicoId,
-                    Estado = EstadoPresupuesto.Modificado, Total = 0,
+                    Estado = EstadoPresupuesto.Borrador, Total = 0,
                     FechaUltimaModificacion = DateTime.Now
                 });
                 _auditoria.RegistrarOperacion("PRESUPUESTO_CREADO", "OrdenTrabajo", orden.Id, usuarioSolicitanteId);
@@ -170,7 +170,7 @@ namespace MecaniCar360.Services
                 var resultado = await editar(presupuesto);
                 if (!resultado.Exitoso) return ServiceResult<PresupuestoOperacion>.Error(resultado.Mensaje);
                 presupuesto.Total = presupuesto.CalcularTotal();
-                presupuesto.Estado = EstadoPresupuesto.Modificado;
+                presupuesto.Estado = EstadoPresupuesto.Borrador;
                 presupuesto.FechaUltimaModificacion = DateTime.Now;
                 _auditoria.RegistrarOperacion("PRESUPUESTO_MODIFICADO", "Presupuesto", presupuesto.Id, usuarioId,
                     FormattableString.Invariant($"Ítems: {itemsAntes} -> {presupuesto.Items.Count}; total: {totalAntes:0.00} -> {presupuesto.Total:0.00}."));
@@ -191,14 +191,23 @@ namespace MecaniCar360.Services
                 if (usuario == null || !await TecnicoAsync(orden, usuario)) return ErrorAcceso();
                 if (!Editable(orden)) return ErrorEstado();
                 var presupuesto = await PresupuestoEditableAsync(presupuestoId);
-                if (presupuesto == null || presupuesto.Estado != EstadoPresupuesto.Modificado)
-                    return ServiceResult<PresupuestoOperacion>.Error("Sólo puede enviarse un presupuesto modificado.");
+                if (presupuesto == null || presupuesto.Estado != EstadoPresupuesto.Borrador)
+                    return ServiceResult<PresupuestoOperacion>.Error("Sólo puede enviarse un presupuesto en borrador.");
                 if (presupuesto.Items.Count == 0 || presupuesto.Items.Any(i =>
                     string.IsNullOrWhiteSpace(i.Descripcion) || i.Cantidad <= 0 || i.PrecioUnitario < 0))
                     return ServiceResult<PresupuestoOperacion>.Error("El presupuesto debe contener ítems válidos.");
                 if (ids.Count > 0 && await _context.Evidencias.CountAsync(e =>
                     ids.Contains(e.Id) && e.OrdenTrabajoId == orden.Id) != ids.Count)
                     return ServiceResult<PresupuestoOperacion>.Error("Alguna evidencia no existe o pertenece a otra orden.");
+                // Con la reparación iniciada sólo se admiten ampliaciones: se conserva todo lo previamente autorizado.
+                if (orden.EstadoActual == EstadoOrden.EnReparacion)
+                {
+                    var aprobada = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
+                        .Where(v => v.PresupuestoId == presupuesto.Id && v.Decision == EstadoPresupuestoVersion.Aprobado)
+                        .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
+                    if (aprobada != null && !ConservaAlcanceAprobado(aprobada.Items, presupuesto.Items))
+                        return ServiceResult<PresupuestoOperacion>.Error("Con la reparación iniciada sólo pueden agregarse trabajos o materiales y ampliarse cantidades: no se pueden quitar ni reducir conceptos ya autorizados. Si debe reducirse el alcance, cancele la reparación declarando lo realizado y lo utilizado.");
+                }
                 var numero = (await _context.PresupuestoVersiones
                     .Where(v => v.PresupuestoId == presupuesto.Id)
                     .MaxAsync(v => (int?)v.NumeroVersion) ?? 0) + 1;
@@ -222,12 +231,30 @@ namespace MecaniCar360.Services
                 presupuesto.Estado = EstadoPresupuesto.Pendiente;
                 presupuesto.MotivoRechazo = null;
                 presupuesto.FechaUltimaModificacion = ahora;
-                await CambiarEstadoAsync(orden, new EstadoEsperandoAprobacionHandler(), usuario, true);
-                await _notificaciones.ClienteAsync(orden.Id, "Nuevo presupuesto disponible", TipoRecursoNotificacion.PresupuestoPropio, orden.Id);
-                _auditoria.RegistrarOperacion("PRESUPUESTO_ENVIADO", "Presupuesto", presupuesto.Id, usuarioSolicitanteId,
+                // Ampliación: existe un alcance ya aprobado. La orden conserva su estado (los trabajos autorizados
+                // continúan) y la nueva versión queda pendiente de decisión; sólo el presupuesto inicial detiene la orden.
+                var esAmpliacion = await TieneVersionAprobadaAsync(presupuesto.Id);
+                if (!esAmpliacion)
+                    await CambiarEstadoAsync(orden, EstadoOrden.EsperandoAprobacion, usuario, true);
+                await _notificaciones.ClienteAsync(orden.Id, esAmpliacion ? "Nueva ampliación de presupuesto disponible" : "Nuevo presupuesto disponible",
+                    TipoRecursoNotificacion.PresupuestoPropio, orden.Id);
+                _auditoria.RegistrarOperacion(esAmpliacion ? "PRESUPUESTO_AMPLIACION_ENVIADA" : "PRESUPUESTO_ENVIADO", "Presupuesto", presupuesto.Id, usuarioSolicitanteId,
                     $"Versión {numero}; orden #{orden.Id}.");
-                return ServiceResult<PresupuestoOperacion>.Ok(new PresupuestoOperacion(orden.Id), "Nueva versión enviada al cliente.");
+                return ServiceResult<PresupuestoOperacion>.Ok(new PresupuestoOperacion(orden.Id), esAmpliacion
+                    ? "Ampliación enviada al cliente. Los trabajos ya aprobados pueden continuar; los adicionales requieren su aprobación."
+                    : "Nueva versión enviada al cliente.");
             }, "El presupuesto está disponible para su aprobación.");
+        }
+
+        // Cada concepto aprobado (por repuesto o, si es trabajo, por descripción) debe seguir presente con
+        // cantidad y precio unitario no menores.
+        private static bool ConservaAlcanceAprobado(IEnumerable<PresupuestoVersionItem> aprobados, IEnumerable<PresupuestoItem> borrador)
+        {
+            static string Clave(int? repuestoId, string descripcion) => repuestoId.HasValue ? $"R{repuestoId}" : "T" + descripcion.Trim().ToUpperInvariant();
+            var actuales = borrador.GroupBy(i => Clave(i.RepuestoId, i.Descripcion))
+                .ToDictionary(g => g.Key, g => (Cantidad: g.Sum(i => (long)i.Cantidad), Precio: g.Min(i => i.PrecioUnitario)));
+            return aprobados.GroupBy(i => Clave(i.RepuestoId, i.Descripcion))
+                .All(g => actuales.TryGetValue(g.Key, out var a) && a.Cantidad >= g.Sum(i => (long)i.Cantidad) && a.Precio >= g.Max(i => i.PrecioUnitario));
         }
 
         public Task<ServiceResult<PresupuestoOperacion>> AprobarAsync(int presupuestoVersionId, int usuarioSolicitanteId) =>
@@ -247,6 +274,8 @@ namespace MecaniCar360.Services
                 return ServiceResult<PresupuestoOperacion>.Error("Indique un motivo de rechazo de hasta 1000 caracteres.");
             var ordenId = await _context.PresupuestoVersiones.Where(v => v.Id == versionId)
                 .Select(v => (int?)v.Presupuesto.OrdenTrabajoId).FirstOrDefaultAsync();
+            var ampliacionPrevia = await _context.PresupuestoVersiones.AnyAsync(v => v.Id == versionId &&
+                v.Presupuesto.Versiones.Any(a => a.NumeroVersion < v.NumeroVersion && a.Decision == EstadoPresupuestoVersion.Aprobado));
             return await EjecutarAsync(ordenId, async orden =>
             {
                 var usuario = await UsuarioAutorizadoAsync(usuarioId,
@@ -254,13 +283,21 @@ namespace MecaniCar360.Services
                 if (usuario == null || !await ClienteDecisorAsync(usuario, versionId)) return ErrorAcceso();
                 var version = await _context.PresupuestoVersiones
                     .Include(v => v.Items).Include(v => v.Presupuesto).FirstOrDefaultAsync(v => v.Id == versionId);
-                if (version == null || !Editable(orden) || orden.EstadoActual != EstadoOrden.EsperandoAprobacion ||
+                var ampliacion = version != null && await _context.PresupuestoVersiones.AnyAsync(v =>
+                    v.PresupuestoId == version.PresupuestoId && v.NumeroVersion < version.NumeroVersion &&
+                    v.Decision == EstadoPresupuestoVersion.Aprobado);
+                // Presupuesto inicial: orden en EsperandoAprobacion. Ampliación: la orden conserva Aprobado o EnReparacion
+                // (EsperandoAprobacion se tolera por órdenes anteriores a esta regla).
+                var estadoAdmite = orden.EstadoActual == EstadoOrden.EsperandoAprobacion || ampliacion && orden.Estado.AdmiteAmpliacion;
+                if (version == null || !Editable(orden) || !estadoAdmite ||
                     version.Decision != EstadoPresupuestoVersion.Pendiente ||
                     version.Presupuesto.Estado != EstadoPresupuesto.Pendiente ||
                     await _context.PresupuestoVersiones.AnyAsync(v =>
                         v.PresupuestoId == version.PresupuestoId && v.NumeroVersion > version.NumeroVersion))
                     return ServiceResult<PresupuestoOperacion>.Error("La versión ya fue decidida o no está vigente para decisión.");
-                var mensaje = aprobar ? "Versión aprobada." : "Versión rechazada. La orden queda rechazada.";
+                var mensaje = aprobar ? (ampliacion ? "Ampliación aprobada." : "Versión aprobada.")
+                    : ampliacion ? "Ampliación rechazada. Se conserva la última versión aprobada y continúan los trabajos autorizados."
+                    : "Versión rechazada. La orden queda rechazada.";
                 if (aprobar)
                 {
                     if (version.Items.Count == 0) return ServiceResult<PresupuestoOperacion>.Error("La versión no contiene ítems.");
@@ -273,18 +310,27 @@ namespace MecaniCar360.Services
                 version.FechaDecision = ahora;
                 version.DecididaPorUsuarioId = usuario.Id;
                 version.MotivoRechazo = aprobar ? null : motivo!.Trim();
-                version.Presupuesto.Estado = aprobar ? EstadoPresupuesto.Aprobado : EstadoPresupuesto.Rechazado;
-                version.Presupuesto.MotivoRechazo = version.MotivoRechazo;
+                // El rechazo de una ampliación no revoca el alcance aprobado: el presupuesto sigue Aprobado.
+                version.Presupuesto.Estado = aprobar || ampliacion ? EstadoPresupuesto.Aprobado : EstadoPresupuesto.Rechazado;
+                version.Presupuesto.MotivoRechazo = ampliacion ? null : version.MotivoRechazo;
                 version.Presupuesto.FechaUltimaModificacion = ahora;
-                await CambiarEstadoAsync(orden,
-                    aprobar ? new EstadoAprobadoHandler() : new EstadoRechazadoHandler(), usuario, false);
+                if (!aprobar && ampliacion)
+                    await RestaurarBorradorDesdeAprobadaAsync(version.Presupuesto);
+                if (!ampliacion)
+                    await CambiarEstadoAsync(orden, aprobar ? EstadoOrden.Aprobado : EstadoOrden.Rechazado, usuario, false);
+                else if (orden.EstadoActual == EstadoOrden.EsperandoAprobacion)
+                    await CambiarEstadoAsync(orden, EstadoOrden.Aprobado, usuario, false);
+                var etiqueta = ampliacion ? "Ampliación de presupuesto " : "Presupuesto ";
                 if (orden.MecanicoId.HasValue)
-                    await _notificaciones.AgregarAsync(orden.MecanicoId.Value, aprobar ? "Presupuesto aprobado" : "Presupuesto rechazado",
+                    await _notificaciones.AgregarAsync(orden.MecanicoId.Value, etiqueta + (aprobar ? "aprobada" : "rechazada"),
                         $"Presupuesto versión #{version.Id} de orden #{orden.Id}: " + (aprobar ? "aprobado." : "rechazado."), TipoRecursoNotificacion.OrdenTrabajo, orden.Id);
-                _auditoria.RegistrarOperacion(aprobar ? "PRESUPUESTO_APROBADO" : "PRESUPUESTO_RECHAZADO",
+                _auditoria.RegistrarOperacion(aprobar ? (ampliacion ? "PRESUPUESTO_AMPLIACION_APROBADA" : "PRESUPUESTO_APROBADO")
+                        : (ampliacion ? "PRESUPUESTO_AMPLIACION_RECHAZADA" : "PRESUPUESTO_RECHAZADO"),
                     "PresupuestoVersion", version.Id, usuarioId, $"Orden #{orden.Id}; versión {version.NumeroVersion}.");
                 return ServiceResult<PresupuestoOperacion>.Ok(new PresupuestoOperacion(orden.Id), mensaje);
-            }, aprobar ? "El presupuesto fue aprobado." : "El presupuesto fue rechazado. Se detiene la reparación.");
+            }, aprobar ? (ampliacionPrevia ? "La ampliación del presupuesto fue aprobada." : "El presupuesto fue aprobado.")
+                : ampliacionPrevia ? "La ampliación del presupuesto fue rechazada. Continúan los trabajos ya aprobados."
+                : "El presupuesto fue rechazado. Se detiene la reparación.");
         }
 
         private async Task<ServiceResult<PresupuestoOperacion>> EjecutarAsync(int? ordenId,
@@ -346,6 +392,25 @@ namespace MecaniCar360.Services
             ex is SqlException sql && sql.Number is 1205 or 1222 or 2601 or 2627 ||
             ex.InnerException != null && EsConflicto(ex.InnerException);
 
+        private Task<bool> TieneVersionAprobadaAsync(int presupuestoId) =>
+            _context.PresupuestoVersiones.AnyAsync(v => v.PresupuestoId == presupuestoId && v.Decision == EstadoPresupuestoVersion.Aprobado);
+
+        // Tras rechazar una ampliación, el borrador de trabajo vuelve al alcance vigente (última versión aprobada);
+        // la versión rechazada y su motivo permanecen en el historial.
+        private async Task RestaurarBorradorDesdeAprobadaAsync(Presupuesto presupuesto)
+        {
+            var vigente = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
+                .Where(v => v.PresupuestoId == presupuesto.Id && v.Decision == EstadoPresupuestoVersion.Aprobado)
+                .OrderByDescending(v => v.NumeroVersion).FirstAsync();
+            await _context.Entry(presupuesto).Collection(p => p.Items).LoadAsync();
+            _context.PresupuestoItems.RemoveRange(presupuesto.Items.ToList());
+            presupuesto.Items = vigente.Items.Select(i => new PresupuestoItem
+            {
+                Descripcion = i.Descripcion, Cantidad = i.Cantidad, PrecioUnitario = i.PrecioUnitario, RepuestoId = i.RepuestoId
+            }).ToList();
+            presupuesto.Total = vigente.Total;
+        }
+
         private Task<int?> OrdenIdAsync(int presupuestoId) => _context.Presupuestos
             .Where(p => p.Id == presupuestoId).Select(p => (int?)p.OrdenTrabajoId).FirstOrDefaultAsync();
 
@@ -401,13 +466,12 @@ namespace MecaniCar360.Services
 
         private static bool Editable(OrdenTrabajo orden) =>
             !orden.FechaFin.HasValue && orden.Factura == null &&
-            orden.EstadoActual is EstadoOrden.Diagnostico or EstadoOrden.EsperandoAprobacion or
-                EstadoOrden.Aprobado or EstadoOrden.EnReparacion or EstadoOrden.Rechazado;
+            orden.Estado.AdmiteTrabajoTecnico;
 
-        private async Task CambiarEstadoAsync(OrdenTrabajo orden, IEstadoOrdenHandler handler, Usuario usuario, bool tecnico)
+        private async Task CambiarEstadoAsync(OrdenTrabajo orden, EstadoOrden destino, Usuario usuario, bool tecnico)
         {
             var anterior = orden.EstadoActual;
-            _estados.CambiarEstado(orden, handler);
+            _estados.CambiarEstado(orden, destino);
             orden.HistorialEstados.Last().MecanicoId =
                 tecnico && !await _permisos.EsAdministradorAsync(usuario.Id) ? usuario.PersonaId : null;
             if (anterior != orden.EstadoActual)

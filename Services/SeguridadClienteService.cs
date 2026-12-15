@@ -23,7 +23,7 @@ public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClient
 
     private async Task<Usuario?> ClienteAsync(int id)
     {
-        var u = await db.Usuarios.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Activo && u.Persona.Activo);
+        var u = await db.Usuarios.AsNoTracking().Include(x => x.Persona).SingleOrDefaultAsync(u => u.Id == id && u.Activo && u.Persona.Activo);
         return u != null && await identidad.ExclusivamenteClienteAsync(u.PersonaId) &&
             await habilitado.CorreoVerificadoAsync(u) ? u : null;
     }
@@ -34,10 +34,12 @@ public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClient
             TimeSpan.FromMinutes(10));
         try
         {
-            await correo.EnviarCorreoAsync(u.EmailLogin, "Verificación de acceso MecaniCar",
-                "Use este código en la pantalla de verificación que abrió en MecaniCar. Vence en 10 minutos. " +
-                "No lo comparta. Si no solicitó esta operación, ignore este mensaje.<br><code>" +
-                System.Net.WebUtility.HtmlEncode(codigo) + "</code>");
+            var nombre = u.Persona?.Nombre;
+            await correo.EnviarPlantillaAsync(u.EmailLogin, "Verificación de acceso MecaniCar", MecaniCar360.Helpers.PlantillaCorreo.Construir(
+                "Tu código de verificación", nombre,
+                ["Copiá este código y pegalo en la pantalla de verificación de MecaniCar360 que tenés abierta."],
+                destacado: codigo, vencimiento: "El código vence en 10 minutos.",
+                avisos: ["No compartas este código. Si no solicitaste esta operación, podés ignorar este mensaje."]));
             logger.LogInformation(new EventId(4110, "CLIENTE_VERIFICACION_ENVIADA"),
                 "SMTP aceptó un mensaje de verificación de cliente. Propósito: {Uso}.", uso);
             return true;
@@ -125,6 +127,7 @@ public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClient
         string token;
         string hash;
         string email;
+        string? nombre = null;
         var originales = Capturar(); var confirmado = false;
         try
         {
@@ -133,6 +136,7 @@ public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClient
             var u = await ClienteAsync(actor);
             if (u == null || !await habilitado.EstaHabilitadoAsync(u.PersonaId)) return false;
             email = u.EmailLogin;
+            nombre = u.Persona?.Nombre;
             var enlace = await db.EnlacesPasswordCliente.SingleOrDefaultAsync(e => e.UsuarioId == actor);
             if (enlace != null) await db.Entry(enlace).ReloadAsync();
             var ahora = DateTime.UtcNow;
@@ -158,9 +162,12 @@ public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClient
         try
         {
             var url = new Uri(new Uri(baseUri.AbsoluteUri.TrimEnd('/') + "/"), "SeguridadCliente/Restablecer").AbsoluteUri + "#" + token;
-            await correo.EnviarCorreoAsync(email, "Gestionar contraseña MecaniCar",
-                "Para establecer su contraseña abra este enlace. Vence en 10 minutos y sólo puede usarse una vez. " +
-                "Si no solicitó la operación, ignore el correo. <a href=\"" + System.Net.WebUtility.HtmlEncode(url) + "\">Establecer contraseña</a>");
+            await correo.EnviarPlantillaAsync(email, "Gestionar contraseña MecaniCar", MecaniCar360.Helpers.PlantillaCorreo.Construir(
+                "Establecé tu contraseña", nombre,
+                ["Recibimos una solicitud para establecer la contraseña de tu cuenta de MecaniCar360."],
+                new MecaniCar360.Helpers.PlantillaCorreo.Boton("Establecer contraseña", url),
+                vencimiento: "El enlace vence en 10 minutos y sólo puede usarse una vez.",
+                avisos: ["Si no solicitaste esta operación, ignorá este correo: tu contraseña actual no cambia."]));
             logger.LogInformation(new EventId(4112, "CLIENTE_ENLACE_PASSWORD_ENVIADO"), "SMTP aceptó un enlace de contraseña.");
             return true;
         }

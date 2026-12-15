@@ -54,6 +54,7 @@ namespace MecaniCar360.Data
 
         public DbSet<Usuario> Usuarios { get; set; }
         public DbSet<InvitacionCliente> InvitacionesCliente { get; set; }
+        public DbSet<AutorregistroCliente> AutorregistrosCliente { get; set; }
         public DbSet<EnlacePasswordCliente> EnlacesPasswordCliente { get; set; }
         public DbSet<Persona> Personas { get; set; }
         public DbSet<Rol> Roles { get; set; }
@@ -118,6 +119,11 @@ namespace MecaniCar360.Data
         public DbSet<DiagnosticoHistorialEvidencia> DiagnosticoHistorialEvidencias { get; set; }
         public DbSet<PresupuestoItem> PresupuestoItems { get; set; }
         public DbSet<PresupuestoHistorial> PresupuestoHistoriales { get; set; }
+
+        // Cierre anticipado de órdenes (sin reparación / reparación cancelada)
+        public DbSet<CierreOrden> CierresOrden { get; set; }
+        public DbSet<CierreOrdenItem> CierreOrdenItems { get; set; }
+        public DbSet<CierreOrdenMaterial> CierreOrdenMateriales { get; set; }
 
         // =============================
         // FACTURACIÓN Y PAGOS
@@ -355,9 +361,23 @@ namespace MecaniCar360.Data
                     .HasForeignKey(i => i.PersonaId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(i => i.EmitidaPorUsuario).WithMany()
                     .HasForeignKey(i => i.EmitidaPorUsuarioId).OnDelete(DeleteBehavior.Restrict);
+                // 48 h es el máximo de un token. Un autorregistro puede acortarlo, nunca extenderlo.
                 entity.ToTable("InvitacionesCliente", table => table.HasCheckConstraint(
                     "CK_InvitacionesCliente_Vigencia",
-                    "[FechaExpiracion] = DATEADD(hour, 48, [FechaCreacion])"));
+                    "[FechaExpiracion] > [FechaCreacion] AND [FechaExpiracion] <= DATEADD(hour, 48, [FechaCreacion])"));
+            });
+
+            modelBuilder.Entity<AutorregistroCliente>(entity =>
+            {
+                entity.Property(a => a.EmailNormalizado).UseCollation("Latin1_General_100_CI_AS");
+                entity.HasOne(a => a.Persona).WithMany()
+                    .HasForeignKey(a => a.PersonaId).OnDelete(DeleteBehavior.Restrict);
+                // Un único autorregistro pendiente por correo y por Persona, también ante concurrencia.
+                entity.HasIndex(a => a.EmailNormalizado).IsUnique().HasFilter("[FechaCierre] IS NULL");
+                entity.HasIndex(a => a.PersonaId).IsUnique().HasFilter("[FechaCierre] IS NULL");
+                entity.HasIndex(a => new { a.FechaCierre, a.FechaVencimiento });
+                entity.ToTable("AutorregistrosCliente", table => table.HasCheckConstraint(
+                    "CK_AutorregistrosCliente_Vencimiento", "[FechaVencimiento] > [FechaSolicitud]"));
             });
 
             // =============================
@@ -851,6 +871,34 @@ namespace MecaniCar360.Data
                     t.HasCheckConstraint("CK_PresupuestoVersionItems_PrecioUnitario", "[PrecioUnitario] >= 0");
                 });
             });
+            modelBuilder.Entity<CierreOrden>(entity =>
+            {
+                entity.HasOne(c => c.OrdenTrabajo).WithOne(o => o.Cierre)
+                    .HasForeignKey<CierreOrden>(c => c.OrdenTrabajoId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(c => c.Usuario).WithMany()
+                    .HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(c => c.OrdenTrabajoId).IsUnique();
+                entity.Property(c => c.Detalle).IsRequired().HasMaxLength(1000);
+            });
+            modelBuilder.Entity<CierreOrdenItem>(entity =>
+            {
+                entity.HasOne(i => i.CierreOrden).WithMany(c => c.Items)
+                    .HasForeignKey(i => i.CierreOrdenId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(i => i.PresupuestoVersionItem).WithMany()
+                    .HasForeignKey(i => i.PresupuestoVersionItemId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(i => new { i.CierreOrdenId, i.PresupuestoVersionItemId }).IsUnique();
+                entity.ToTable(t => t.HasCheckConstraint("CK_CierreOrdenItems_Cantidad", "[CantidadRealizada] >= 0"));
+            });
+            modelBuilder.Entity<CierreOrdenMaterial>(entity =>
+            {
+                entity.HasOne(m => m.CierreOrden).WithMany(c => c.Materiales)
+                    .HasForeignKey(m => m.CierreOrdenId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasOne(m => m.Repuesto).WithMany()
+                    .HasForeignKey(m => m.RepuestoId).OnDelete(DeleteBehavior.Restrict);
+                entity.HasIndex(m => new { m.CierreOrdenId, m.RepuestoId }).IsUnique();
+                entity.ToTable(t => t.HasCheckConstraint("CK_CierreOrdenMateriales_Cantidades",
+                    "[CantidadComprometida] >= 0 AND [CantidadUtilizada] >= 0 AND [CantidadReintegrada] >= 0 AND [CantidadUtilizada] + [CantidadReintegrada] <= [CantidadComprometida]"));
+            });
             modelBuilder.Entity<PresupuestoVersionEvidencia>(entity =>
             {
                 entity.HasKey(e => new { e.PresupuestoVersionId, e.EvidenciaTrabajoId });
@@ -905,11 +953,12 @@ namespace MecaniCar360.Data
             modelBuilder.Entity<MovimientoStock>().ToTable(t =>
             {
                 t.HasCheckConstraint("CK_MovimientosStock_Cantidad", "[Cantidad] <> 0");
-                // Valores actuales del enum: IngresoCompra=0, EgresoOrdenTrabajo=1, Ajuste=2.
+                // Valores actuales del enum: IngresoCompra=0, EgresoOrdenTrabajo=1, Ajuste=2, ReintegroOrdenTrabajo=3.
                 t.HasCheckConstraint("CK_MovimientosStock_TipoDatos",
                     "([Tipo] = 0 AND [Cantidad] > 0 AND [ProveedorRepuestoId] IS NOT NULL) OR " +
                     "([Tipo] = 1 AND [Cantidad] < 0 AND [OrdenTrabajoId] IS NOT NULL) OR " +
-                    "([Tipo] = 2 AND [Cantidad] <> 0)");
+                    "([Tipo] = 2 AND [Cantidad] <> 0) OR " +
+                    "([Tipo] = 3 AND [Cantidad] > 0 AND [OrdenTrabajoId] IS NOT NULL)");
             });
 
             modelBuilder.Entity<LoteRepuesto>(entity =>

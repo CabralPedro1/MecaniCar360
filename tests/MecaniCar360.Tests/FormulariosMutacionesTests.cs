@@ -111,7 +111,7 @@ public class FormulariosMutacionesTests
     {
         using var connection = new SoloLecturaVacia();
         using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(connection).Options);
-        var controller = new OrdenTrabajoController(null!, new PermisoService(db));
+        var controller = new OrdenTrabajoController(null!, new PermisoService(db), null!);
         Identidad(controller);
         controller.ModelState.AddModelError("campo", "Formato inválido");
         var result = accion switch

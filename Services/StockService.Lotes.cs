@@ -147,7 +147,7 @@ namespace MecaniCar360.Services
                 {
                     SKU = repuesto.SKU.Trim().ToUpperInvariant(), Nombre = repuesto.Nombre.Trim(), Marca = repuesto.Marca,
                     Modelo = repuesto.Modelo, Compatibilidad = repuesto.Compatibilidad, CategoriaId = repuesto.CategoriaId,
-                    PrecioVenta = repuesto.PrecioVenta,
+                    PrecioVenta = repuesto.PrecioVenta, Recuperable = repuesto.Recuperable,
                     StockMinimo = repuesto.StockMinimo, StockActual = 0, Activo = true, FechaCreacion = DateTime.UtcNow
                 };
                 _context.Repuestos.Add(nuevo);
@@ -172,7 +172,7 @@ namespace MecaniCar360.Services
                 existente.Marca = repuesto.Marca; existente.Modelo = repuesto.Modelo;
                 existente.Compatibilidad = repuesto.Compatibilidad; existente.CategoriaId = repuesto.CategoriaId;
                 existente.PrecioVenta = repuesto.PrecioVenta;
-                existente.StockMinimo = repuesto.StockMinimo;
+                existente.StockMinimo = repuesto.StockMinimo; existente.Recuperable = repuesto.Recuperable;
                 _auditoria.RegistrarOperacion("REPUESTO_MODIFICADO", "Repuesto", existente.Id, usuarioSolicitanteId);
                 return ServiceResult.Ok("Repuesto actualizado correctamente.");
             });
@@ -234,9 +234,9 @@ namespace MecaniCar360.Services
                 HuellaMovimiento("Salida", repuestoId, cantidad, observaciones, orden: ordenTrabajoId), async registro =>
             {
                 var orden = await BloquearOrdenAsync(ordenTrabajoId);
-                if (orden == null || orden.EstadoActual is not (EstadoOrden.Aprobado or EstadoOrden.EnReparacion) ||
+                if (orden == null || !orden.Estado.AdmiteSalidaStock ||
                     orden.FechaFin.HasValue || await _context.Facturas.AnyAsync(f => f.OrdenTrabajoId == ordenTrabajoId))
-                    return ServiceResult.Error("Sólo se admiten salidas para una OT aprobada o en reparación, sin cierre ni factura.");
+                    return ServiceResult.Error("Sólo se admiten salidas para una OT en diagnóstico, en espera de aprobación, aprobada o en reparación, sin cierre ni factura.");
                 var estado = await BloquearInventarioAsync(repuestoId);
                 if (!estado.Exitoso) return ServiceResult.Error(estado.Mensaje);
                 var consumo = ConsumirFifo(estado.Data!, cantidad, false);
@@ -300,7 +300,9 @@ namespace MecaniCar360.Services
             var version = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
                 .FirstOrDefaultAsync(v => v.Id == presupuestoVersionId && v.Presupuesto.OrdenTrabajoId == ordenTrabajoId &&
                     v.Decision == EstadoPresupuestoVersion.Pendiente && v.Presupuesto.Estado == EstadoPresupuesto.Pendiente &&
-                    v.Presupuesto.OrdenTrabajo.EstadoActual == EstadoOrden.EsperandoAprobacion &&
+                    (v.Presupuesto.OrdenTrabajo.EstadoActual == EstadoOrden.EsperandoAprobacion ||
+                     v.Presupuesto.OrdenTrabajo.EstadoActual == EstadoOrden.Aprobado ||
+                     v.Presupuesto.OrdenTrabajo.EstadoActual == EstadoOrden.EnReparacion) &&
                     !v.Presupuesto.OrdenTrabajo.FechaFin.HasValue && v.Presupuesto.OrdenTrabajo.Factura == null);
             if (version == null || !personaId.HasValue ||
                 (!await _permisos.EsAdministradorAsync(usuarioId) && !await _context.OrdenesTrabajo.AnyAsync(o =>
@@ -308,31 +310,106 @@ namespace MecaniCar360.Services
                 await _context.PresupuestoVersiones.AnyAsync(v => v.PresupuestoId == version.PresupuestoId && v.NumeroVersion > version.NumeroVersion))
                 return ServiceResult.Error("No tiene acceso a esta versión vigente.");
             var cantidades = version.Items.Where(i => i.RepuestoId.HasValue).GroupBy(i => i.RepuestoId!.Value)
-                .Select(g => new { RepuestoId = g.Key, Cantidad = g.Sum(i => (long)i.Cantidad) }).OrderBy(g => g.RepuestoId).ToList();
+                .ToDictionary(g => g.Key, g => g.Sum(i => (long)i.Cantidad));
+            // Alcance aprobado inmediatamente anterior: permite reintegrar lo que esta versión quita del alcance
+            // sin tocar las salidas manuales (diagnóstico) que nunca formaron parte de un presupuesto.
+            var previa = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
+                .Where(v => v.PresupuestoId == version.PresupuestoId && v.NumeroVersion < version.NumeroVersion &&
+                    v.Decision == EstadoPresupuestoVersion.Aprobado)
+                .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
+            var anteriores = previa == null ? new Dictionary<int, long>() : previa.Items.Where(i => i.RepuestoId.HasValue)
+                .GroupBy(i => i.RepuestoId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => (long)i.Cantidad));
             var faltantes = new List<string>();
-            foreach (var solicitado in cantidades)
+            var reintegrados = new List<string>();
+            foreach (var repuestoId in cantidades.Keys.Union(anteriores.Keys).OrderBy(id => id))
             {
-                if (solicitado.Cantidad <= 0 || solicitado.Cantidad > int.MaxValue)
+                var solicitado = cantidades.GetValueOrDefault(repuestoId);
+                if (solicitado < 0 || solicitado > int.MaxValue)
                     return ServiceResult.Error("La cantidad total de un repuesto no es válida.");
                 // Comprobar activo y coherencia incluso cuando no haya cantidad adicional.
-                var estado = await BloquearInventarioAsync(solicitado.RepuestoId);
+                var estado = await BloquearInventarioAsync(repuestoId, exigirActivo: solicitado > 0);
                 if (!estado.Exitoso) return ServiceResult.Error(estado.Mensaje);
                 var movimientos = _context.MovimientosStock.Where(m => m.OrdenTrabajoId == ordenTrabajoId &&
-                    m.RepuestoId == solicitado.RepuestoId && m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo);
-                if (await movimientos.AnyAsync(m => m.Cantidad >= 0)) return ServiceResult.Error("Existe un egreso con signo inválido.");
+                    m.RepuestoId == repuestoId && (m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo || m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo));
+                if (await movimientos.AnyAsync(m => m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo ? m.Cantidad >= 0 : m.Cantidad <= 0))
+                    return ServiceResult.Error("Existe un movimiento de la orden con signo inválido.");
                 var procesado = -(await movimientos.SumAsync(m => (long?)m.Cantidad) ?? 0);
-                var adicional = Math.Max(0L, solicitado.Cantidad - procesado);
+                var adicional = Math.Max(0L, solicitado - procesado);
+                // Reducción de alcance: se devuelve lo comprometido de más, nunca más de lo que la versión quitó.
+                var devolver = Math.Min(Math.Max(0L, procesado - solicitado), Math.Max(0L, anteriores.GetValueOrDefault(repuestoId) - solicitado));
+                if (devolver > 0)
+                {
+                    // Con la reparación en curso el material pudo haberse utilizado: no se presume su devolución.
+                    if (orden.EstadoActual == EstadoOrden.EnReparacion)
+                        return ServiceResult.Error("La reparación está en curso: la ampliación no puede reducir material ya entregado a la orden. Use la cancelación para declarar lo utilizado y lo devuelto.");
+                    var reintegro = await ReintegrarInternoAsync(estado.Data!, ordenTrabajoId, (int)devolver, usuarioId,
+                        $"Reducción de alcance en la versión #{presupuestoVersionId}.");
+                    if (!reintegro.Exitoso) return reintegro;
+                    reintegrados.Add($"Repuesto #{repuestoId}: {devolver} unidad(es)");
+                }
                 if (adicional == 0) continue;
                 var consumo = ConsumirFifo(estado.Data!, (int)adicional, true);
                 if (!consumo.Exitoso) return ServiceResult.Error(consumo.Mensaje);
                 var resultado = consumo.Data!;
                 if (resultado.Cantidad > 0)
-                    await GuardarMovimientoAsync(solicitado.RepuestoId, -resultado.Cantidad, TipoMovimientoStock.EgresoOrdenTrabajo,
+                    await GuardarMovimientoAsync(repuestoId, -resultado.Cantidad, TipoMovimientoStock.EgresoOrdenTrabajo,
                         usuarioId, $"Aprobación de versión #{presupuestoVersionId}. Faltan {resultado.Faltante} unidad(es).",
                         resultado.Detalles, ordenTrabajoId: ordenTrabajoId);
-                if (resultado.Faltante > 0) faltantes.Add($"Repuesto #{solicitado.RepuestoId}: faltan {resultado.Faltante} unidad(es)");
+                if (resultado.Faltante > 0) faltantes.Add($"Repuesto #{repuestoId}: faltan {resultado.Faltante} unidad(es)");
             }
-            return ServiceResult.Ok(faltantes.Count == 0 ? "" : "Se registraron sólo las salidas disponibles. Pendiente de reposición: " + string.Join("; ", faltantes) + ".");
+            var aviso = faltantes.Count == 0 ? "" : "Se registraron sólo las salidas disponibles. Pendiente de reposición: " + string.Join("; ", faltantes) + ".";
+            if (reintegrados.Count > 0) aviso = (aviso + " Reintegrado por reducción de alcance: " + string.Join("; ", reintegrados) + ".").Trim();
+            return ServiceResult.Ok(aviso);
+        }
+
+        // Material comprometido por repuesto en una orden: egresos menos reintegros. Participa en la transacción del caller.
+        internal async Task<Dictionary<int, int>> ComprometidoNetoAsync(int ordenTrabajoId)
+        {
+            var filas = await _context.MovimientosStock.Where(m => m.OrdenTrabajoId == ordenTrabajoId &&
+                    (m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo || m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo))
+                .GroupBy(m => m.RepuestoId).Select(g => new { RepuestoId = g.Key, Neto = -g.Sum(m => (long)m.Cantidad) }).ToListAsync();
+            return filas.Where(f => f.Neto > 0).ToDictionary(f => f.RepuestoId, f => (int)f.Neto);
+        }
+
+        // Devuelve al inventario material de una orden. Sólo participa en la transacción Serializable del caller:
+        // restituye a los lotes de origen de los egresos (último ingreso primero) y deja un movimiento ReintegroOrdenTrabajo.
+        internal async Task<ServiceResult> ReintegrarAOrdenAsync(int ordenTrabajoId, int repuestoId, int cantidad, int usuarioId, string observaciones)
+        {
+            if (_context.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel != IsolationLevel.Serializable)
+                return ServiceResult.Error("El reintegro requiere una transacción Serializable.");
+            var estado = await BloquearInventarioAsync(repuestoId, false);
+            if (!estado.Exitoso) return ServiceResult.Error(estado.Mensaje);
+            return await ReintegrarInternoAsync(estado.Data!, ordenTrabajoId, cantidad, usuarioId, observaciones);
+        }
+
+        private async Task<ServiceResult> ReintegrarInternoAsync(Inventario inventario, int ordenTrabajoId, int cantidad, int usuarioId, string observaciones)
+        {
+            var repuestoId = inventario.Repuesto.Id;
+            if (cantidad <= 0) return ServiceResult.Error("La cantidad a reintegrar debe ser positiva.");
+            var netoPorLote = await _context.MovimientosStockLote
+                .Where(ml => ml.MovimientoStock.OrdenTrabajoId == ordenTrabajoId && ml.MovimientoStock.RepuestoId == repuestoId &&
+                    (ml.MovimientoStock.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo || ml.MovimientoStock.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo))
+                .GroupBy(ml => ml.LoteRepuestoId)
+                .Select(g => new { LoteId = g.Key, Neto = g.Sum(ml => ml.MovimientoStock.Cantidad < 0 ? (long)ml.Cantidad : -(long)ml.Cantidad) })
+                .ToListAsync();
+            var disponibles = netoPorLote.Where(l => l.Neto > 0).ToDictionary(l => l.LoteId, l => l.Neto);
+            if (disponibles.Values.Sum() < cantidad)
+                return ServiceResult.Error("El reintegro excede el material comprometido en la orden.");
+            var pendiente = cantidad;
+            var detalles = new List<MovimientoStockLote>();
+            foreach (var lote in inventario.Lotes.Where(l => disponibles.ContainsKey(l.Id)).OrderByDescending(l => l.FechaIngreso).ThenByDescending(l => l.Id))
+            {
+                if (pendiente == 0) break;
+                var unidades = (int)Math.Min(Math.Min(pendiente, disponibles[lote.Id]), lote.CantidadIngresada - lote.CantidadDisponible);
+                if (unidades <= 0) continue;
+                lote.CantidadDisponible += unidades;
+                pendiente -= unidades;
+                detalles.Add(new MovimientoStockLote { LoteRepuestoId = lote.Id, Cantidad = unidades });
+            }
+            if (pendiente > 0) return ServiceResult.Error("Los lotes de origen no admiten el reintegro; requiere conciliación.");
+            inventario.Repuesto.StockActual += cantidad;
+            await GuardarMovimientoAsync(repuestoId, cantidad, TipoMovimientoStock.ReintegroOrdenTrabajo, usuarioId, observaciones, detalles, ordenTrabajoId: ordenTrabajoId);
+            return ServiceResult.Ok();
         }
     }
 }

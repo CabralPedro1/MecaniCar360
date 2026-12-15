@@ -75,7 +75,8 @@ namespace MecaniCar360.Controllers
             if (puedeMover && resultado.Data!.Activo)
             {
                 ordenes = await _context.OrdenesTrabajo.AsNoTracking()
-                    .Where(o => (o.EstadoActual == EstadoOrden.Aprobado || o.EstadoActual == EstadoOrden.EnReparacion)
+                    .Where(o => (o.EstadoActual == EstadoOrden.Diagnostico || o.EstadoActual == EstadoOrden.EsperandoAprobacion ||
+                            o.EstadoActual == EstadoOrden.Aprobado || o.EstadoActual == EstadoOrden.EnReparacion)
                         && !o.FechaFin.HasValue && o.Factura == null)
                     .OrderBy(o => o.Id)
                     .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = "OT #" + o.Id + " - " + o.EstadoActual })
@@ -263,7 +264,7 @@ namespace MecaniCar360.Controllers
         [ValidateAntiForgeryToken]
         [AdminEfectivo]
         [Permiso("STOCK_CREAR")]
-        public async Task<IActionResult> Crear([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockMinimo,StockActual")] Repuesto repuesto)
+        public async Task<IActionResult> Crear([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockMinimo,StockActual,Recuperable")] Repuesto repuesto)
         {
             if (!ModelState.IsValid)
             {
@@ -312,7 +313,7 @@ namespace MecaniCar360.Controllers
         [ValidateAntiForgeryToken]
         [AdminEfectivo]
         [Permiso("STOCK_MODIFICAR")]
-        public async Task<IActionResult> Editar([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockMinimo")] Repuesto repuesto)
+        public async Task<IActionResult> Editar([Bind("Id,SKU,Nombre,Marca,Modelo,Compatibilidad,CategoriaId,PrecioVenta,StockMinimo,Recuperable")] Repuesto repuesto)
         {
             if (!ModelState.IsValid)
             {

@@ -4,7 +4,9 @@
     {
         IngresoCompra,
         EgresoOrdenTrabajo,
-        Ajuste
+        Ajuste,
+        /// <summary>Devolución al inventario de material comprometido en una orden (cierre, cancelación o reducción de versión).</summary>
+        ReintegroOrdenTrabajo
     }
 
 }

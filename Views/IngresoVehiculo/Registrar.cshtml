@@ -8,7 +8,7 @@
     int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
     var retorno = Url.Action("Registrar", new { turnoId = turno.Id });
     var puedeEditarVehiculo = await Permisos.TienePermisoAsync(actor, "VEHICULO_MODIFICAR");
-    var abierto = turno.IngresoVehiculo == null && (turno.Estado == EstadoTurno.Pendiente || turno.Estado == EstadoTurno.Confirmado);
+    var abierto = turno.IngresoVehiculo == null && turno.Estado == EstadoTurno.Confirmado;
 }
 <div class="mc-components">
 <header class="mc-page-header"><h2>Registrar recepcion</h2></header>

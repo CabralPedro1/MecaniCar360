@@ -205,26 +205,32 @@ public class AuditoriaSesionesTests
                 foreach(Match match in Regex.Matches(source,@"\?\s*""([A-Z][A-Z0-9_]*)""\s*:\s*""([A-Z][A-Z0-9_]*)"""))
                 { emitted.Add(match.Groups[1].Value); emitted.Add(match.Groups[2].Value); }
             }
-            foreach (Match call in Regex.Matches(
-                source,
-                @"Registrar(?:Operacion|Onboarding|SesionAsync)\s*\(\s*([^,]{0,140}?)\s*,",
-                RegexOptions.Singleline))
-            {
-                foreach (Match ternario in Regex.Matches(
-                    call.Groups[1].Value,
-                    @"\?\s*""([A-Z][A-Z0-9_]*)""\s*:\s*""([A-Z][A-Z0-9_]*)"""))
-                {
-                    emitted.Add(ternario.Groups[1].Value);
-                    emitted.Add(ternario.Groups[2].Value);
-                }
-            }
+            // Primer argumento completo de cada emisión (con anidamiento de paréntesis, ternarios y cadenas):
+            // todo literal con forma de código que contenga se considera emitido.
+            foreach (Match call in Regex.Matches(source, @"Registrar(?:Operacion|Onboarding|SesionAsync)\s*\("))
+                foreach (Match literal in Regex.Matches(PrimerArgumento(source, call.Index + call.Length), @"""([A-Z][A-Z0-9_]*)"""))
+                    emitted.Add(literal.Groups[1].Value);
         }
         var catalog=CatalogoAuditoria.Operaciones.Select(o=>o.Codigo).ToHashSet(StringComparer.Ordinal);
         var missing=emitted.Where(code=>!catalog.Contains(code)).OrderBy(code=>code,StringComparer.Ordinal).ToArray();
         Assert.NotEmpty(emitted);
         // Retirados los cuatro emisores OAuth; las etiquetas históricas permanecen.
-        Assert.Equal(98,emitted.Count);
+        Assert.Equal(101,emitted.Count);   // 97 previos + ORDEN_CERRADA y 3 de ampliación (ahora detectados también dentro de ternarios anidados)
         Assert.DoesNotContain(emitted, code => code.Contains("GOOGLE", StringComparison.Ordinal));
         Assert.Empty(missing);
+    }
+
+    private static string PrimerArgumento(string source, int inicio)
+    {
+        int profundidad = 0;
+        for (int i = inicio; i < source.Length; i++)
+        {
+            char c = source[i];
+            if (c == '"') { i++; while (i < source.Length && source[i] != '"') { if (source[i] == '\\') i++; i++; } continue; }
+            if (c == '(' || c == '[' || c == '{') profundidad++;
+            else if (c == ')' || c == ']' || c == '}') { if (profundidad == 0) return source[inicio..i]; profundidad--; }
+            else if (c == ',' && profundidad == 0) return source[inicio..i];
+        }
+        return source[inicio..];
     }
 }

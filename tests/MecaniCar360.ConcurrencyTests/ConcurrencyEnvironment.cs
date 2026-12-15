@@ -68,7 +68,7 @@ public sealed class ConcurrencyEnvironment(string? requiredPurpose = null)
                 }
             }
             finally { ClaimLock.Release(); }
-            return new ActorContext(db, actor, Correo, proteccion, Avisos);
+            return new ActorContext(db, actor, Correo, proteccion, Avisos, TimeProvider.System);
         }
         catch { await db.DisposeAsync(); throw; }
     }
@@ -139,12 +139,15 @@ public sealed class ActorContext : IAsyncDisposable
     public PresupuestoService Presupuestos => provider.GetRequiredService<PresupuestoService>();
     public FacturaService Facturas => provider.GetRequiredService<FacturaService>();
     public StockService Stock => provider.GetRequiredService<StockService>();
+    public CierreOrdenService Cierres => provider.GetRequiredService<CierreOrdenService>();
     public DiagnosticoService Diagnosticos => provider.GetRequiredService<DiagnosticoService>();
     public RecepcionAgendaService AgendaRecepcion => provider.GetRequiredService<RecepcionAgendaService>();
     public TurnoService Turnos => provider.GetRequiredService<TurnoService>();
     public OrdenTrabajoService Ordenes => provider.GetRequiredService<OrdenTrabajoService>();
     public IngresoVehiculoService Recepcion => provider.GetRequiredService<IngresoVehiculoService>();
-    internal ActorContext(MecaniCarContext db, int actor, CorreoCuentaSimulado correo, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider proteccion, AvisosCorreoPrueba avisos)
+    public RegistroClienteService Registro => provider.GetRequiredService<RegistroClienteService>();
+    public AutorregistroMantenimientoService Mantenimiento => provider.GetRequiredService<AutorregistroMantenimientoService>();
+    internal ActorContext(MecaniCarContext db, int actor, CorreoCuentaSimulado correo, Microsoft.AspNetCore.DataProtection.IDataProtectionProvider proteccion, AvisosCorreoPrueba avisos, TimeProvider reloj)
     {
         Db = db;
         // Fixed accessor per independent scope; no ambient shared identity.
@@ -164,8 +167,10 @@ public sealed class ActorContext : IAsyncDisposable
             .AddTransient<RecepcionAgendaService>().AddTransient<StockService>().AddTransient<NotificacionService>().AddTransient<AgendaService>().AddTransient<VehiculoService>()
             .AddTransient<DominioVehicularService>().AddTransient<TurnoService>().AddTransient<OrdenTrabajoService>()
             .AddTransient<MecaniCar360.Patterns.Observer.OrdenSubject>()
-            .AddTransient<PresupuestoService>().AddTransient<FacturaService>().AddTransient<MarcaService>().AddTransient<ModeloService>()
+            .AddTransient<PresupuestoService>().AddTransient<CierreOrdenService>().AddTransient<FacturaService>().AddTransient<MarcaService>().AddTransient<ModeloService>()
             .AddTransient<OrdenStateService>().AddTransient<DiagnosticoService>().AddTransient<IngresoVehiculoService>()
+            .AddSingleton(reloj).AddSingleton(MecaniCar360.Helpers.AutorregistroOpciones.Predeterminadas)
+            .AddTransient<RegistroClienteService>().AddTransient<AutorregistroMantenimientoService>()
             .BuildServiceProvider();
     }
     public async ValueTask DisposeAsync() { await provider.DisposeAsync(); await Db.DisposeAsync(); }

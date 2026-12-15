@@ -1,0 +1,87 @@
+﻿@model MecaniCar360.Models.DTOs.CierreOrdenFormulario
+@using MecaniCar360.Models.Enums
+@{
+    var cancelacion = Model.ResultadoPrevisto == ResultadoCierreOrden.ReparacionCancelada;
+    ViewData["Title"] = (cancelacion ? "Cancelar reparación" : Model.ResultadoPrevisto == ResultadoCierreOrden.PresupuestoInicialRechazado ? "Cerrar orden con presupuesto rechazado" : "Cerrar orden sin reparación") + $" #{Model.OrdenTrabajoId}";
+}
+<div class="mc-components">
+    @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    <header class="mc-page-header"><h2>@ViewData["Title"]</h2></header>
+    <p>La orden pasa a <strong>Finalizado</strong> como cierre técnico: no se eliminan diagnósticos, versiones, trabajos ni movimientos de stock, y no genera garantía.
+        Se facturará sólo el diagnóstico realizado, los trabajos efectivamente realizados y el material no recuperable utilizado.</p>
+    @if (Model.AmpliacionPendiente)
+    {
+        <div class="alert alert-warning" role="status">Hay una ampliación pendiente de decisión: al cerrar quedará registrada como rechazada.</div>
+    }
+    <p><strong>Diagnóstico:</strong> @(Model.DiagnosticoCobrable ? $"se cobrará {Model.CostoDiagnostico:C2}" : "no se cobrará (sin diagnóstico realizado o sin costo establecido por el mecánico o ADMIN)")</p>
+
+    <form asp-action="Cerrar" method="post" class="mc-form-panel">
+        <input type="hidden" name="OrdenTrabajoId" value="@Model.OrdenTrabajoId" />
+
+        <div class="mb-3">
+            <label for="cierre-motivo" class="form-label">Motivo</label>
+            <select id="cierre-motivo" name="Motivo" class="form-select" required>
+                @foreach (var motivo in Enum.GetValues<MotivoCierreOrden>())
+                {
+                    <option value="@((int)motivo)">@(motivo switch {
+                        MotivoCierreOrden.DesistimientoCliente => "Desistimiento del cliente",
+                        MotivoCierreOrden.SinRespuestaCliente => "Sin respuesta del cliente",
+                        MotivoCierreOrden.ImposibilidadTecnica => "Imposibilidad técnica",
+                        MotivoCierreOrden.AmpliacionRechazadaSinContinuidad => "Ampliación rechazada: no puede completarse con seguridad",
+                        _ => "Otro" })</option>
+                }
+            </select>
+        </div>
+        <div class="mb-3">
+            <label for="cierre-detalle" class="form-label">Detalle del cierre (obligatorio)</label>
+            <textarea id="cierre-detalle" name="Detalle" class="form-control" rows="3" maxlength="1000" required></textarea>
+        </div>
+
+        @if (Model.Trabajos.Any())
+        {
+            <h3 class="h5">Trabajos del alcance aprobado</h3>
+            <div class="table-responsive" role="region" aria-label="Trabajos aprobados" tabindex="0">
+                <table class="table mc-table">
+                    <thead class="mc-table-heading"><tr><th scope="col">Trabajo</th><th scope="col">Aprobado</th><th scope="col">Precio unitario</th><th scope="col">Realizado</th></tr></thead>
+                    <tbody>
+                    @foreach (var trabajo in Model.Trabajos)
+                    {
+                        <tr>
+                            <td>@trabajo.Descripcion</td><td>@trabajo.CantidadAprobada</td><td>@trabajo.PrecioUnitario.ToString("C2")</td>
+                            <td><input type="number" min="0" max="@trabajo.CantidadAprobada" value="0" name="Realizadas[@trabajo.ItemId]" class="form-control" aria-label="Cantidad realizada de @trabajo.Descripcion" /></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        @if (Model.Materiales.Any())
+        {
+            <h3 class="h5">Material comprometido en la orden</h3>
+            <div class="table-responsive" role="region" aria-label="Material comprometido" tabindex="0">
+                <table class="table mc-table">
+                    <thead class="mc-table-heading"><tr><th scope="col">Material</th><th scope="col">Comprometido</th><th scope="col">Tipo</th><th scope="col">Utilizado o instalado (se cobra)</th></tr></thead>
+                    <tbody>
+                    @foreach (var material in Model.Materiales)
+                    {
+                        <tr>
+                            <td>@material.SKU — @material.Nombre</td><td>@material.Comprometida</td>
+                            <td>@(material.Recuperable ? "Recuperable" : "Consumible / no recuperable")</td>
+                            <td>
+                                <input type="number" min="0" max="@material.Comprometida" value="0" name="Utilizadas[@material.RepuestoId]" class="form-control" aria-label="Cantidad utilizada de @material.Nombre" />
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <p class="form-text">Declare la cantidad efectivamente utilizada o que permanece instalada en el vehículo: se factura y queda consumida. El resto se reintegra al inventario (movimiento de reintegro vinculado a la orden); informe sólo lo que realmente se devolvió o no se usó. La clasificación del material es informativa.</p>
+        }
+
+        <div class="mc-actions">
+            <button type="submit" class="btn btn-danger">@(cancelacion ? "Cancelar reparación" : "Cerrar orden")</button>
+            <a asp-action="Detalle" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-secondary">Volver</a>
+        </div>
+    </form>
+</div>
