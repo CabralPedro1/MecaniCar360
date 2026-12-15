@@ -395,9 +395,13 @@ namespace MecaniCar360.Services
         {
             var repuestoId = inventario.Repuesto.Id;
             if (cantidad <= 0) return ServiceResult.Error("La cantidad a reintegrar debe ser positiva.");
+            // Sólo el material de reparación (mismo criterio que ComprometidoNetoAsync): un egreso manual, como un
+            // consumible del diagnóstico, no puede condicionar a qué lote se devuelve el material.
+            var movimientosReparacion = _context.MovimientosStock
+                .Where(m => m.OrdenTrabajoId == ordenTrabajoId && m.RepuestoId == repuestoId)
+                .Where(EsMaterialDeReparacion).Select(m => m.Id);
             var netoPorLote = await _context.MovimientosStockLote
-                .Where(ml => ml.MovimientoStock.OrdenTrabajoId == ordenTrabajoId && ml.MovimientoStock.RepuestoId == repuestoId &&
-                    (ml.MovimientoStock.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo || ml.MovimientoStock.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo))
+                .Where(ml => movimientosReparacion.Contains(ml.MovimientoStockId))
                 .GroupBy(ml => ml.LoteRepuestoId)
                 .Select(g => new { LoteId = g.Key, Neto = g.Sum(ml => ml.MovimientoStock.Cantidad < 0 ? (long)ml.Cantidad : -(long)ml.Cantidad) })
                 .ToListAsync();

@@ -814,6 +814,61 @@ public sealed class CierreOrdenSqlTests
         }
         finally { await env.VerifyAsync(); }
     }
+
+    // Regresión (PR #7, 2.ª revisión): el reintegro debe calcular el neto por lote solo con el material de reparación. Un egreso manual
+    // posterior (otro lote) no puede desviar el reintegro hacia el lote equivocado.
+    [AutorregistroSqlTheory, Trait("Category", "CierreOrdenSql")]
+    [InlineData(0)]
+    public async Task Reintegro_ConEgresoManualPosterior_VuelveAlLoteDeLaAprobacion(int _)
+    {
+        var env = new AutorregistroSqlEnvironment();
+        try
+        {
+            var f = await CrearAsync(env, EstadoOrden.Diagnostico);
+            int repuesto, loteA, loteB;
+            await using (var s = await env.OpenAsync())
+            {
+                var db = s.Db;
+                var oferta = await db.ProveedorRepuestos.AsNoTracking().FirstAsync(o => o.RepuestoId == f.Consumible);
+                var r = new Repuesto { SKU = Guid.NewGuid().ToString("N")[..30], Nombre = "Dos lotes " + f.Label, PrecioVenta = 50m, StockActual = 2, StockMinimo = 0 };
+                var o2 = new ProveedorRepuesto { Repuesto = r, ProveedorId = oferta.ProveedorId, PrecioCompraActual = 5m };
+                var a = new LoteRepuesto { Repuesto = r, ProveedorRepuesto = o2, CodigoLote = Guid.NewGuid().ToString("N"), CantidadIngresada = 1, CantidadDisponible = 1, PrecioCompra = 5m, FechaIngreso = DateTime.UtcNow.AddDays(-3) };
+                var b = new LoteRepuesto { Repuesto = r, ProveedorRepuesto = o2, CodigoLote = Guid.NewGuid().ToString("N"), CantidadIngresada = 1, CantidadDisponible = 1, PrecioCompra = 5m, FechaIngreso = DateTime.UtcNow.AddDays(-1) };
+                db.LotesRepuesto.AddRange(a, b);
+                await db.SaveChangesAsync();
+                repuesto = r.Id; loteA = a.Id; loteB = b.Id;
+            }
+            var p = await PresupuestoAsync(env, f, ("Pieza", 1, 50m, repuesto));
+            await DecidirAsync(env, f, await EnviarAsync(env, f, p), true);          // la aprobación egresa 1 unidad del lote A (el más antiguo)
+            await using (var a = await env.OpenAsync(f.Admin))
+                Assert.True((await a.Stock.RegistrarSalidaAsync(repuesto, 1, f.Admin, "consumo interno", f.Orden, Guid.NewGuid())).Exitoso);   // egreso manual: lote B
+            await using (var r = await env.OpenAsync())
+            {
+                Assert.Equal((0, 0), (await r.Db.LotesRepuesto.Where(l => l.Id == loteA).Select(l => l.CantidadDisponible).SingleAsync(),
+                    await r.Db.LotesRepuesto.Where(l => l.Id == loteB).Select(l => l.CantidadDisponible).SingleAsync()));
+            }
+            await using (var a = await env.OpenAsync(f.Caja))
+            {
+                var cierre = new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.DesistimientoCliente, Detalle = "Desistimiento con cero unidades utilizadas" };
+                cierre.Utilizadas[repuesto] = 0;
+                var resultado = await a.Cierres.CerrarCompletoAsync(cierre, f.Caja);
+                Assert.True(resultado.Exitoso, resultado.Mensaje);
+            }
+            await using (var r = await env.OpenAsync())
+            {
+                Assert.Equal(1, await r.Db.LotesRepuesto.Where(l => l.Id == loteA).Select(l => l.CantidadDisponible).SingleAsync());   // vuelve al lote de la aprobación
+                Assert.Equal(0, await r.Db.LotesRepuesto.Where(l => l.Id == loteB).Select(l => l.CantidadDisponible).SingleAsync());   // el egreso manual sigue descontado
+                Assert.Equal(1, await StockAsync(env, repuesto));
+                var reintegros = await r.Db.MovimientosStock.Include(m => m.Lotes).Where(m => m.OrdenTrabajoId == f.Orden && m.RepuestoId == repuesto &&
+                    m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo).ToListAsync();
+                var unico = Assert.Single(reintegros);
+                var detalle = Assert.Single(unico.Lotes);
+                Assert.Equal((loteA, 1), (detalle.LoteRepuestoId, detalle.Cantidad));
+                Assert.Equal(2, await r.Db.MovimientosStock.CountAsync(m => m.OrdenTrabajoId == f.Orden && m.RepuestoId == repuesto && m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo));
+            }
+        }
+        finally { await env.VerifyAsync(); }
+    }
 }
 
 internal static class CierreOrdenSqlExtensiones

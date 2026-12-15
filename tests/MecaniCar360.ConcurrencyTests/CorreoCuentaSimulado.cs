@@ -41,11 +41,14 @@ internal sealed class CorreoCuentaSimulado() : EmailService(new ConfigurationBui
     private int attempts;
     public int Intentos => Volatile.Read(ref attempts);
     public bool Fallar { get; set; }
+    // Se ejecuta una sola vez, dentro del envío (SMTP simulado), después de registrar el mensaje: permite demorar de forma
+    // determinista la confirmación posterior al envío sin esperas reales.
+    public Func<Task>? DuranteElEnvio { get; set; }
     public string UltimoToken => tokens.Last();
     public string UltimoCuerpo { get; private set; } = "";
     public string UltimoAsunto { get; private set; } = "";
     public int UltimasVistasTexto { get; private set; }
-    protected override Task EnviarMensajeAsync(SmtpClient smtp, MailMessage mail)
+    protected override async Task EnviarMensajeAsync(SmtpClient smtp, MailMessage mail)
     {
         var match = Regex.Match(mail.Body, "(?:Restablecer|Index)#([^\"]+)");
         if (!match.Success) throw new InvalidOperationException("Unexpected fixture mail format.");
@@ -54,7 +57,8 @@ internal sealed class CorreoCuentaSimulado() : EmailService(new ConfigurationBui
         UltimasVistasTexto = mail.AlternateViews.Count(v => v.ContentType.MediaType == "text/plain");
         Interlocked.Increment(ref attempts);
         if (Fallar) throw new SmtpException("Simulated transport failure.");
-        return Task.CompletedTask;
+        var gancho = DuranteElEnvio; DuranteElEnvio = null;
+        if (gancho != null) await gancho();
     }
 }
 

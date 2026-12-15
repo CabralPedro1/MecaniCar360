@@ -20,6 +20,7 @@ public sealed class AutorregistroSqlTests
     [InlineData("Recordatorio")]
     [InlineData("RecordatorioFalla")]
     [InlineData("DosEnlacesVigentes")]
+    [InlineData("ConfirmacionTardia")]
     [InlineData("ActivadoNoRecuerdaNiSeElimina")]
     [InlineData("DniDuplicadoNoImpideVencer")]
     [InlineData("VencimientoAunConEnlaceAbierto")]
@@ -59,6 +60,7 @@ public sealed class AutorregistroSqlTests
                 case "Recordatorio": await Recordatorio(env, email); break;
                 case "RecordatorioFalla": await RecordatorioFalla(env, email); break;
                 case "DosEnlacesVigentes": await DosEnlacesVigentes(env, email); break;
+                case "ConfirmacionTardia": await ConfirmacionTardia(env, email); break;
                 case "ActivadoNoRecuerdaNiSeElimina": await ActivadoNoRecuerda(env, email); break;
                 case "DniDuplicadoNoImpideVencer": await DniDuplicado(env, email); break;
                 case "VencimientoAunConEnlaceAbierto": await VencimientoConEnlace(env, email); break;
@@ -268,6 +270,42 @@ public sealed class AutorregistroSqlTests
         await using var u = await env.OpenAsync();
         Assert.Equal(1, await u.Db.Usuarios.CountAsync(x => x.PersonaId == a.PersonaId));
         Assert.Equal(0, await u.Db.InvitacionesCliente.CountAsync(i => i.PersonaId == a.PersonaId && i.FechaConsumida == null && i.FechaInvalidacion == null));
+    }
+
+    // Regresión (PR #7, 2.ª revisión): la confirmación demorada del recordatorio A no puede invalidar la invitación B,
+    // emitida por el flujo real mientras A estaba en el envío (SMTP simulado, sin esperas reales).
+    private static async Task ConfirmacionTardia(AutorregistroSqlEnvironment env, string email)
+    {
+        await Solicitar(env, email);
+        var inicial = await Auto(env, email);
+        var original = env.Correo.UltimoToken;
+        env.Reloj.Avanzar(TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1));
+        string tokenA = "";
+        env.Correo.DuranteElEnvio = async () =>
+        {
+            tokenA = env.Correo.UltimoToken;
+            env.Reloj.Avanzar(TimeSpan.FromMinutes(6));   // permite la reemisión (intervalo mínimo superado)
+            await Solicitar(env, email);                   // B: reemisión mediante el servicio real, antes de confirmar A
+        };
+        Assert.Equal(1, (await Mantener(env)).Recordatorios);   // la confirmación de A se completa después de emitir B
+        var tokenB = env.Correo.UltimoToken;
+        Assert.NotEqual(tokenA, tokenB);
+        Assert.False(await TokenValido(env, original));
+        Assert.False(await TokenValido(env, tokenA));            // A permanece invalidada
+        Assert.True(await TokenValido(env, tokenB));             // B no fue invalidada por la confirmación tardía
+        Assert.Equal(1, await InvitacionesVigentes(env, email));
+        var luego = await Auto(env, email);
+        Assert.Equal(inicial.FechaVencimiento, luego.FechaVencimiento);
+        Assert.NotNull(luego.FechaRecordatorioEnviado);
+        await using (var s = await env.OpenAsync())
+            Assert.All(await s.Db.InvitacionesCliente.AsNoTracking().Where(i => i.PersonaId == inicial.PersonaId).ToListAsync(),
+                i => Assert.True(i.FechaExpiracion <= inicial.FechaVencimiento));
+        Assert.False((await Activar(env, tokenA, DniUnico())).Exitoso);   // A no puede reutilizarse
+        Assert.True((await Activar(env, tokenB, DniUnico())).Exitoso);    // B permite activar la cuenta
+        Assert.False((await Activar(env, tokenB, DniUnico())).Exitoso);
+        await using var u = await env.OpenAsync();
+        Assert.Equal(1, await u.Db.Usuarios.CountAsync(x => x.PersonaId == inicial.PersonaId));
+        Assert.Equal(0, await u.Db.InvitacionesCliente.CountAsync(i => i.PersonaId == inicial.PersonaId && i.FechaConsumida == null && i.FechaInvalidacion == null));
     }
 
     private static async Task RecordatorioFalla(AutorregistroSqlEnvironment env, string email)

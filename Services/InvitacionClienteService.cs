@@ -371,13 +371,18 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             await BloquearPersonaAsync(personaId.Value);
-            // Con el envío confirmado, el enlace nuevo reemplaza a los anteriores aún vigentes (salvo una activación
-            // concurrente, que ya los invalidó a todos).
-            await db.InvitacionesCliente.Where(i => i.PersonaId == personaId.Value && i.Id != nueva.Id &&
-                    i.FechaConsumida == null && i.FechaInvalidacion == null)
-                .ExecuteUpdateAsync(s => s.SetProperty(i => i.FechaInvalidacion, Ahora));
-            await db.AutorregistrosCliente.Where(x => x.Id == autorregistroId)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.FechaRecordatorioEnviado, Ahora));
+            // Con el envío confirmado, el enlace nuevo reemplaza a los ANTERIORES aún vigentes (salvo una activación
+            // concurrente, que ya los invalidó a todos). La confirmación puede llegar tarde: bajo el bloqueo de la persona se
+            // comprueba que este enlace siga vigente y solo se invalidan los de Id menor, nunca los posteriores.
+            var ahoraConfirmacion = Ahora;
+            var sigueVigente = await db.InvitacionesCliente.AnyAsync(i => i.Id == nueva.Id && i.PersonaId == personaId.Value &&
+                i.FechaConsumida == null && i.FechaInvalidacion == null && ahoraConfirmacion < i.FechaExpiracion);
+            if (sigueVigente)
+                await db.InvitacionesCliente.Where(i => i.PersonaId == personaId.Value && i.Id < nueva.Id &&
+                        i.FechaConsumida == null && i.FechaInvalidacion == null)
+                    .ExecuteUpdateAsync(s => s.SetProperty(i => i.FechaInvalidacion, ahoraConfirmacion));
+            await db.AutorregistrosCliente.Where(x => x.Id == autorregistroId && x.FechaRecordatorioEnviado == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.FechaRecordatorioEnviado, ahoraConfirmacion));
             auditoria.RegistrarAutorregistro("AUTORREGISTRO_RECORDATORIO_ENVIADO", personaId.Value);
             await db.SaveChangesAsync();
             await tx.CommitAsync();

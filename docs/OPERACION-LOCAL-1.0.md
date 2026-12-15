@@ -85,7 +85,7 @@ dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration C
 git diff --check
 ```
 
-No habilitar opt-in de integración ni ejecutar todos los proyectos indiscriminadamente. Resultado vigente (15/12/2026): build sin errores ni advertencias; 935 pruebas no SQL aprobadas, con modelo/snapshot alineados; 32 escenarios SQL aprobados en una base descartable. El arnés con identidad restringida y las integraciones con opt-in no se ejecutaron.
+No habilitar opt-in de integración ni ejecutar todos los proyectos indiscriminadamente. Resultado vigente (15/12/2026): build sin errores ni advertencias; 935 pruebas no SQL aprobadas, con modelo/snapshot alineados; 35 escenarios SQL aprobados en una base descartable. El arnés con identidad restringida y las integraciones con opt-in no se ejecutaron.
 
 | Síntoma | Comprobación mínima | Qué evitar |
 |---|---|---|
