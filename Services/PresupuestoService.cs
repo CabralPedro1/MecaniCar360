@@ -205,7 +205,8 @@ namespace MecaniCar360.Services
                     var aprobada = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
                         .Where(v => v.PresupuestoId == presupuesto.Id && v.Decision == EstadoPresupuestoVersion.Aprobado)
                         .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
-                    if (aprobada != null && !ConservaAlcanceAprobado(aprobada.Items, presupuesto.Items))
+                    if (aprobada != null && !ConservaAlcance(aprobada.Items.Select(i => new LineaAlcance(i.RepuestoId, i.Descripcion, i.Cantidad, i.PrecioUnitario)),
+                            presupuesto.Items.Select(i => new LineaAlcance(i.RepuestoId, i.Descripcion, i.Cantidad, i.PrecioUnitario))))
                         return ServiceResult<PresupuestoOperacion>.Error("Con la reparación iniciada sólo pueden agregarse trabajos o materiales y ampliarse cantidades: no se pueden quitar ni reducir conceptos ya autorizados. Si debe reducirse el alcance, cancele la reparación declarando lo realizado y lo utilizado.");
                 }
                 var numero = (await _context.PresupuestoVersiones
@@ -220,7 +221,7 @@ namespace MecaniCar360.Services
                     PresupuestoId = presupuesto.Id, NumeroVersion = numero, Total = presupuesto.Total,
                     Decision = EstadoPresupuestoVersion.Pendiente, FechaEnvio = ahora,
                     EnviadaPorUsuarioId = usuario.Id,
-                    Items = presupuesto.Items.Select(i => new PresupuestoVersionItem
+                    Items = presupuesto.Items.OrderBy(i => i.Id).Select(i => new PresupuestoVersionItem
                     {
                         Descripcion = i.Descripcion, Cantidad = i.Cantidad,
                         PrecioUnitario = i.PrecioUnitario, RepuestoId = i.RepuestoId
@@ -246,15 +247,37 @@ namespace MecaniCar360.Services
             }, "El presupuesto está disponible para su aprobación.");
         }
 
-        // Cada concepto aprobado (por repuesto o, si es trabajo, por descripción) debe seguir presente con
-        // cantidad y precio unitario no menores.
-        private static bool ConservaAlcanceAprobado(IEnumerable<PresupuestoVersionItem> aprobados, IEnumerable<PresupuestoItem> borrador)
+        public readonly record struct LineaAlcance(int? RepuestoId, string Descripcion, int Cantidad, decimal PrecioUnitario);
+
+        // Una versión conserva el alcance aprobado si, para cada concepto (repuesto o, si es trabajo, descripción),
+        // cubre la cantidad aprobada y cada unidad aprobada queda cubierta por una unidad de precio no menor.
+        // Las líneas se comparan unidad a unidad (precios descendentes): un mismo repuesto con precios distintos
+        // no se reduce a un único precio mínimo o máximo.
+        public static bool ConservaAlcance(IEnumerable<LineaAlcance> aprobadas, IEnumerable<LineaAlcance> nuevas)
         {
-            static string Clave(int? repuestoId, string descripcion) => repuestoId.HasValue ? $"R{repuestoId}" : "T" + descripcion.Trim().ToUpperInvariant();
-            var actuales = borrador.GroupBy(i => Clave(i.RepuestoId, i.Descripcion))
-                .ToDictionary(g => g.Key, g => (Cantidad: g.Sum(i => (long)i.Cantidad), Precio: g.Min(i => i.PrecioUnitario)));
-            return aprobados.GroupBy(i => Clave(i.RepuestoId, i.Descripcion))
-                .All(g => actuales.TryGetValue(g.Key, out var a) && a.Cantidad >= g.Sum(i => (long)i.Cantidad) && a.Precio >= g.Max(i => i.PrecioUnitario));
+            static string Clave(LineaAlcance l) => l.RepuestoId.HasValue ? $"R{l.RepuestoId}" : "T" + l.Descripcion.Trim().ToUpperInvariant();
+            static List<(long Cantidad, decimal Precio)> Tramos(IEnumerable<LineaAlcance> ls) =>
+                ls.Where(l => l.Cantidad > 0).OrderByDescending(l => l.PrecioUnitario).Select(l => ((long)l.Cantidad, l.PrecioUnitario)).ToList();
+            var porClave = nuevas.ToLookup(Clave);
+            foreach (var grupo in aprobadas.GroupBy(Clave))
+            {
+                var requeridas = Tramos(grupo);
+                var disponibles = Tramos(porClave[grupo.Key]);
+                var j = 0;
+                var resto = disponibles.Count > 0 ? disponibles[0].Cantidad : 0;
+                foreach (var (cantidad, precio) in requeridas)
+                {
+                    var falta = cantidad;
+                    while (falta > 0)
+                    {
+                        if (j >= disponibles.Count || disponibles[j].Precio < precio) return false;
+                        var tomadas = Math.Min(falta, resto);
+                        falta -= tomadas; resto -= tomadas;
+                        if (resto == 0) { j++; resto = j < disponibles.Count ? disponibles[j].Cantidad : 0; }
+                    }
+                }
+            }
+            return true;
         }
 
         public Task<ServiceResult<PresupuestoOperacion>> AprobarAsync(int presupuestoVersionId, int usuarioSolicitanteId) =>
@@ -301,6 +324,18 @@ namespace MecaniCar360.Services
                 if (aprobar)
                 {
                     if (version.Items.Count == 0) return ServiceResult<PresupuestoOperacion>.Error("La versión no contiene ítems.");
+                    // Con la reparación iniciada el alcance ya autorizado no puede reducirse: se revalida al decidir,
+                    // dentro de la transacción, porque la versión pudo enviarse antes de iniciarse la reparación.
+                    if (ampliacion && orden.EstadoActual == EstadoOrden.EnReparacion)
+                    {
+                        var vigente = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
+                            .Where(v => v.PresupuestoId == version.PresupuestoId && v.NumeroVersion < version.NumeroVersion &&
+                                v.Decision == EstadoPresupuestoVersion.Aprobado)
+                            .OrderByDescending(v => v.NumeroVersion).FirstAsync();
+                        if (!ConservaAlcance(vigente.Items.Select(i => new LineaAlcance(i.RepuestoId, i.Descripcion, i.Cantidad, i.PrecioUnitario)),
+                                version.Items.Select(i => new LineaAlcance(i.RepuestoId, i.Descripcion, i.Cantidad, i.PrecioUnitario))))
+                            return ServiceResult<PresupuestoOperacion>.Error("Con la reparación iniciada la versión no puede reducir lo ya autorizado. Rechácela y, si debe reducirse el alcance, cancele la reparación mediante el cierre de la orden.");
+                    }
                     var stock = await _stock.ProcesarAprobacionIncrementalAsync(orden.Id, usuario.Id, version.Id);
                     if (!stock.Exitoso) return ServiceResult<PresupuestoOperacion>.Error(stock.Mensaje);
                     if (!string.IsNullOrEmpty(stock.Mensaje)) mensaje += " " + stock.Mensaje;

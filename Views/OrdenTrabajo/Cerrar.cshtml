@@ -1,14 +1,21 @@
 ﻿@model MecaniCar360.Models.DTOs.CierreOrdenFormulario
 @using MecaniCar360.Models.Enums
+@using MecaniCar360.Models.DTOs
 @{
     var cancelacion = Model.ResultadoPrevisto == ResultadoCierreOrden.ReparacionCancelada;
     ViewData["Title"] = (cancelacion ? "Cancelar reparación" : Model.ResultadoPrevisto == ResultadoCierreOrden.PresupuestoInicialRechazado ? "Cerrar orden con presupuesto rechazado" : "Cerrar orden sin reparación") + $" #{Model.OrdenTrabajoId}";
 }
 <div class="mc-components">
+    @{
+        var ingresado = ViewData["Solicitud"] as CerrarOrdenRequest;
+        string Cantidad(Dictionary<int, int?>? valores, int clave) =>
+            ingresado == null ? "0" : valores != null && valores.TryGetValue(clave, out var v) ? v?.ToString() ?? "" : "";
+    }
     @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+    @if (!ViewData.ModelState.IsValid) { <div class="alert alert-danger" role="alert">Revise las cantidades ingresadas: deben ser números enteros válidos. No se registró ningún cambio.</div> }
     <header class="mc-page-header"><h2>@ViewData["Title"]</h2></header>
     <p>La orden pasa a <strong>Finalizado</strong> como cierre técnico: no se eliminan diagnósticos, versiones, trabajos ni movimientos de stock, y no genera garantía.
-        Se facturará sólo el diagnóstico realizado, los trabajos efectivamente realizados y el material no recuperable utilizado.</p>
+        Se facturará sólo el diagnóstico realizado (cuya tarifa ya comprende sus consumibles propios), los trabajos autorizados efectivamente realizados y el material autorizado efectivamente utilizado. Los consumibles del diagnóstico no se listan ni se reintegran.</p>
     @if (Model.AmpliacionPendiente)
     {
         <div class="alert alert-warning" role="status">Hay una ampliación pendiente de decisión: al cerrar quedará registrada como rechazada.</div>
@@ -23,7 +30,7 @@
             <select id="cierre-motivo" name="Motivo" class="form-select" required>
                 @foreach (var motivo in Enum.GetValues<MotivoCierreOrden>())
                 {
-                    <option value="@((int)motivo)">@(motivo switch {
+                    <option value="@((int)motivo)" selected="@(ingresado?.Motivo == motivo)">@(motivo switch {
                         MotivoCierreOrden.DesistimientoCliente => "Desistimiento del cliente",
                         MotivoCierreOrden.SinRespuestaCliente => "Sin respuesta del cliente",
                         MotivoCierreOrden.ImposibilidadTecnica => "Imposibilidad técnica",
@@ -34,7 +41,7 @@
         </div>
         <div class="mb-3">
             <label for="cierre-detalle" class="form-label">Detalle del cierre (obligatorio)</label>
-            <textarea id="cierre-detalle" name="Detalle" class="form-control" rows="3" maxlength="1000" required></textarea>
+            <textarea id="cierre-detalle" name="Detalle" class="form-control" rows="3" maxlength="1000" required>@ingresado?.Detalle</textarea>
         </div>
 
         @if (Model.Trabajos.Any())
@@ -48,7 +55,7 @@
                     {
                         <tr>
                             <td>@trabajo.Descripcion</td><td>@trabajo.CantidadAprobada</td><td>@trabajo.PrecioUnitario.ToString("C2")</td>
-                            <td><input type="number" min="0" max="@trabajo.CantidadAprobada" value="0" name="Realizadas[@trabajo.ItemId]" class="form-control" aria-label="Cantidad realizada de @trabajo.Descripcion" /></td>
+                            <td><input type="number" min="0" max="@trabajo.CantidadAprobada" value="@Cantidad(ingresado?.Realizadas, trabajo.ItemId)" required name="Realizadas[@trabajo.ItemId]" class="form-control" aria-label="Cantidad realizada de @trabajo.Descripcion" /></td>
                         </tr>
                     }
                     </tbody>
@@ -58,7 +65,7 @@
 
         @if (Model.Materiales.Any())
         {
-            <h3 class="h5">Material comprometido en la orden</h3>
+            <h3 class="h5">Material de reparación autorizado y entregado a la orden</h3>
             <div class="table-responsive" role="region" aria-label="Material comprometido" tabindex="0">
                 <table class="table mc-table">
                     <thead class="mc-table-heading"><tr><th scope="col">Material</th><th scope="col">Comprometido</th><th scope="col">Tipo</th><th scope="col">Utilizado o instalado (se cobra)</th></tr></thead>
@@ -69,7 +76,7 @@
                             <td>@material.SKU — @material.Nombre</td><td>@material.Comprometida</td>
                             <td>@(material.Recuperable ? "Recuperable" : "Consumible / no recuperable")</td>
                             <td>
-                                <input type="number" min="0" max="@material.Comprometida" value="0" name="Utilizadas[@material.RepuestoId]" class="form-control" aria-label="Cantidad utilizada de @material.Nombre" />
+                                <input type="number" min="0" max="@material.Comprometida" value="@Cantidad(ingresado?.Utilizadas, material.RepuestoId)" required name="Utilizadas[@material.RepuestoId]" class="form-control" aria-label="Cantidad utilizada de @material.Nombre" />
                             </td>
                         </tr>
                     }

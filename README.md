@@ -1,6 +1,6 @@
 # MecaniCar360
 
-> **Estado de validación (15/12/2026, cambios sin commit):** compilación sin errores ni advertencias; 932 pruebas no SQL aprobadas (incluye la comparación modelo/snapshot); 25 escenarios SQL aprobados sobre una base descartable, con verificación de DVH/DVV y claves foráneas. No ejecutados: el arnés de concurrencia con identidad restringida, las integraciones `OnboardingSql` y `FacturacionCircuitoSql`, los recorridos en navegador y los POST HTTP reales. Detalle en [testing](docs/testing.md).
+> **Estado de validación (15/12/2026, cambios sin commit):** compilación sin errores ni advertencias; 935 pruebas no SQL aprobadas (incluye la comparación modelo/snapshot); 32 escenarios SQL aprobados sobre una base descartable, con verificación de DVH/DVV y claves foráneas. No ejecutados: el arnés de concurrencia con identidad restringida, las integraciones `OnboardingSql` y `FacturacionCircuitoSql`, los recorridos en navegador y los POST HTTP reales. Detalle en [testing](docs/testing.md).
 
 Proyecto académico de Ingeniería en Sistemas para la gestión de un taller mecánico. MecaniCar360 integra la atención al cliente, el trabajo técnico, los repuestos y el circuito administrativo en una aplicación web local.
 

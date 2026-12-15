@@ -496,6 +496,20 @@ namespace MecaniCar360.Controllers
             if (usuarioSolicitanteId == null)
                 return RedirectToAction("Login", "Account");
 
+            if (!ModelState.IsValid)
+            {
+                // Entrada inválida (cantidad vacía o fuera de rango): no se invoca al servicio y se conserva lo ingresado.
+                var formulario = await _cierreOrdenService.ObtenerFormularioAsync(solicitud.OrdenTrabajoId, usuarioSolicitanteId.Value);
+                if (!formulario.Exitoso)
+                {
+                    TempData["Error"] = formulario.Mensaje;
+                    return RedirectToAction(nameof(Detalle), new { id = solicitud.OrdenTrabajoId });
+                }
+                await PrepararNavegacionAsync(usuarioSolicitanteId.Value);
+                ViewData["Solicitud"] = solicitud;
+                return View(formulario.Data);
+            }
+
             var resultado = await _cierreOrdenService.CerrarAsync(solicitud, usuarioSolicitanteId.Value);
             if (!resultado.Exitoso)
             {

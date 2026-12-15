@@ -80,6 +80,7 @@ public static class CatalogoAuditoria
         new("PRESUPUESTO_AMPLIACION_APROBADA", "Presupuestos", "Aprobar ampliación de presupuesto"),
         new("PRESUPUESTO_AMPLIACION_ENVIADA", "Presupuestos", "Enviar ampliación de presupuesto"),
         new("PRESUPUESTO_AMPLIACION_RECHAZADA", "Presupuestos", "Rechazar ampliación de presupuesto"),
+        new("PRESUPUESTO_AMPLIACION_DESCARTADA", "Presupuestos", "Descartar ampliación que reducía el alcance al iniciar la reparación"),
         new("PRESUPUESTO_APROBADO", "Presupuestos", "Aprobar presupuesto"),
         new("PRESUPUESTO_CREADO", "Presupuestos", "Crear presupuesto"),
         new("PRESUPUESTO_ENVIADO", "Presupuestos", "Enviar presupuesto"),

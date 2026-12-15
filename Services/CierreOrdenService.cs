@@ -35,7 +35,7 @@ namespace MecaniCar360.Services
             _estados = estados;
         }
 
-        public async Task<ServiceResult<CierreOrdenFormulario>> ObtenerFormularioAsync(int ordenTrabajoId, int usuarioId)
+        public virtual async Task<ServiceResult<CierreOrdenFormulario>> ObtenerFormularioAsync(int ordenTrabajoId, int usuarioId)
         {
             if (!await _permisos.TienePermisoAsync(usuarioId, "ORDEN_CERRAR"))
                 return ServiceResult<CierreOrdenFormulario>.Error("No tiene permiso para cerrar órdenes.");
@@ -63,7 +63,7 @@ namespace MecaniCar360.Services
             });
         }
 
-        public async Task<ServiceResult> CerrarAsync(CerrarOrdenRequest solicitud, int usuarioId)
+        public virtual async Task<ServiceResult> CerrarAsync(CerrarOrdenRequest solicitud, int usuarioId)
         {
             if (solicitud == null) return ServiceResult.Error("Solicitud inválida.");
             if (!await _permisos.TienePermisoAsync(usuarioId, "ORDEN_CERRAR"))
@@ -99,7 +99,9 @@ namespace MecaniCar360.Services
                 var items = new List<CierreOrdenItem>();
                 foreach (var trabajo in trabajos.OrderBy(t => t.ItemId))
                 {
-                    var realizada = solicitud.Realizadas.GetValueOrDefault(trabajo.ItemId);
+                    if (!solicitud.Realizadas.TryGetValue(trabajo.ItemId, out var informada) || informada is null)
+                        return await Rechazar(tx, $"Informe la cantidad realizada de '{trabajo.Descripcion}' (0 si no se realizó).");
+                    var realizada = informada.Value;
                     if (realizada > trabajo.CantidadAprobada)
                         return await Rechazar(tx, $"La cantidad realizada de '{trabajo.Descripcion}' supera la aprobada.");
                     items.Add(new CierreOrdenItem { PresupuestoVersionItemId = trabajo.ItemId, CantidadRealizada = realizada });
@@ -110,12 +112,22 @@ namespace MecaniCar360.Services
                 if (solicitud.Utilizadas.Keys.Any(id => !comprometido.ContainsKey(id)))
                     return await Rechazar(tx, "Algún material informado no está comprometido en la orden.");
                 var materiales = new List<CierreOrdenMaterial>();
+                // Cantidad autorizada por repuesto en la última versión aprobada: lo utilizado nunca puede superarla.
+                var vigente = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
+                    .Where(v => v.Presupuesto.OrdenTrabajoId == orden.Id && v.Decision == EstadoPresupuestoVersion.Aprobado)
+                    .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
+                var autorizadas = (vigente?.Items ?? []).Where(i => i.RepuestoId.HasValue)
+                    .GroupBy(i => i.RepuestoId!.Value).ToDictionary(g => g.Key, g => g.Sum(i => (long)i.Cantidad));
                 foreach (var repuestoId in comprometido.Keys.OrderBy(id => id))
                 {
                     var total = comprometido[repuestoId];
-                    var utilizada = solicitud.Utilizadas.GetValueOrDefault(repuestoId);
+                    if (!solicitud.Utilizadas.TryGetValue(repuestoId, out var declarada) || declarada is null)
+                        return await Rechazar(tx, "Informe la cantidad utilizada de cada material comprometido (0 si no se utilizó).");
+                    var utilizada = declarada.Value;
                     if (utilizada > total)
                         return await Rechazar(tx, "La cantidad utilizada supera el material comprometido en la orden.");
+                    if (utilizada > autorizadas.GetValueOrDefault(repuestoId))
+                        return await Rechazar(tx, "La cantidad utilizada supera la autorizada en el presupuesto aprobado: no se factura material no autorizado. Regularice la diferencia mediante una ampliación aprobada o declare sólo lo autorizado.");
                     var reintegrar = total - utilizada;
                     if (reintegrar > 0)
                     {

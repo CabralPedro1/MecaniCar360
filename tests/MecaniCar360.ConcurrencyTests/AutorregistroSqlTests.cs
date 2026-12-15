@@ -19,6 +19,7 @@ public sealed class AutorregistroSqlTests
     [InlineData("CuentaActiva")]
     [InlineData("Recordatorio")]
     [InlineData("RecordatorioFalla")]
+    [InlineData("DosEnlacesVigentes")]
     [InlineData("ActivadoNoRecuerdaNiSeElimina")]
     [InlineData("DniDuplicadoNoImpideVencer")]
     [InlineData("VencimientoAunConEnlaceAbierto")]
@@ -57,6 +58,7 @@ public sealed class AutorregistroSqlTests
                 }
                 case "Recordatorio": await Recordatorio(env, email); break;
                 case "RecordatorioFalla": await RecordatorioFalla(env, email); break;
+                case "DosEnlacesVigentes": await DosEnlacesVigentes(env, email); break;
                 case "ActivadoNoRecuerdaNiSeElimina": await ActivadoNoRecuerda(env, email); break;
                 case "DniDuplicadoNoImpideVencer": await DniDuplicado(env, email); break;
                 case "VencimientoAunConEnlaceAbierto": await VencimientoConEnlace(env, email); break;
@@ -231,9 +233,47 @@ public sealed class AutorregistroSqlTests
         Assert.Equal(a.FechaVencimiento, await s.Db.InvitacionesCliente.AsNoTracking().Where(i => i.PersonaId == a.PersonaId && i.FechaInvalidacion == null).MaxAsync(i => i.FechaExpiracion));
     }
 
+    // Caso excepcional: un envío exitoso cuya confirmación falla deja vigentes el enlace anterior y el nuevo.
+    private static async Task DosEnlacesVigentes(AutorregistroSqlEnvironment env, string email)
+    {
+        await Solicitar(env, email);
+        var a = await Auto(env, email);
+        var primero = env.Correo.UltimoToken;
+        env.Reloj.Avanzar(TimeSpan.FromHours(25));
+        var segundo = MecaniCar360.Helpers.TokenInvitacion.Generar();
+        var tercero = MecaniCar360.Helpers.TokenInvitacion.Generar();
+        var ahora = env.Reloj.GetUtcNow().UtcDateTime;
+        await using (var s = await env.OpenAsync())
+        {
+            foreach (var t in new[] { segundo, tercero })
+                s.Db.InvitacionesCliente.Add(new InvitacionCliente { PersonaId = a.PersonaId, EmailDestino = a.EmailNormalizado,
+                    TokenHash = MecaniCar360.Helpers.TokenInvitacion.Hash(t), FechaCreacion = ahora,
+                    FechaExpiracion = MecaniCar360.Helpers.AutorregistroOpciones.ExpiracionToken(ahora, a.FechaVencimiento) });
+            await s.Db.SaveChangesAsync();
+        }
+        Assert.True(await TokenValido(env, primero));
+        Assert.True(await TokenValido(env, segundo));
+        await using (var r = await env.OpenAsync())
+            Assert.All(await r.Db.InvitacionesCliente.AsNoTracking().Where(i => i.PersonaId == a.PersonaId).ToListAsync(),
+                i => Assert.True(i.FechaExpiracion <= a.FechaVencimiento && i.FechaExpiracion <= i.FechaCreacion.AddHours(48)));   // ninguno supera el vencimiento original
+        // Activaciones concurrentes con enlaces distintos: exactamente una prospera.
+        var resultados = await Task.WhenAll(Activar(env, segundo, DniUnico()), Activar(env, tercero, DniUnico()));
+        Assert.Equal(1, resultados.Count(x => x.Exitoso));
+        Assert.False(await TokenValido(env, primero));       // el uso de uno invalida los restantes
+        Assert.False(await TokenValido(env, segundo));
+        Assert.False(await TokenValido(env, tercero));
+        Assert.False((await Activar(env, primero, DniUnico())).Exitoso);   // sin segunda activación ni reutilización
+        Assert.False((await Activar(env, segundo, DniUnico())).Exitoso);
+        Assert.False((await Activar(env, tercero, DniUnico())).Exitoso);
+        await using var u = await env.OpenAsync();
+        Assert.Equal(1, await u.Db.Usuarios.CountAsync(x => x.PersonaId == a.PersonaId));
+        Assert.Equal(0, await u.Db.InvitacionesCliente.CountAsync(i => i.PersonaId == a.PersonaId && i.FechaConsumida == null && i.FechaInvalidacion == null));
+    }
+
     private static async Task RecordatorioFalla(AutorregistroSqlEnvironment env, string email)
     {
         await Solicitar(env, email);
+        var original = env.Correo.UltimoToken;
         env.Reloj.Avanzar(TimeSpan.FromHours(24) + TimeSpan.FromMinutes(1));
         env.Correo.Fallar = true;
         Assert.Equal(0, (await Mantener(env)).Recordatorios);
@@ -241,10 +281,16 @@ public sealed class AutorregistroSqlTests
         Assert.Null(a.FechaReservaRecordatorio);                                // reserva liberada tras un fallo explícito
         Assert.Null(a.FechaRecordatorioEnviado);
         Assert.Equal(1, await Auditorias(env, a.PersonaId, "AUTORREGISTRO_RECORDATORIO_ENVIO_FALLIDO"));
+        Assert.True(await TokenValido(env, original));                          // el enlace recibido sigue vigente tras el fallo
+        Assert.Equal(1, await InvitacionesVigentes(env, email));
         env.Correo.Fallar = false;
         Assert.Equal(1, (await Mantener(env)).Recordatorios);                   // el siguiente ciclo lo reintenta
         Assert.Equal(0, (await Mantener(env)).Recordatorios);
         Assert.Equal(3, env.Correo.Intentos);                                   // alta + intento fallido + recordatorio
+        Assert.False(await TokenValido(env, original));                         // confirmado el envío, el nuevo reemplaza al anterior
+        Assert.True(await TokenValido(env, env.Correo.UltimoToken));
+        Assert.Equal(1, await InvitacionesVigentes(env, email));
+        Assert.Equal(a.FechaVencimiento, (await Auto(env, email)).FechaVencimiento);   // no se extiende el vencimiento
         Assert.NotNull((await Auto(env, email)).FechaRecordatorioEnviado);
     }
 

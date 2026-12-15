@@ -287,8 +287,8 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
     internal static string FormatoFecha(DateTime utc) =>
         DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime().ToString("dd/MM/yyyy 'a las' HH:mm", new System.Globalization.CultureInfo("es-AR")) + " h";
 
-    // Recordatorio único del autorregistro. Reserva (en la misma transacción que el nuevo enlace), envío fuera de la
-    // transacción y confirmación posterior. Ante un fallo explícito de SMTP se libera la reserva y se reintenta en el
+    // Recordatorio único del autorregistro. Reserva (en la misma transacción que el nuevo enlace, sin revocar el anterior), envío fuera de la
+    // transacción y confirmación posterior (que revoca los enlaces previos). Ante un fallo explícito de SMTP se libera la reserva y se reintenta en el
     // próximo ciclo; ante una interrupción ambigua (después de reservar) NO se reenvía: prioriza no duplicar.
     internal async Task<ServiceResult> EnviarRecordatorioAsync(int autorregistroId)
     {
@@ -319,7 +319,7 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.FechaReservaRecordatorio, ahora));
             if (reservadas != 1) return ServiceResult.Ok("Sin recordatorio pendiente.");
             token = TokenInvitacion.Generar();
-            await InvalidarAsync(personaId.Value, ahora);
+            // El enlace anterior se conserva (con su vencimiento original) hasta confirmar el envío del nuevo.
             vencimiento = a.FechaVencimiento; nombre = p.Nombre;
             nueva = new InvitacionCliente { PersonaId = personaId.Value, EmailDestino = email, TokenHash = TokenInvitacion.Hash(token),
                 FechaCreacion = ahora, FechaExpiracion = AutorregistroOpciones.ExpiracionToken(ahora, a.FechaVencimiento) };
@@ -370,6 +370,12 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            await BloquearPersonaAsync(personaId.Value);
+            // Con el envío confirmado, el enlace nuevo reemplaza a los anteriores aún vigentes (salvo una activación
+            // concurrente, que ya los invalidó a todos).
+            await db.InvitacionesCliente.Where(i => i.PersonaId == personaId.Value && i.Id != nueva.Id &&
+                    i.FechaConsumida == null && i.FechaInvalidacion == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.FechaInvalidacion, Ahora));
             await db.AutorregistrosCliente.Where(x => x.Id == autorregistroId)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.FechaRecordatorioEnviado, Ahora));
             auditoria.RegistrarAutorregistro("AUTORREGISTRO_RECORDATORIO_ENVIADO", personaId.Value);

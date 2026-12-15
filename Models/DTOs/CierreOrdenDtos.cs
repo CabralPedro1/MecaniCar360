@@ -27,9 +27,9 @@ namespace MecaniCar360.Models.DTOs
         public string? Detalle { get; set; }
 
         /// <summary>PresupuestoVersionItemId -> cantidad realizada (0 si no figura).</summary>
-        public Dictionary<int, int> Realizadas { get; set; } = new();
+        public Dictionary<int, int?> Realizadas { get; set; } = new();
 
-        /// <summary>RepuestoId -> cantidad utilizada (sólo se admite para material no recuperable; 0 si no figura).</summary>
-        public Dictionary<int, int> Utilizadas { get; set; } = new();
+        /// <summary>RepuestoId -> cantidad utilizada (obligatorio para cada material comprometido; 0 explícito si no se utilizó, nulo/ausente = no informada).</summary>
+        public Dictionary<int, int?> Utilizadas { get; set; } = new();
     }
 }

@@ -4,6 +4,7 @@ using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
 using Microsoft.EntityFrameworkCore;
+using MecaniCar360.Services;
 using Xunit;
 
 namespace MecaniCar360.Concurrency;
@@ -213,45 +214,54 @@ public sealed class CierreOrdenSqlTests
             // A) Sin materiales: no se factura sin cierre; el cierre sólo cobra el diagnóstico.
             var a1 = await OrdenRechazadaAsync(env, 0, 0);
             await using (var c = await env.OpenAsync(a1.Caja)) Assert.False((await c.Facturas.EmitirAsync(a1.Orden, a1.Caja)).Exitoso);
-            await using (var c = await env.OpenAsync(a1.Caja)) Assert.True((await c.Cierres.CerrarAsync(CierreRechazada(a1), a1.Caja)).Exitoso);
+            await using (var c = await env.OpenAsync(a1.Caja)) Assert.True((await c.Cierres.CerrarCompletoAsync(CierreRechazada(a1), a1.Caja)).Exitoso);
             Assert.Equal(EstadoOrden.Finalizado, await EstadoAsync(env, a1.Orden));
             var fa = await FacturarAsync(env, a1, a1.Caja);
             Assert.Equal(100m, fa.Total);
             await PagarYEntregarAsync(env, a1, fa);
 
-            // B) Consumibles utilizados parcialmente + recuperable devuelto: sólo se reintegra lo devuelto/no usado y se cobra lo usado.
+            // B) Consumibles del diagnóstico (egresos manuales): están comprendidos en la tarifa del diagnóstico. No integran el
+            //    material de reparación, no se facturan por separado y no se reintegran; el stock refleja el consumo físico.
             var b = await OrdenRechazadaAsync(env, 2, 1);
             Assert.Equal(8, await StockAsync(env, b.Consumible)); Assert.Equal(9, await StockAsync(env, b.Recuperable));
-            await using (var c = await env.OpenAsync(b.Caja)) Assert.False((await c.Facturas.EmitirAsync(b.Orden, b.Caja)).Exitoso);   // material sin resolver
-            await using (var c = await env.OpenAsync(b.ClienteUsuario)) Assert.False((await c.Cierres.CerrarAsync(CierreRechazada(b), b.ClienteUsuario)).Exitoso);
-            await using (var c = await env.OpenAsync(b.Mecanico)) Assert.False((await c.Cierres.CerrarAsync(CierreRechazada(b), b.Mecanico)).Exitoso);
+            await using (var c = await env.OpenAsync(b.Caja)) Assert.False((await c.Facturas.EmitirAsync(b.Orden, b.Caja)).Exitoso);   // sin cierre no se factura
+            await using (var c = await env.OpenAsync(b.ClienteUsuario)) Assert.False((await c.Cierres.CerrarCompletoAsync(CierreRechazada(b), b.ClienteUsuario)).Exitoso);
+            await using (var c = await env.OpenAsync(b.Mecanico)) Assert.False((await c.Cierres.CerrarCompletoAsync(CierreRechazada(b), b.Mecanico)).Exitoso);
             await using (var c = await env.OpenAsync(b.Caja))
             {
-                Assert.False((await c.Cierres.CerrarAsync(CierreRechazada(b, (b.Consumible, 3)), b.Caja)).Exitoso);   // más de lo entregado
-                Assert.True((await c.Cierres.CerrarAsync(CierreRechazada(b, (b.Consumible, 1)), b.Caja)).Exitoso);    // 1 usado; 1 consumible y 1 recuperable vuelven
-                Assert.False((await c.Cierres.CerrarAsync(CierreRechazada(b), b.Caja)).Exitoso);                     // un solo cierre: sin reintegros duplicados
+                var formulario = await c.Cierres.ObtenerFormularioAsync(b.Orden, b.Caja);
+                Assert.True(formulario.Exitoso);
+                Assert.Empty(formulario.Data!.Materiales);                                                                      // no hay material de reparación autorizado
+                Assert.False((await c.Cierres.CerrarCompletoAsync(CierreRechazada(b, (b.Consumible, 1)), b.Caja)).Exitoso);    // no puede declararse como utilizado material no autorizado
+                Assert.True((await c.Cierres.CerrarCompletoAsync(CierreRechazada(b), b.Caja)).Exitoso);
+                Assert.False((await c.Cierres.CerrarCompletoAsync(CierreRechazada(b), b.Caja)).Exitoso);                       // un solo cierre
             }
-            Assert.Equal(9, await StockAsync(env, b.Consumible)); Assert.Equal(10, await StockAsync(env, b.Recuperable));
+            Assert.Equal(8, await StockAsync(env, b.Consumible)); Assert.Equal(9, await StockAsync(env, b.Recuperable));       // sin reintegros: consumo físico intacto
             await using (var r = await env.OpenAsync())
             {
                 var cierre = await r.Db.CierresOrden.Include(x => x.Materiales).SingleAsync(x => x.OrdenTrabajoId == b.Orden);
                 Assert.Equal((EstadoOrden.Rechazado, EstadoOrden.Finalizado, ResultadoCierreOrden.PresupuestoInicialRechazado), (cierre.EstadoAnterior, cierre.EstadoResultante, cierre.Resultado));
-                Assert.Equal(2, await r.Db.MovimientosStock.CountAsync(m => m.OrdenTrabajoId == b.Orden && m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo));
+                Assert.Empty(cierre.Materiales);
+                Assert.Equal(0, await r.Db.MovimientosStock.CountAsync(m => m.OrdenTrabajoId == b.Orden && m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo));
                 Assert.Equal(2, await r.Db.MovimientosStock.CountAsync(m => m.OrdenTrabajoId == b.Orden && m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo));   // egresos originales intactos
                 Assert.Null((await r.Db.OrdenesTrabajo.SingleAsync(o => o.Id == b.Orden)).FechaFin);
             }
             var fb = await FacturarAsync(env, b, b.Caja);
-            Assert.Equal(120m, fb.Total);   // diagnóstico 100 + 1 consumible utilizado × 20; sin mano de obra ni lo devuelto
-            Assert.Equal(2, fb.Items.Count);
+            Assert.Equal(100m, fb.Total);   // sólo el diagnóstico: sus consumibles no se facturan aparte
+            Assert.Single(fb.Items);
             await PagarYEntregarAsync(env, b, fb);
 
-            // C) ADMIN cierra declarando todo utilizado/instalado, aunque una pieza esté clasificada como recuperable.
+            // C) ADMIN cierra la misma situación: mismo resultado; la propiedad Recuperable no altera la facturación ni el stock.
             var c3 = await OrdenRechazadaAsync(env, 2, 1);
-            await using (var c = await env.OpenAsync(c3.Admin)) Assert.True((await c.Cierres.CerrarAsync(CierreRechazada(c3, (c3.Consumible, 2), (c3.Recuperable, 1)), c3.Admin)).Exitoso);
+            await using (var c = await env.OpenAsync(c3.Admin)) Assert.True((await c.Cierres.CerrarCompletoAsync(CierreRechazada(c3), c3.Admin)).Exitoso);
             Assert.Equal((8, 9), (await StockAsync(env, c3.Consumible), await StockAsync(env, c3.Recuperable)));
             var fc = await FacturarAsync(env, c3, c3.Caja);
-            Assert.Equal(190m, fc.Total);   // 100 + 2 × 20 + 1 × 50
+            Assert.Equal(100m, fc.Total);
             await PagarYEntregarAsync(env, c3, fc);
+
+            // D) El texto reservado a las aprobaciones no puede usarse en una salida manual.
+            await using (var c = await env.OpenAsync(c3.Admin))
+                Assert.False((await c.Stock.RegistrarSalidaAsync(c3.Consumible, 1, c3.Admin, "Aprobación de versión #1 falsa", c3.Orden, Guid.NewGuid())).Exitoso);
         }
         finally { await env.VerifyAsync(); }
     }
@@ -418,8 +428,8 @@ public sealed class CierreOrdenSqlTests
         try
         {
             var f = await CrearAsync(env, origen);
-            var realizadas = new Dictionary<int, int>();
-            var utilizado = new Dictionary<int, int>();
+            var realizadas = new Dictionary<int, int?>();
+            var utilizado = new Dictionary<int, int?>();
             decimal esperado = 0m;
             if (origen != EstadoOrden.Pendiente)
             {
@@ -454,10 +464,10 @@ public sealed class CierreOrdenSqlTests
 
             await using (var a = await env.OpenAsync(f.Caja))
             {
-                var r = await a.Cierres.CerrarAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.DesistimientoCliente,
+                var r = await a.Cierres.CerrarCompletoAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.DesistimientoCliente,
                     Detalle = "El cliente desiste", Realizadas = realizadas, Utilizadas = utilizado }, f.Caja);
                 Assert.True(r.Exitoso, r.Mensaje);
-                Assert.False((await a.Cierres.CerrarAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.Otro, Detalle = "x" }, f.Caja)).Exitoso);   // un solo cierre
+                Assert.False((await a.Cierres.CerrarCompletoAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.Otro, Detalle = "x" }, f.Caja)).Exitoso);   // un solo cierre
             }
 
             await using (var r = await env.OpenAsync())
@@ -517,7 +527,7 @@ public sealed class CierreOrdenSqlTests
             var v = await EnviarAsync(env, f, p);
             await using (var a = await env.OpenAsync(f.Admin))
             {
-                var r = await a.Cierres.CerrarAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.SinRespuestaCliente, Detalle = "Sin respuesta tras tres intentos" }, f.Admin);
+                var r = await a.Cierres.CerrarCompletoAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.SinRespuestaCliente, Detalle = "Sin respuesta tras tres intentos" }, f.Admin);
                 Assert.True(r.Exitoso, r.Mensaje);
             }
             await using (var r2 = await env.OpenAsync())
@@ -554,7 +564,7 @@ public sealed class CierreOrdenSqlTests
                 trabajo = await r.Db.PresupuestoVersionItems.Where(i => i.PresupuestoVersion.Presupuesto.OrdenTrabajoId == f.Orden && i.Descripcion == "Mano de obra").Select(i => i.Id).FirstAsync();
             await using (var a = await env.OpenAsync(f.Caja))
             {
-                var r = await a.Cierres.CerrarAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.AmpliacionRechazadaSinContinuidad,
+                var r = await a.Cierres.CerrarCompletoAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.AmpliacionRechazadaSinContinuidad,
                     Detalle = "No puede completarse con seguridad", Realizadas = { [trabajo] = 2 }, Utilizadas = { [f.Consumible] = 2 } }, f.Caja);
                 Assert.True(r.Exitoso, r.Mensaje);
             }
@@ -578,23 +588,23 @@ public sealed class CierreOrdenSqlTests
             await PresupuestoCompletoAprobadoAsync(env, f);
             var comprometidoAntes = (await StockAsync(env, f.Consumible), await StockAsync(env, f.Recuperable));
             CerrarOrdenRequest Pedido(string? detalle = "Motivo") => new() { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.ImposibilidadTecnica, Detalle = detalle };
-            await using (var a = await env.OpenAsync(f.ClienteUsuario)) Assert.False((await a.Cierres.CerrarAsync(Pedido(), f.ClienteUsuario)).Exitoso);
-            await using (var a = await env.OpenAsync(f.Mecanico)) Assert.False((await a.Cierres.CerrarAsync(Pedido(), f.Mecanico)).Exitoso);
+            await using (var a = await env.OpenAsync(f.ClienteUsuario)) Assert.False((await a.Cierres.CerrarCompletoAsync(Pedido(), f.ClienteUsuario)).Exitoso);
+            await using (var a = await env.OpenAsync(f.Mecanico)) Assert.False((await a.Cierres.CerrarCompletoAsync(Pedido(), f.Mecanico)).Exitoso);
             await using (var a = await env.OpenAsync(f.Mecanico)) Assert.False((await a.Cierres.ObtenerFormularioAsync(f.Orden, f.Mecanico)).Exitoso);
             await using (var a = await env.OpenAsync(f.Caja))
             {
-                Assert.False((await a.Cierres.CerrarAsync(Pedido(null), f.Caja)).Exitoso);                                   // motivo obligatorio
-                Assert.False((await a.Cierres.CerrarAsync(Pedido(" "), f.Caja)).Exitoso);
+                Assert.False((await a.Cierres.CerrarCompletoAsync(Pedido(null), f.Caja)).Exitoso);                                   // motivo obligatorio
+                Assert.False((await a.Cierres.CerrarCompletoAsync(Pedido(" "), f.Caja)).Exitoso);
                 var motivoInvalido = Pedido(); motivoInvalido.Motivo = (MotivoCierreOrden)99;
-                Assert.False((await a.Cierres.CerrarAsync(motivoInvalido, f.Caja)).Exitoso);
+                Assert.False((await a.Cierres.CerrarCompletoAsync(motivoInvalido, f.Caja)).Exitoso);
                 var excedeUtilizada = Pedido(); excedeUtilizada.Utilizadas[f.Consumible] = 3;
-                Assert.False((await a.Cierres.CerrarAsync(excedeUtilizada, f.Caja)).Exitoso);
+                Assert.False((await a.Cierres.CerrarCompletoAsync(excedeUtilizada, f.Caja)).Exitoso);
                 var excedeRealizada = Pedido(); excedeRealizada.Realizadas[int.MaxValue] = 1;
-                Assert.False((await a.Cierres.CerrarAsync(excedeRealizada, f.Caja)).Exitoso);
+                Assert.False((await a.Cierres.CerrarCompletoAsync(excedeRealizada, f.Caja)).Exitoso);
                 var negativa = Pedido(); negativa.Utilizadas[f.Consumible] = -1;
-                Assert.False((await a.Cierres.CerrarAsync(negativa, f.Caja)).Exitoso);
+                Assert.False((await a.Cierres.CerrarCompletoAsync(negativa, f.Caja)).Exitoso);
                 var ajeno = Pedido(); ajeno.Utilizadas[int.MaxValue] = 1;
-                Assert.False((await a.Cierres.CerrarAsync(ajeno, f.Caja)).Exitoso);
+                Assert.False((await a.Cierres.CerrarCompletoAsync(ajeno, f.Caja)).Exitoso);
                 var formulario = await a.Cierres.ObtenerFormularioAsync(f.Orden, f.Caja);
                 Assert.True(formulario.Exitoso);
                 Assert.Equal(2, formulario.Data!.Materiales.Count);
@@ -604,7 +614,7 @@ public sealed class CierreOrdenSqlTests
                 Assert.False(await r.Db.CierresOrden.AnyAsync(c => c.OrdenTrabajoId == f.Orden));
             Assert.Equal(EstadoOrden.Aprobado, await EstadoAsync(env, f.Orden));
             Assert.Equal(comprometidoAntes, (await StockAsync(env, f.Consumible), await StockAsync(env, f.Recuperable)));
-            await using (var a = await env.OpenAsync(f.Admin)) Assert.True((await a.Cierres.CerrarAsync(Pedido(), f.Admin)).Exitoso);
+            await using (var a = await env.OpenAsync(f.Admin)) Assert.True((await a.Cierres.CerrarCompletoAsync(Pedido(), f.Admin)).Exitoso);
             Assert.Equal(EstadoOrden.Finalizado, await EstadoAsync(env, f.Orden));
         }
         finally { await env.VerifyAsync(); }
@@ -640,5 +650,183 @@ public sealed class CierreOrdenSqlTests
             Assert.True(await new MecaniCar360.Services.PermisoService(b.Db).TienePermisoAsync(f.Caja, "ORDEN_CERRAR"));
         }
         finally { await env.VerifyAsync(); }
+    }
+
+    // PR #7, observación 2: un mismo repuesto aprobado en líneas con precios distintos se imputa por línea (Id ascendente).
+    [AutorregistroSqlTheory, Trait("Category", "CierreOrdenSql")]
+    [InlineData(0, 100.0, 10)]
+    [InlineData(1, 200.0, 9)]       // 1 trabajo × 100 + 1 unidad a $100
+    [InlineData(2, 350.0, 8)]       // 1 trabajo × 100 + $100 + $150
+    public async Task Cierre_RepuestoRepetidoConPreciosDistintos_ImputaCadaUnidadASuLinea(int utilizadas, double esperado, int stockFinal)
+    {
+        var env = new AutorregistroSqlEnvironment();
+        try
+        {
+            var f = await CrearAsync(env, EstadoOrden.Diagnostico);
+            var p = await PresupuestoAsync(env, f, ("Mano de obra", 1, 100m, null), ("Aceite línea A", 1, 100m, f.Consumible), ("Aceite línea B", 1, 150m, f.Consumible));
+            await DecidirAsync(env, f, await EnviarAsync(env, f, p), true);
+            Assert.Equal(8, await StockAsync(env, f.Consumible));
+            await using (var a = await env.OpenAsync(f.Mecanico)) Assert.True((await a.Ordenes.IniciarReparacionAsync(f.Orden, f.Mecanico)).Exitoso);
+            int trabajo;
+            await using (var r = await env.OpenAsync())
+                trabajo = await r.Db.PresupuestoVersionItems.Where(i => i.PresupuestoVersion.Presupuesto.OrdenTrabajoId == f.Orden && i.RepuestoId == null).Select(i => i.Id).SingleAsync();
+            await using (var a = await env.OpenAsync(f.Caja))
+            {
+                var cierre = await a.Cierres.CerrarAsync(new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.DesistimientoCliente, Detalle = "Cancelación",
+                    Realizadas = { [trabajo] = 1 }, Utilizadas = { [f.Consumible] = utilizadas } }, f.Caja);
+                Assert.True(cierre.Exitoso, cierre.Mensaje);
+            }
+            var factura = await FacturarAsync(env, f, f.Caja);
+            Assert.Equal((decimal)esperado, factura.Total);
+            await using (var r = await env.OpenAsync())
+            {
+                var lineas = await r.Db.FacturaItems.Where(i => i.FacturaId == factura.Id && i.Descripcion.StartsWith("Aceite")).OrderBy(i => i.Id).ToListAsync();
+                Assert.Equal(utilizadas, lineas.Sum(i => i.Cantidad));
+                Assert.All(lineas, l => Assert.Equal(l.Descripcion.EndsWith("A") ? 100m : 150m, l.PrecioUnitario));
+            }
+            Assert.Equal(stockFinal, await StockAsync(env, f.Consumible));      // lo no utilizado se reintegra
+        }
+        finally { await env.VerifyAsync(); }
+    }
+
+    // PR #7, observación 3: faltantes no se interpretan como cero y un cierre inválido no persiste nada.
+    [AutorregistroSqlTheory, Trait("Category", "CierreOrdenSql")]
+    [InlineData(0)]
+    public async Task Cierre_CantidadNoInformada_SeRechazaSinPersistirNada(int _)
+    {
+        var env = new AutorregistroSqlEnvironment();
+        try
+        {
+            var f = await CrearAsync(env, EstadoOrden.Diagnostico);
+            await PresupuestoCompletoAprobadoAsync(env, f);
+            var stockAntes = (await StockAsync(env, f.Consumible), await StockAsync(env, f.Recuperable));
+            int trabajo;
+            await using (var r = await env.OpenAsync())
+                trabajo = await r.Db.PresupuestoVersionItems.Where(i => i.PresupuestoVersion.Presupuesto.OrdenTrabajoId == f.Orden && i.RepuestoId == null).Select(i => i.Id).SingleAsync();
+            await using (var a = await env.OpenAsync(f.Caja))
+            {
+                CerrarOrdenRequest Base() => new() { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.DesistimientoCliente, Detalle = "Cancelación" };
+                var sinTrabajo = Base(); sinTrabajo.Utilizadas[f.Consumible] = 0; sinTrabajo.Utilizadas[f.Recuperable] = 0;
+                Assert.False((await a.Cierres.CerrarAsync(sinTrabajo, f.Caja)).Exitoso);                     // trabajo no informado
+                var nulo = Base(); nulo.Realizadas[trabajo] = null; nulo.Utilizadas[f.Consumible] = 0; nulo.Utilizadas[f.Recuperable] = 0;
+                Assert.False((await a.Cierres.CerrarAsync(nulo, f.Caja)).Exitoso);                           // vacío
+                var sinMaterial = Base(); sinMaterial.Realizadas[trabajo] = 0; sinMaterial.Utilizadas[f.Consumible] = 1;
+                Assert.False((await a.Cierres.CerrarAsync(sinMaterial, f.Caja)).Exitoso);                    // falta un material comprometido
+            }
+            Assert.Equal(EstadoOrden.Aprobado, await EstadoAsync(env, f.Orden));
+            Assert.Equal(stockAntes, (await StockAsync(env, f.Consumible), await StockAsync(env, f.Recuperable)));
+            await using (var r = await env.OpenAsync())
+            {
+                Assert.False(await r.Db.CierresOrden.AnyAsync(c => c.OrdenTrabajoId == f.Orden));
+                Assert.False(await r.Db.Facturas.AnyAsync(x => x.OrdenTrabajoId == f.Orden));
+            }
+            await using (var a = await env.OpenAsync(f.Caja))
+            {   // el cero explícito sí es válido
+                var cero = new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.DesistimientoCliente, Detalle = "Cancelación",
+                    Realizadas = { [trabajo] = 0 }, Utilizadas = { [f.Consumible] = 0, [f.Recuperable] = 0 } };
+                Assert.True((await a.Cierres.CerrarAsync(cero, f.Caja)).Exitoso);
+            }
+            Assert.Equal(10, await StockAsync(env, f.Consumible));
+        }
+        finally { await env.VerifyAsync(); }
+    }
+
+    // PR #7, observación 1: una versión que reduce el alcance aprobado no puede quedar vigente con la reparación en curso.
+    [AutorregistroSqlTheory, Trait("Category", "CierreOrdenSql")]
+    [InlineData(0)]
+    public async Task Ampliacion_ReduccionPendienteAlIniciarReparacion_SeDescartaYConservaLaAprobada(int _)
+    {
+        var env = new AutorregistroSqlEnvironment();
+        try
+        {
+            var f = await CrearAsync(env, EstadoOrden.Diagnostico);
+            var p = await PresupuestoAsync(env, f, ("Frenos", 1, 100m, null), ("Alineación", 1, 80m, null));
+            var v1 = await EnviarAsync(env, f, p);
+            await DecidirAsync(env, f, v1, true);
+            int alineacion;
+            await using (var r = await env.OpenAsync())
+                alineacion = await r.Db.PresupuestoItems.Where(i => i.PresupuestoId == p && i.Descripcion == "Alineación").Select(i => i.Id).SingleAsync();
+            await using (var a = await env.OpenAsync(f.Mecanico)) Assert.True((await a.Presupuestos.EliminarItemAsync(p, alineacion, f.Mecanico)).Exitoso);
+            var v2 = await EnviarAsync(env, f, p);            // antes de iniciar la reparación se admite reducir
+            await using (var a = await env.OpenAsync(f.Mecanico)) Assert.True((await a.Ordenes.IniciarReparacionAsync(f.Orden, f.Mecanico)).Exitoso);
+            await using (var r = await env.OpenAsync())
+            {
+                var version2 = await r.Db.PresupuestoVersiones.AsNoTracking().SingleAsync(v => v.Id == v2);
+                Assert.Equal(EstadoPresupuestoVersion.Rechazado, version2.Decision);          // no queda pendiente bloqueando la finalización
+                var presupuesto = await r.Db.Presupuestos.AsNoTracking().Include(x => x.Items).SingleAsync(x => x.Id == p);
+                Assert.Equal(EstadoPresupuesto.Aprobado, presupuesto.Estado);
+                Assert.Equal(2, presupuesto.Items.Count);                                      // el borrador vuelve a la versión aprobada
+                Assert.Equal(EstadoPresupuestoVersion.Aprobado, (await r.Db.PresupuestoVersiones.AsNoTracking().SingleAsync(v => v.Id == v1)).Decision);
+            }
+            Assert.Equal(EstadoOrden.EnReparacion, await EstadoAsync(env, f.Orden));
+            // Defensa en profundidad: aun si una reducción llegara a quedar pendiente, no puede aprobarse.
+            await using (var a = await env.OpenAsync())
+            {
+                await a.Db.PresupuestoVersiones.Where(v => v.Id == v2).ExecuteUpdateAsync(s => s.SetProperty(v => v.Decision, EstadoPresupuestoVersion.Pendiente).SetProperty(v => v.FechaDecision, (DateTime?)null));
+                await a.Db.Presupuestos.Where(x => x.Id == p).ExecuteUpdateAsync(s => s.SetProperty(x => x.Estado, EstadoPresupuesto.Pendiente));
+            }
+            await using (var a = await env.OpenAsync(f.ClienteUsuario))
+                Assert.False((await a.Presupuestos.AprobarAsync(v2, f.ClienteUsuario)).Exitoso);
+            await using (var r = await env.OpenAsync())
+                Assert.Equal(EstadoPresupuestoVersion.Pendiente, (await r.Db.PresupuestoVersiones.AsNoTracking().SingleAsync(v => v.Id == v2)).Decision);
+            await using (var a = await env.OpenAsync(f.ClienteUsuario)) Assert.True((await a.Presupuestos.RechazarAsync(v2, f.ClienteUsuario, "No se autoriza")).Exitoso);
+        }
+        finally { await env.VerifyAsync(); }
+    }
+
+    // Regla de negocio: los consumibles del diagnóstico son independientes del material de reparación autorizado.
+    [AutorregistroSqlTheory, Trait("Category", "CierreOrdenSql")]
+    [InlineData(0)]
+    public async Task Diagnostico_ConsumibleManual_NoSeImputaAlPresupuesto_NiSeFacturaNiSeReintegraAlCancelar(int _)
+    {
+        var env = new AutorregistroSqlEnvironment();
+        try
+        {
+            var f = await CrearAsync(env, EstadoOrden.Diagnostico);
+            await using (var a = await env.OpenAsync(f.Admin))
+            {
+                Assert.True((await a.Ordenes.ActualizarCostoDiagnosticoAsync(f.Orden, 100m, f.Admin)).Exitoso);
+                Assert.True((await a.Stock.RegistrarSalidaAsync(f.Consumible, 1, f.Admin, "consumible del diagnóstico", f.Orden, Guid.NewGuid())).Exitoso);
+            }
+            Assert.Equal(9, await StockAsync(env, f.Consumible));
+            var p = await PresupuestoAsync(env, f, ("Mano de obra", 1, 250m, null), ("Aceite", 2, 20m, f.Consumible));
+            await DecidirAsync(env, f, await EnviarAsync(env, f, p), true);
+            Assert.Equal(7, await StockAsync(env, f.Consumible));      // 1 del diagnóstico + 2 de la reparación autorizada
+            await using (var a = await env.OpenAsync(f.Mecanico)) Assert.True((await a.Ordenes.IniciarReparacionAsync(f.Orden, f.Mecanico)).Exitoso);
+            int trabajo;
+            await using (var r = await env.OpenAsync())
+                trabajo = await r.Db.PresupuestoVersionItems.Where(i => i.PresupuestoVersion.Presupuesto.OrdenTrabajoId == f.Orden && i.RepuestoId == null).Select(i => i.Id).SingleAsync();
+            await using (var a = await env.OpenAsync(f.Caja))
+            {
+                var formulario = await a.Cierres.ObtenerFormularioAsync(f.Orden, f.Caja);
+                Assert.Equal(2, formulario.Data!.Materiales.Single().Comprometida);                  // sólo el material de reparación
+                var exceso = new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.DesistimientoCliente, Detalle = "Cancelación",
+                    Realizadas = { [trabajo] = 0 }, Utilizadas = { [f.Consumible] = 3 } };
+                Assert.False((await a.Cierres.CerrarAsync(exceso, f.Caja)).Exitoso);                 // más de lo autorizado: no se factura
+                var cierre = new CerrarOrdenRequest { OrdenTrabajoId = f.Orden, Motivo = MotivoCierreOrden.DesistimientoCliente, Detalle = "Cancelación",
+                    Realizadas = { [trabajo] = 0 }, Utilizadas = { [f.Consumible] = 1 } };
+                Assert.True((await a.Cierres.CerrarAsync(cierre, f.Caja)).Exitoso);
+            }
+            Assert.Equal(8, await StockAsync(env, f.Consumible));      // se reintegra 1 de reparación; el del diagnóstico permanece consumido
+            var factura = await FacturarAsync(env, f, f.Caja);
+            Assert.Equal(120m, factura.Total);                         // diagnóstico (una vez) + 1 aceite autorizado × 20
+            Assert.Equal(1, factura.Items.Count(i => i.Descripcion.StartsWith("Diagnóstico")));
+        }
+        finally { await env.VerifyAsync(); }
+    }
+}
+
+internal static class CierreOrdenSqlExtensiones
+{
+    // Las solicitudes de las pruebas omiten las cantidades en cero: se completan explícitamente (el servicio exige cada cantidad).
+    public static async Task<ServiceResult> CerrarCompletoAsync(this CierreOrdenService servicio, CerrarOrdenRequest solicitud, int usuario)
+    {
+        var formulario = await servicio.ObtenerFormularioAsync(solicitud.OrdenTrabajoId, usuario);
+        if (formulario.Exitoso)
+        {
+            foreach (var t in formulario.Data!.Trabajos) solicitud.Realizadas.TryAdd(t.ItemId, 0);
+            foreach (var m in formulario.Data!.Materiales) solicitud.Utilizadas.TryAdd(m.RepuestoId, 0);
+        }
+        return await servicio.CerrarAsync(solicitud, usuario);
     }
 }

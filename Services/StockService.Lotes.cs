@@ -224,12 +224,22 @@ namespace MecaniCar360.Services
             });
         }
 
+        // Los egresos generados por la aprobación de una versión son material de reparación autorizado. Los egresos manuales
+        // (p. ej. consumibles del diagnóstico) no lo son: forman parte de la tarifa del diagnóstico y no se imputan a ninguna versión.
+        internal const string PrefijoAprobacion = "Aprobación de versión #";
+
+        private static System.Linq.Expressions.Expression<Func<MovimientoStock, bool>> EsMaterialDeReparacion =>
+            m => m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo ||
+                 (m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo && m.Observaciones != null && m.Observaciones.StartsWith(PrefijoAprobacion));
+
         public async Task<ServiceResult> RegistrarSalidaAsync(int repuestoId, int cantidad,
             int usuarioId, string? observaciones, int ordenTrabajoId, Guid claveOperacion)
         {
             if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_MOVIMIENTO")) return ServiceResult.Error("Acceso denegado.");
             if (repuestoId <= 0 || ordenTrabajoId <= 0 || cantidad <= 0 || observaciones?.Length > 500)
                 return ServiceResult.Error("La salida requiere OT, repuesto y cantidad positivos y observaciones de hasta 500 caracteres.");
+            if (observaciones != null && observaciones.TrimStart().StartsWith(PrefijoAprobacion, StringComparison.OrdinalIgnoreCase))
+                return ServiceResult.Error("Las observaciones no pueden comenzar con el texto reservado a las aprobaciones de presupuesto.");
             return await EjecutarMovimientoAsync(claveOperacion, usuarioId, "Salida",
                 HuellaMovimiento("Salida", repuestoId, cantidad, observaciones, orden: ordenTrabajoId), async registro =>
             {
@@ -330,7 +340,7 @@ namespace MecaniCar360.Services
                 var estado = await BloquearInventarioAsync(repuestoId, exigirActivo: solicitado > 0);
                 if (!estado.Exitoso) return ServiceResult.Error(estado.Mensaje);
                 var movimientos = _context.MovimientosStock.Where(m => m.OrdenTrabajoId == ordenTrabajoId &&
-                    m.RepuestoId == repuestoId && (m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo || m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo));
+                    m.RepuestoId == repuestoId).Where(EsMaterialDeReparacion);
                 if (await movimientos.AnyAsync(m => m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo ? m.Cantidad >= 0 : m.Cantidad <= 0))
                     return ServiceResult.Error("Existe un movimiento de la orden con signo inválido.");
                 var procesado = -(await movimientos.SumAsync(m => (long?)m.Cantidad) ?? 0);
@@ -362,11 +372,10 @@ namespace MecaniCar360.Services
             return ServiceResult.Ok(aviso);
         }
 
-        // Material comprometido por repuesto en una orden: egresos menos reintegros. Participa en la transacción del caller.
+        // Material de reparación comprometido por repuesto en una orden: egresos de aprobación menos reintegros (excluye los consumibles del diagnóstico). Participa en la transacción del caller.
         internal async Task<Dictionary<int, int>> ComprometidoNetoAsync(int ordenTrabajoId)
         {
-            var filas = await _context.MovimientosStock.Where(m => m.OrdenTrabajoId == ordenTrabajoId &&
-                    (m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo || m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo))
+            var filas = await _context.MovimientosStock.Where(m => m.OrdenTrabajoId == ordenTrabajoId).Where(EsMaterialDeReparacion)
                 .GroupBy(m => m.RepuestoId).Select(g => new { RepuestoId = g.Key, Neto = -g.Sum(m => (long)m.Cantidad) }).ToListAsync();
             return filas.Where(f => f.Neto > 0).ToDictionary(f => f.RepuestoId, f => (int)f.Neto);
         }

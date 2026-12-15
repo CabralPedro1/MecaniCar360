@@ -547,12 +547,14 @@ namespace MecaniCar360.Services
                     esAdmin ? null : mecanicoId;
             }
 
+            var descartada = await DescartarReduccionesPendientesAsync(orden.Id, usuarioSolicitanteId);
             _auditoria.RegistrarOperacion("ORDEN_INICIADA", "OrdenTrabajo", orden.Id, usuarioSolicitanteId);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
 
-            return ServiceResult.Ok(
-                "Reparación iniciada correctamente.");
+            return ServiceResult.Ok(descartada
+                ? "Reparación iniciada. Se descartó una modificación pendiente del presupuesto que reducía lo ya aprobado; el cliente fue notificado."
+                : "Reparación iniciada correctamente.");
         }
 
 
@@ -979,6 +981,44 @@ namespace MecaniCar360.Services
                     pr.FechaBaja == null);
         }
 
+
+        // Al iniciarse la reparación, una versión pendiente enviada antes que reduce el alcance ya aprobado no podrá
+        // aprobarse: se registra como rechazada para no bloquear la finalización ni la facturación. El presupuesto
+        // vuelve a la versión aprobada vigente.
+        private async Task<bool> DescartarReduccionesPendientesAsync(int ordenTrabajoId, int usuarioId)
+        {
+            var pendiente = await _context.PresupuestoVersiones.Include(v => v.Items).Include(v => v.Presupuesto).ThenInclude(p => p.Items)
+                .Where(v => v.Presupuesto.OrdenTrabajoId == ordenTrabajoId && v.Decision == EstadoPresupuestoVersion.Pendiente)
+                .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
+            if (pendiente == null) return false;
+            var vigente = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
+                .Where(v => v.PresupuestoId == pendiente.PresupuestoId && v.NumeroVersion < pendiente.NumeroVersion &&
+                    v.Decision == EstadoPresupuestoVersion.Aprobado)
+                .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
+            if (vigente == null ||
+                PresupuestoService.ConservaAlcance(
+                    vigente.Items.Select(i => new PresupuestoService.LineaAlcance(i.RepuestoId, i.Descripcion, i.Cantidad, i.PrecioUnitario)),
+                    pendiente.Items.Select(i => new PresupuestoService.LineaAlcance(i.RepuestoId, i.Descripcion, i.Cantidad, i.PrecioUnitario))))
+                return false;
+            var ahora = DateTime.Now;
+            pendiente.Decision = EstadoPresupuestoVersion.Rechazado;
+            pendiente.FechaDecision = ahora;
+            pendiente.MotivoRechazo = "Reducía el alcance aprobado y la reparación ya fue iniciada.";
+            pendiente.Presupuesto.Estado = EstadoPresupuesto.Aprobado;
+            pendiente.Presupuesto.MotivoRechazo = null;
+            pendiente.Presupuesto.FechaUltimaModificacion = ahora;
+            _context.PresupuestoItems.RemoveRange(pendiente.Presupuesto.Items.ToList());
+            pendiente.Presupuesto.Items = vigente.Items.Select(i => new PresupuestoItem
+            {
+                Descripcion = i.Descripcion, Cantidad = i.Cantidad, PrecioUnitario = i.PrecioUnitario, RepuestoId = i.RepuestoId
+            }).ToList();
+            pendiente.Presupuesto.Total = vigente.Total;
+            _auditoria.RegistrarOperacion("PRESUPUESTO_AMPLIACION_DESCARTADA", "PresupuestoVersion", pendiente.Id, usuarioId,
+                $"Orden #{ordenTrabajoId}; versión {pendiente.NumeroVersion} reducía el alcance aprobado.");
+            await _notificaciones.ClienteAsync(ordenTrabajoId, "Se descartó una modificación del presupuesto: reducía lo ya aprobado y la reparación comenzó",
+                TipoRecursoNotificacion.PresupuestoPropio, ordenTrabajoId);
+            return true;
+        }
 
         // Alcance vigente = última versión aprobada. Mientras una ampliación esté pendiente (última versión sin decidir)
         // pueden continuar los trabajos autorizados, pero no cerrarse la reparación; una ampliación rechazada no lo impide.

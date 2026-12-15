@@ -85,7 +85,7 @@ dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration C
 git diff --check
 ```
 
-No habilitar opt-in de integración ni ejecutar todos los proyectos indiscriminadamente. Resultado vigente (15/12/2026): build sin errores ni advertencias; 932 pruebas no SQL aprobadas, con modelo/snapshot alineados; 25 escenarios SQL aprobados en una base descartable. El arnés con identidad restringida y las integraciones con opt-in no se ejecutaron.
+No habilitar opt-in de integración ni ejecutar todos los proyectos indiscriminadamente. Resultado vigente (15/12/2026): build sin errores ni advertencias; 935 pruebas no SQL aprobadas, con modelo/snapshot alineados; 32 escenarios SQL aprobados en una base descartable. El arnés con identidad restringida y las integraciones con opt-in no se ejecutaron.
 
 | Síntoma | Comprobación mínima | Qué evitar |
 |---|---|---|
@@ -108,7 +108,7 @@ Usar la matriz de aceptación vigente (IDs AC/AD/CO/ST/CL/PV). Antes de mutar da
 | MECANICO | Login → pendientes/asignadas → tomar voluntariamente OT disponible sin asignar, o abrir OT asignada directamente por ADMIN → diagnóstico/evidencias → presupuesto/repuestos → enviar → reparar/finalizar tras aprobación | Sólo OT permitida; no tomar OT ocupada por otro mecánico; consulta técnica sin datos comerciales; mensajes claros y estados/historial coherentes |
 | CLIENTE | Login → Mis datos/vehículos/turnos/órdenes → presupuesto propio → decidir → factura/garantía/calificación → seguridad de cuenta | Sólo recursos propios; acciones locales de contraseña según estado real; no acceso ajeno ni duplicación de cuenta |
 
-Ejecutar un camino aprobado y uno rechazado sobre registros diferentes. En el rechazado comprobar motivo y factura sólo de diagnóstico según regla existente. Importes: pago parcial, saldo final y rechazo de sobrepago; no realizar una transacción bancaria real.
+Ejecutar un camino aprobado y uno rechazado sobre registros diferentes. En el rechazado comprobar motivo y factura sólo de diagnóstico (sus consumibles no se facturan ni se reintegran). Importes: pago parcial, saldo final y rechazo de sobrepago; no realizar una transacción bancaria real.
 
 Visual: a 1366 px hacer recorrido completo; a 320/375 repetir menú y formularios representativos; a 768 tablas/menú; zoom 200 %, Tab/Shift+Tab/Enter/Espacio y foco visible. Esperado: acciones alcanzables, etiquetas persistentes, mensajes legibles, scroll limitado a tablas, sin errores JS/CSP que impidan operar. No guardar capturas con secretos ni URL de token completa. Registrar cada caso PASS/FAIL/NO EJECUTADO con fecha, versión, perfil e IDs, no sólo “se ve bien”.
 

@@ -118,7 +118,10 @@ namespace MecaniCar360.Services
                     var vigente = await _context.PresupuestoVersiones.AsNoTracking().Include(v => v.Items)
                         .Where(v => v.Presupuesto.OrdenTrabajoId == orden.Id && v.Decision == EstadoPresupuestoVersion.Aprobado)
                         .OrderByDescending(v => v.NumeroVersion).FirstOrDefaultAsync();
-                    if (await DiagnosticoCobrableAsync(orden))
+                    // El diagnóstico se factura una sola vez: si el presupuesto aprobado ya lo incluye como trabajo realizado, no se repite.
+                    var diagnosticoYaFacturado = cierre.Items.Any(i => i.CantidadRealizada > 0 &&
+                        string.Equals(i.PresupuestoVersionItem.Descripcion?.Trim(), DescripcionDiagnostico, StringComparison.OrdinalIgnoreCase));
+                    if (!diagnosticoYaFacturado && await DiagnosticoCobrableAsync(orden))
                         factura.Items.Add(ItemDiagnostico(orden.CostoDiagnostico!.Value));
                     foreach (var trabajo in cierre.Items.Where(i => i.CantidadRealizada > 0).OrderBy(i => i.PresupuestoVersionItemId))
                         factura.Items.Add(new FacturaItem
@@ -126,15 +129,23 @@ namespace MecaniCar360.Services
                             Descripcion = trabajo.PresupuestoVersionItem.Descripcion, Cantidad = trabajo.CantidadRealizada,
                             PrecioUnitario = trabajo.PresupuestoVersionItem.PrecioUnitario
                         });
+                    // Imputación determinista: el material utilizado de cada repuesto se asigna a las líneas aprobadas de ese
+                    // repuesto por Id ascendente (orden de carga del presupuesto: primero las líneas más antiguas y luego las
+                    // incorporadas por ampliaciones), hasta la cantidad de cada línea y a su precio unitario aprobado.
+                    // Lo utilizado que exceda lo autorizado es una inconsistencia: no se factura.
                     foreach (var material in cierre.Materiales.Where(m => m.CantidadUtilizada > 0).OrderBy(m => m.RepuestoId))
                     {
-                        var presupuestado = vigente?.Items.FirstOrDefault(i => i.RepuestoId == material.RepuestoId);
-                        factura.Items.Add(new FacturaItem
+                        var pendiente = material.CantidadUtilizada;
+                        foreach (var linea in (vigente?.Items ?? []).Where(i => i.RepuestoId == material.RepuestoId).OrderBy(i => i.Id))
                         {
-                            Descripcion = presupuestado?.Descripcion ?? $"Material utilizado: {material.Repuesto.Nombre}",
-                            Cantidad = material.CantidadUtilizada,
-                            PrecioUnitario = presupuestado?.PrecioUnitario ?? material.Repuesto.PrecioVenta
-                        });
+                            if (pendiente <= 0) break;
+                            var cantidad = Math.Min(pendiente, linea.Cantidad);
+                            if (cantidad <= 0) continue;
+                            factura.Items.Add(new FacturaItem { Descripcion = linea.Descripcion, Cantidad = cantidad, PrecioUnitario = linea.PrecioUnitario });
+                            pendiente -= cantidad;
+                        }
+                        if (pendiente > 0)
+                            return ServiceResult<Factura>.Error($"El cierre declara material utilizado ({material.Repuesto.Nombre}) que supera lo autorizado en el presupuesto aprobado. No se factura material no autorizado.");
                     }
                     factura.Total = factura.Items.Sum(i => i.Cantidad * i.PrecioUnitario);
                     if (factura.Total < 0 || factura.Total > ImporteMaximo)
@@ -305,9 +316,11 @@ namespace MecaniCar360.Services
             orden.CostoDiagnostico.HasValue && ImporteValido(orden.CostoDiagnostico.Value) &&
             await _context.Diagnosticos.AsNoTracking().AnyAsync(d => d.OrdenTrabajoId == orden.Id && d.DescripcionActual != null && d.DescripcionActual != "");
 
+        private const string DescripcionDiagnostico = "Diagnóstico/revisión del vehículo";
+
         private static FacturaItem ItemDiagnostico(decimal costo) => new()
         {
-            Descripcion = "Diagnóstico/revisión del vehículo", Cantidad = 1, PrecioUnitario = costo
+            Descripcion = DescripcionDiagnostico, Cantidad = 1, PrecioUnitario = costo
         };
 
         private IQueryable<Factura> Consulta() => _context.Facturas.AsNoTracking()
