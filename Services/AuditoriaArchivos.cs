@@ -107,6 +107,11 @@ public static class AuditoriaArchivos
         Barras("Eventos por día", e.Resumen.PorDia); Barras("Resultado", e.Resumen.PorResultado);
         if (y > 650) Nueva();
         Linea("Eventos", negrita, 18);
+        if (e.Registros.Any(r => r.PersonaNombreActual != null))
+        {
+            Linea("Nombre actual: nombre vigente de la persona al generar el informe; puede diferir del que tenía al ocurrir el evento.", chica, 10);
+            Linea("El identificador (Persona #N) es el dato trazable. Los nombres muy largos se abrevian con «…»; el Excel contiene el nombre completo.", chica, 14);
+        }
         if (e.Registros.Count == 0) Linea("No hay eventos para los filtros seleccionados.");
         foreach (var r in e.Registros)
         {
