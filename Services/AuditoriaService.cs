@@ -280,7 +280,7 @@ namespace MecaniCar360.Services
             {
                 UsuarioId = actor, Accion = accion, Entidad = entidad,
                 EntidadId = entidadId, Descripcion = descripcion, Fecha = utc.ToLocalTime(), FechaUtc = utc,
-                Resultado = accion is "LOGIN_FALLIDO" or "ACCESO_DENEGADO"
+                Resultado = accion is "LOGIN_FALLIDO" or "ACCESO_DENEGADO" || accion.EndsWith("_RECHAZADO", StringComparison.Ordinal) || accion.EndsWith("_RECHAZADA", StringComparison.Ordinal)
                     ? "Rechazado" : accion.EndsWith("ENVIO_FALLIDO", StringComparison.Ordinal) ? "Fallo" : "Exito"
             };
         }

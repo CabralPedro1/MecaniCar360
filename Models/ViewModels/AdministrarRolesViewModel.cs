@@ -2,6 +2,8 @@
 
 public sealed class AdministrarRolesViewModel
 {
+    /// <summary>Se informa cuando la persona posee CLIENTE (excluyente): no se ofrecen roles internos.</summary>
+    public string? AvisoExclusividad { get; set; }
     public int PersonaId { get; init; }
     public string? Nombre { get; init; }
     public string? Apellido { get; init; }

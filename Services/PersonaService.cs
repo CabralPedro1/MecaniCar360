@@ -571,6 +571,7 @@ namespace MecaniCar360.Services
                 e => (Actuales: e.CurrentValues.Clone(), Originales: e.OriginalValues.Clone()),
                 ReferenceEqualityComparer.Instance);
             var confirmado = false;
+            string? rechazoExclusividad = null;
             try
             {
                 if (!await _permisoService.TienePermisoAsync(actorId, "ROL_MODIFICAR"))
@@ -579,13 +580,34 @@ namespace MecaniCar360.Services
                     $"SELECT * FROM [Personas] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {personaId}")
                     .AsNoTracking().SingleOrDefaultAsync();
                 if (persona == null || !await PersonalAdministrable().AsNoTracking().AnyAsync(p => p.Id == personaId))
-                    return ServiceResult.Error("La persona no es elegible para administrar roles internos.");
+                {
+                    // Un cliente no es elegible para roles internos: el intento se audita como violación de la exclusividad.
+                    if (persona != null && await TieneRolClienteVigenteAsync(personaId)) rechazoExclusividad = ReglaExclusividadCliente.Mensaje;
+                    return ServiceResult.Error(rechazoExclusividad ?? "La persona no es elegible para administrar roles internos.");
+                }
 
                 var rol = await _context.Roles.AsNoTracking().SingleOrDefaultAsync(r => r.Id == rolId);
                 if (rol == null || !RolesSistema.Internos.Contains(rol.Nombre))
-                    return ServiceResult.Error("Sólo se pueden administrar roles internos. CLIENTE no puede asignarse ni quitarse aquí.");
+                {
+                    if (rol != null && (rol.EsRolCliente || ReglaExclusividadCliente.EsCliente(rol.Nombre)) && !quitar) rechazoExclusividad = ReglaExclusividadCliente.Mensaje;
+                    return ServiceResult.Error(rechazoExclusividad != null
+                        ? "Sólo se pueden administrar roles internos. CLIENTE no puede asignarse ni quitarse aquí. " + rechazoExclusividad
+                        : "Sólo se pueden administrar roles internos. CLIENTE no puede asignarse ni quitarse aquí.");
+                }
                 if (!quitar && !rol.Activo)
                     return ServiceResult.Error("El rol está inactivo.");
+                if (!quitar)
+                {
+                    // CLIENTE es excluyente: bajo el bloqueo de la persona, ningún rol interno se suma a una asignación CLIENTE vigente.
+                    var vigentes = (await _context.PersonaRoles.AsNoTracking().Where(pr => pr.PersonaId == personaId)
+                        .Select(pr => new { pr.Rol.Nombre, pr.Rol.EsRolCliente }).ToListAsync())
+                        .Select(r => r.EsRolCliente ? RolesSistema.CLIENTE : r.Nombre).Append(rol.Nombre);
+                    if (ReglaExclusividadCliente.EsCombinacionIncompatible(vigentes))
+                    {
+                        rechazoExclusividad = ReglaExclusividadCliente.Mensaje;
+                        return ServiceResult.Error(rechazoExclusividad);
+                    }
+                }
                 var relacion = await _context.PersonaRoles.SingleOrDefaultAsync(pr => pr.PersonaId == personaId && pr.RolId == rolId);
                 if (quitar && (relacion == null || relacion.FechaBaja != null))
                     return ServiceResult.Error("La persona no posee ese rol vigente.");
@@ -645,6 +667,11 @@ namespace MecaniCar360.Services
                 confirmado = true;
                 return ServiceResult.Ok(quitar ? "Rol removido correctamente." : "Rol asignado correctamente.");
             }
+            catch (ExclusividadClienteException ex)
+            {
+                rechazoExclusividad = ex.Message;
+                return ServiceResult.Error(ex.Message);
+            }
             catch (DbUpdateException)
             {
                 return ServiceResult.Error("No se pudo guardar el cambio de rol. Intente nuevamente.");
@@ -666,6 +693,16 @@ namespace MecaniCar360.Services
                                 entry.State = EntityState.Unchanged;
                             }
                         }
+                    }
+                    if (rechazoExclusividad != null)
+                    {
+                        // El intento rechazado queda auditado fuera de la transacción revertida; el rechazo no modifica roles.
+                        try
+                        {
+                            _auditoria.RegistrarOperacion("ROL_ASIGNACION_RECHAZADA", "Persona", personaId, actorId, $"Rol #{rolId}: {rechazoExclusividad}");
+                            await _context.SaveChangesAsync();
+                        }
+                        catch (Exception) { foreach (var e in _context.ChangeTracker.Entries().Where(x => x.State != EntityState.Unchanged).ToList()) e.State = EntityState.Detached; }
                     }
                 }
             }
@@ -705,9 +742,13 @@ namespace MecaniCar360.Services
                 vm.RolesDisponibles.AddRange(disponibles.Data!.Select(r => new MecaniCar360.ViewModels.RolInternoViewModel
                     { Id = r.Id, Nombre = r.Nombre, Activo = r.Activo }));
             }
+            if (await TieneRolClienteVigenteAsync(personaId)) vm.AvisoExclusividad = ReglaExclusividadCliente.Mensaje;
             vm.PuedeAsignar = modificar && vm.RolesDisponibles.Count > 0;
             return ServiceResult<MecaniCar360.ViewModels.AdministrarRolesViewModel>.Ok(vm);
         }
+
+        private Task<bool> TieneRolClienteVigenteAsync(int personaId) => _context.PersonaRoles.AsNoTracking()
+            .AnyAsync(pr => pr.PersonaId == personaId && (pr.Rol.EsRolCliente || pr.Rol.Nombre == RolesSistema.CLIENTE));
 
         public async Task<ServiceResult<List<Rol>>>
             ObtenerRolesDisponiblesAsync(
@@ -724,6 +765,8 @@ namespace MecaniCar360.Services
 
             if (!await PersonalAdministrable().AsNoTracking().AnyAsync(p => p.Id == personaId))
                 return ServiceResult<List<Rol>>.Error("La persona no es elegible para administrar roles internos.");
+            // CLIENTE es excluyente: a una persona con CLIENTE vigente no se le ofrece ningún rol interno.
+            if (await TieneRolClienteVigenteAsync(personaId)) return ServiceResult<List<Rol>>.Ok(new List<Rol>());
             var admin = await _permisoService.EsAdministradorAsync(usuarioSolicitanteId);
 
             var asignados = await _context.PersonaRoles

@@ -41,6 +41,10 @@ else
         </tbody>
     </table></div>
 }
+@if (Model.AvisoExclusividad != null)
+{
+    <div class="alert alert-info" role="status">@Model.AvisoExclusividad No se ofrecen roles internos para esta persona.</div>
+}
 @if (Model.PuedeAsignar)
 {
     <h2>Asignar rol interno</h2>

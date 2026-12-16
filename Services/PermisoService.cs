@@ -59,6 +59,7 @@ namespace MecaniCar360.Services
 
         public Task<bool> EsCajaAsync(int usuarioId) => _context.Usuarios.AsNoTracking()
             .AnyAsync(u => u.Id == usuarioId && u.Activo && u.Persona.Activo &&
+                !u.Persona.Roles.Any(r => r.FechaBaja == null && (r.Rol.EsRolCliente || r.Rol.Nombre == RolesSistema.CLIENTE)) &&
                 u.Persona.Roles.Any(r => r.FechaBaja == null && r.Rol.Activo && r.Rol.Nombre == RolesSistema.CAJA));
 
         internal async Task BloquearAdministradoresAsync()
@@ -93,6 +94,7 @@ namespace MecaniCar360.Services
                     pr.FechaBaja == null &&
                     pr.Rol.Activo &&
                     pr.Rol.Nombre == RolesSistema.ADMIN &&
+                    !pr.Persona.Roles.Any(x => x.FechaBaja == null && (x.Rol.EsRolCliente || x.Rol.Nombre == RolesSistema.CLIENTE)) &&
                     pr.Persona.Activo &&
                     pr.Persona.Usuario != null &&
                     pr.Persona.Usuario.Activo);
@@ -105,6 +107,7 @@ namespace MecaniCar360.Services
                     pr.FechaBaja == null &&
                     pr.Rol.Activo &&
                     pr.Rol.Nombre == RolesSistema.ADMIN &&
+                    !pr.Persona.Roles.Any(x => x.FechaBaja == null && (x.Rol.EsRolCliente || x.Rol.Nombre == RolesSistema.CLIENTE)) &&
                     pr.Persona.Activo &&
                     pr.Persona.Usuario != null &&
                     pr.Persona.Usuario.Activo);
@@ -160,7 +163,8 @@ namespace MecaniCar360.Services
 
             var usuario = await ObtenerUsuarioConPermisosAsync(usuarioId);
             PerfilPermisos perfil;
-            if (usuario == null || await ClientePendienteAsync(usuario))
+            // Combinación CLIENTE + otro rol (dato inválido): sin autorizaciones, ni por unión de roles, ni por bypass ADMIN, ni por excepciones.
+            if (usuario == null || CombinacionIncompatible(usuario) || await ClientePendienteAsync(usuario))
                 perfil = new(false, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
             else if (EsAdministrador(usuario))
                 perfil = new(true, new HashSet<string>(StringComparer.OrdinalIgnoreCase));
@@ -174,6 +178,10 @@ namespace MecaniCar360.Services
             if (memorizar) _perfiles[usuarioId] = perfil;
             return perfil;
         }
+
+        private static bool CombinacionIncompatible(Usuario usuario) =>
+            ReglaExclusividadCliente.EsCombinacionIncompatible(usuario.Persona.Roles
+                .Where(pr => pr.FechaBaja == null).Select(pr => pr.Rol.EsRolCliente ? RolesSistema.CLIENTE : pr.Rol.Nombre));
 
         private static List<string> RolesOperativosVigentes(Usuario usuario) =>
             usuario.Persona.Roles
@@ -223,7 +231,8 @@ namespace MecaniCar360.Services
         public sealed record DetallePermisosPersona(
             int PersonaId, int? UsuarioId, bool PersonaActiva, bool CuentaActiva, bool EsAdmin, bool SoloCliente,
             IReadOnlyList<RolVigenteDetalle> Roles, IReadOnlyDictionary<string, OrigenPatente> Heredadas,
-            IReadOnlyList<ExcepcionDetalle> Excepciones, IReadOnlySet<string> Efectivas, IReadOnlyList<string> RolesOperativos);
+            IReadOnlyList<ExcepcionDetalle> Excepciones, IReadOnlySet<string> Efectivas, IReadOnlyList<string> RolesOperativos,
+            bool CombinacionIncompatible = false);
 
         /// <summary>
         /// Detalle de solo lectura para la pantalla de permisos individuales y para el servicio de administración:
@@ -242,7 +251,11 @@ namespace MecaniCar360.Services
                 .Select(pr => new { pr.RolId, pr.Rol.Nombre, pr.Rol.EsRolCliente }).ToListAsync();
             var detalleRoles = roles.Select(r => new RolVigenteDetalle(r.RolId, r.Nombre,
                 PoliticaPermisosIndividuales.EsRolOperativo(r.Nombre, r.EsRolCliente))).OrderBy(r => r.Nombre, StringComparer.Ordinal).ToList();
-            var esAdmin = roles.Any(r => r.Nombre.Equals(RolesSistema.ADMIN, StringComparison.OrdinalIgnoreCase));
+            var incompatible = ReglaExclusividadCliente.EsCombinacionIncompatible(
+                (await _context.PersonaRoles.AsNoTracking().Where(pr => pr.PersonaId == personaId && pr.FechaBaja == null)
+                    .Select(pr => new { pr.Rol.Nombre, pr.Rol.EsRolCliente }).ToListAsync())
+                .Select(r => r.EsRolCliente ? RolesSistema.CLIENTE : r.Nombre));
+            var esAdmin = !incompatible && roles.Any(r => r.Nombre.Equals(RolesSistema.ADMIN, StringComparison.OrdinalIgnoreCase));
             var operativos = detalleRoles.Where(r => r.Operativo).Select(r => r.Nombre).ToList();
             var soloCliente = roles.Count > 0 && operativos.Count == 0 && !esAdmin;
 
@@ -268,14 +281,14 @@ namespace MecaniCar360.Services
                 .Select(x => new { x.Patente.Nombre, x.Efecto, x.Motivo, x.FechaUtc, x.OtorgadoPorUsuarioId }).ToListAsync())
                 .Select(x => new ExcepcionDetalle(x.Nombre, x.Efecto, x.Motivo, x.FechaUtc, x.OtorgadoPorUsuarioId))
                 .OrderBy(x => x.Patente, StringComparer.Ordinal).ToList();
-            var efectivas = esAdmin
+            var efectivas = incompatible ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : esAdmin
                 ? (await _context.Patentes.AsNoTracking().Where(p => p.Activo).Select(p => p.Nombre).ToListAsync())
                     .ToHashSet(StringComparer.OrdinalIgnoreCase)
                 : Combinar(todos, operativos, filas);
             return new DetallePermisosPersona(personaId, persona.Usuario?.Id, persona.Activo, persona.Usuario?.Activo == true,
                 esAdmin, soloCliente, detalleRoles,
                 heredadas.ToDictionary(k => k.Key, v => new OrigenPatente(v.Value.Roles.ToList(), v.Value.Familias.ToList()), StringComparer.OrdinalIgnoreCase),
-                excepciones, efectivas, operativos);
+                excepciones, efectivas, operativos, incompatible);
         }
 
         // Árbol activo de familias y sus patentes: dos consultas agrupadas sin seguimiento (no una por familia).

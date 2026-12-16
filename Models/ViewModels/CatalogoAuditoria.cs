@@ -111,6 +111,7 @@ public static class CatalogoAuditoria
         new("REVISION_DIAGNOSTICO_GUARDADA", "Taller", "Guardar diagnóstico"),
         new("ROL_ACTIVADO", "Administracion", "Rol activado"),
         new("ROL_ASIGNADO", "Administracion", "Rol asignado"),
+        new("ROL_ASIGNACION_RECHAZADA", "Administracion", "Asignación de rol rechazada"),
         new("ROL_CREADO", "Administracion", "Rol creado"),
         new("ROL_DESACTIVADO", "Administracion", "Rol desactivado"),
         new("ROL_FAMILIA_AGREGADA", "Administracion", "Rol familia agregada"),

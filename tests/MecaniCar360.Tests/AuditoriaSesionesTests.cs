@@ -215,7 +215,7 @@ public class AuditoriaSesionesTests
         var missing=emitted.Where(code=>!catalog.Contains(code)).OrderBy(code=>code,StringComparer.Ordinal).ToArray();
         Assert.NotEmpty(emitted);
         // Retirados los cuatro emisores OAuth; las etiquetas históricas permanecen.
-        Assert.Equal(110,emitted.Count);   // 104 + ACCESO_DENEGADO + 5 de permisos individuales detectables (CONCEDIDO/DENEGADO/RESTABLECIDO se asignan por variable: ver PermisosIndividualesPoliticaTests)
+        Assert.Equal(111,emitted.Count);   // 104 + ACCESO_DENEGADO + 5 de permisos individuales + ROL_ASIGNACION_RECHAZADA (exclusividad de CLIENTE); los CONCEDIDO/DENEGADO/RESTABLECIDO se asignan por variable: ver PermisosIndividualesPoliticaTests)
         Assert.DoesNotContain(emitted, code => code.Contains("GOOGLE", StringComparison.Ordinal));
         Assert.Empty(missing);
     }

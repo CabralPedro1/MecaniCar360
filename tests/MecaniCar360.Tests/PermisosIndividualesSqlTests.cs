@@ -310,6 +310,176 @@ public sealed class PermisosIndividualesSqlTests(ITestOutputHelper output)
         await Assert.ThrowsAsync<SqlException>(() => e.Sql($"INSERT PersonaPatentes (PersonaId,PatenteId,Efecto,Motivo,FechaUtc,OtorgadoPorUsuarioId) VALUES (-5,(SELECT TOP 1 Id FROM Patentes),1,N'{Motivo}',SYSUTCDATETIME(),{admin})"));
     }
 
+    // ===== Exclusividad de CLIENTE (regla de dominio): CLIENTE no convive con ningún otro rol, ni en el historial =====
+    private static async Task<int> RolId(Entorno e, string nombre) => await e.Escalar<int>($"SELECT Id FROM Roles WHERE Nombre='{nombre}'");
+    private static Persona NuevaPersona(string prefijo) => new()
+    { Nombre = prefijo, Apellido = "Excl", Dni = "6" + Random.Shared.NextInt64(10_000_000, 99_999_999), Telefono = "1100000000", Email = prefijo + "@example.invalid", Activo = true };
+
+    [SegSqlFact]
+    public async Task Exclusividad_Cliente_RechazaCualquierCombinacion_SinResiduos_YPermiteRolesInternosCompatibles()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var admin = await e.Admin();
+        var cliente = await RolId(e, "CLIENTE");
+        foreach (var rol in new[] { "ADMIN", "CAJA", "MECANICO", "STOCK" })
+        {
+            var rolId = await RolId(e, rol);
+            // a) Alta directa de una persona con CLIENTE + rol interno (llamada directa al contexto, sin servicios).
+            var personasAntes = await e.Escalar<int>("SELECT COUNT(*) FROM Personas");
+            var rolesAntes = await e.Escalar<int>("SELECT COUNT(*) FROM PersonaRoles");
+            await using (var db = e.Ctx())
+            {
+                var p = NuevaPersona($"xa{rol[..2]}{s}");
+                p.Roles.Add(new PersonaRol { RolId = cliente, FechaAlta = DateTime.Now });
+                p.Roles.Add(new PersonaRol { RolId = rolId, FechaAlta = DateTime.Now });
+                db.Personas.Add(p);
+                await Assert.ThrowsAsync<MecaniCar360.Data.ExclusividadClienteException>(() => db.SaveChangesAsync());
+                // Regla de negocio, no falla de integridad: el mismo contexto sigue siendo utilizable para una operación válida.
+                db.ChangeTracker.Clear();
+                var valida = NuevaPersona($"xv{rol[..2]}{s}");
+                valida.Roles.Add(new PersonaRol { RolId = rolId, FechaAlta = DateTime.Now });
+                db.Personas.Add(valida);
+                await db.SaveChangesAsync();
+                personasAntes++; rolesAntes++;
+            }
+            Assert.Equal(personasAntes, await e.Escalar<int>("SELECT COUNT(*) FROM Personas"));
+            Assert.Equal(rolesAntes, await e.Escalar<int>("SELECT COUNT(*) FROM PersonaRoles"));
+
+            // b) Rol interno agregado a un cliente existente.
+            var cli = await e.Crear(new[] { "CLIENTE" }, $"xc{rol[..2]}{s}");
+            await using (var db = e.Ctx())
+            {
+                db.PersonaRoles.Add(new PersonaRol { PersonaId = cli.PersonaId, RolId = rolId, FechaAlta = DateTime.Now });
+                await Assert.ThrowsAsync<MecaniCar360.Data.ExclusividadClienteException>(() => db.SaveChangesAsync());
+            }
+            Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles WHERE PersonaId={cli.PersonaId}"));
+
+            // c) CLIENTE agregado a un empleado existente.
+            var emp = await e.Crear(new[] { rol }, $"xe{rol[..2]}{s}");
+            await using (var db = e.Ctx())
+            {
+                db.PersonaRoles.Add(new PersonaRol { PersonaId = emp.PersonaId, RolId = cliente, FechaAlta = DateTime.Now });
+                await Assert.ThrowsAsync<MecaniCar360.Data.ExclusividadClienteException>(() => db.SaveChangesAsync());
+            }
+            Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles WHERE PersonaId={emp.PersonaId}"));
+
+            // d) Por los servicios (POST manipulado = mismos servicios con identificadores forjados): rechazado y sin cambios.
+            var r1 = await e.Usar(admin, sp => sp.GetRequiredService<PersonaService>().AsignarRolAsync(cli.PersonaId, rolId, admin));
+            Assert.False(r1.Exitoso);
+            var r2 = await e.Usar(admin, sp => sp.GetRequiredService<PersonaService>().AsignarRolAsync(emp.PersonaId, cliente, admin));
+            Assert.False(r2.Exitoso);
+            Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles WHERE PersonaId={cli.PersonaId}"));
+            Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles WHERE PersonaId={emp.PersonaId}"));
+            // Los intentos contra la exclusividad quedan auditados con los mecanismos existentes.
+            Assert.True(await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='ROL_ASIGNACION_RECHAZADA' AND Resultado='Rechazado' AND EntidadId IN ({cli.PersonaId},{emp.PersonaId})") >= 2);
+        }
+        // e) Roles internos compatibles entre sí: permitidos (alta y asignación por el servicio).
+        var multi = await e.Crear(new[] { "CAJA", "STOCK" }, "xm" + s);
+        var rr = await e.Usar(admin, sp => sp.GetRequiredService<PersonaService>().AsignarRolAsync(multi.PersonaId, RolId(e, "MECANICO").Result, admin));
+        Assert.True(rr.Exitoso, rr.Mensaje);
+        Assert.Equal(3, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles WHERE PersonaId={multi.PersonaId} AND FechaBaja IS NULL"));
+        Assert.Empty(await e.Errores());
+    }
+
+    [SegSqlFact]
+    public async Task Exclusividad_Cliente_CualquierRolFuturo_YHistorialNoHabilitaConversion()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var cliente = await RolId(e, "CLIENTE");
+        // Un rol interno futuro cualquiera (se crea y se elimina por EF para no alterar el catálogo de la base compartida).
+        int futuro;
+        await using (var db = e.Ctx()) { var r = new Rol { Nombre = "FUTURO_" + s, Activo = true, FechaCreacion = DateTime.Now }; db.Roles.Add(r); await db.SaveChangesAsync(); futuro = r.Id; }
+        try
+        {
+            await using (var db = e.Ctx())
+            {
+                var p = NuevaPersona("xf" + s);
+                p.Roles.Add(new PersonaRol { RolId = cliente, FechaAlta = DateTime.Now });
+                p.Roles.Add(new PersonaRol { RolId = futuro, FechaAlta = DateTime.Now });
+                db.Personas.Add(p);
+                await Assert.ThrowsAsync<MecaniCar360.Data.ExclusividadClienteException>(() => db.SaveChangesAsync());
+            }
+            // Historial: un empleado cuyos roles internos se retiraron NO puede pasar a CLIENTE, ni reactivar roles un cliente.
+            var emp = await e.Crear(new[] { "CAJA", "STOCK" }, "xh" + s);
+            await using (var db = e.Ctx())
+            {
+                foreach (var pr in await db.PersonaRoles.Where(x => x.PersonaId == emp.PersonaId).ToListAsync()) pr.FechaBaja = DateTime.Now;
+                await db.SaveChangesAsync();   // retirar roles está permitido
+            }
+            await using (var db = e.Ctx())
+            {
+                db.PersonaRoles.Add(new PersonaRol { PersonaId = emp.PersonaId, RolId = cliente, FechaAlta = DateTime.Now });
+                await Assert.ThrowsAsync<MecaniCar360.Data.ExclusividadClienteException>(() => db.SaveChangesAsync());
+            }
+            // Reactivar una asignación interna retirada sigue siendo posible mientras no exista CLIENTE.
+            await using (var db = e.Ctx())
+            {
+                var pr = await db.PersonaRoles.FirstAsync(x => x.PersonaId == emp.PersonaId);
+                pr.FechaBaja = null; await db.SaveChangesAsync();
+            }
+            Assert.Empty(await e.Errores());
+        }
+        finally
+        {
+            await using var db = e.Ctx();
+            var r = await db.Roles.SingleOrDefaultAsync(x => x.Id == futuro);
+            if (r != null) { db.Roles.Remove(r); await db.SaveChangesAsync(); }
+        }
+    }
+
+    [SegSqlFact]
+    public async Task Exclusividad_Cliente_AsignacionesConcurrentesIncompatibles_SoloUnaGana()
+    {
+        await using var e = Entorno.Crear();
+        var cliente = await RolId(e, "CLIENTE"); var stock = await RolId(e, "STOCK");
+        for (var i = 0; i < 4; i++)
+        {
+            int personaId;
+            await using (var db = e.Ctx()) { var p = NuevaPersona($"xk{i}" + Guid.NewGuid().ToString("N")[..6]); db.Personas.Add(p); await db.SaveChangesAsync(); personaId = p.Id; }
+            using var barrera = new Barrier(2);
+            async Task<bool> Intentar(int rolId)
+            {
+                await using var db = e.Ctx();
+                db.PersonaRoles.Add(new PersonaRol { PersonaId = personaId, RolId = rolId, FechaAlta = DateTime.Now });
+                barrera.SignalAndWait();
+                try { await db.SaveChangesAsync(); return true; }
+                catch (MecaniCar360.Data.ExclusividadClienteException) { return false; }
+            }
+            var resultados = await Task.WhenAll(Task.Run(() => Intentar(cliente)), Task.Run(() => Intentar(stock)));
+            Assert.Equal(1, resultados.Count(x => x));
+            Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles WHERE PersonaId={personaId}"));
+        }
+        Assert.Empty(await e.Errores());
+    }
+
+    [SegSqlFact]
+    public async Task Exclusividad_Cliente_CombinacionHeredadaInvalida_NoObtieneAutorizaciones_NiAdministraExcepciones()
+    {
+        // Dato inválido simulado (un legado que la regla actual ya no permite crear): se altera a propósito con SQL en la base
+        // descartable y se restaura. Nunca se recalcula DVH para legitimarlo.
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var admin = await e.Admin();
+        var emp = await e.Crear(new[] { "ADMIN", "CAJA" }, "xi" + s);
+        var cliente = await RolId(e, "CLIENTE");
+        Assert.True(await e.Tiene(emp.UsuarioId, "PAGO_VER"));
+        await e.Sql($"INSERT PersonaRoles (PersonaId,RolId,FechaAlta,DVH) VALUES ({emp.PersonaId},{cliente},SYSDATETIME(),'{new string('A', 64)}')");
+        try
+        {
+            // Sin autorizaciones por unión de roles, bypass ADMIN ni excepciones.
+            Assert.False(await e.Tiene(emp.UsuarioId, "PAGO_VER"));
+            Assert.False(await e.Usar(emp.UsuarioId, sp => sp.GetRequiredService<PermisoService>().EsAdministradorAsync(emp.UsuarioId)));
+            var r = await e.Aplicar(admin, emp.PersonaId, Motivo, ("PAGO_REGISTRAR", AccionPermiso.Denegar));
+            Assert.False(r.Exitoso);
+            Assert.Contains("incompatible", r.Mensaje);
+            Assert.Contains("PersonaRoles:DVH_INVALIDO", await e.Errores());   // el dato inválido insertado a mano se detecta
+        }
+        finally { await e.Sql($"DELETE PersonaRoles WHERE PersonaId={emp.PersonaId} AND RolId={cliente}"); }
+        Assert.Empty(await e.Errores());
+    }
+
     [SegSqlFact]
     public async Task Auditoria_MuestraNombreActualDeLaPersona_SinConsultasPorFila()
     {

@@ -1343,7 +1343,8 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         }
         UsuarioEditViewModel Vm(int id, string user, string email) => new() { Id = id, Username = user, EmailLogin = email };
 
-        // a) El destinatario pasa a ser CLIENTE tras la comprobación previa: el cambio de email se rechaza.
+        // a) Un empleado NO puede pasar a ser CLIENTE (exclusividad): la asignación concurrente es rechazada por la capa de
+        //    persistencia y el cambio de email legítimo se completa. (Antes de la regla de exclusividad este caso se rechazaba aquí.)
         var m1 = await e.CrearUsuario("MECANICO", "ma" + s);
         var antes = await Estado(m1);
         var rolCliente = await e.Escalar<int>("SELECT Id FROM Roles WHERE Nombre='CLIENTE'");
@@ -1351,10 +1352,11 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         {
             var p = await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Id={m1}");
             await using var db = e.NuevoContexto();
-            db.PersonaRoles.Add(new PersonaRol { PersonaId = p, RolId = rolCliente, FechaAlta = DateTime.Now }); await db.SaveChangesAsync();
+            db.PersonaRoles.Add(new PersonaRol { PersonaId = p, RolId = rolCliente, FechaAlta = DateTime.Now });
+            await Assert.ThrowsAsync<MecaniCar360.Data.ExclusividadClienteException>(() => db.SaveChangesAsync());
         });
-        Assert.False(r.Exitoso); Assert.Contains("cliente", r.Mensaje, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(antes, await Estado(m1));
+        Assert.True(r.Exitoso, r.Mensaje);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles pr JOIN Usuarios u ON u.PersonaId=pr.PersonaId WHERE u.Id={m1} AND pr.RolId={rolCliente}"));
 
         // b) Otro usuario toma el nombre de usuario pedido: rechazo ordenado (no error 500).
         var m2 = await e.CrearUsuario("MECANICO", "mb" + s);

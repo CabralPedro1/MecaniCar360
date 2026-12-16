@@ -46,6 +46,7 @@ namespace MecaniCar360.Services
         {
             if (d == null) return "Persona no encontrada.";
             if (!d.PersonaActiva) return "La persona está desactivada: no admite permisos individuales.";
+            if (d.CombinacionIncompatible) return "La persona posee una combinación de roles incompatible (CLIENTE con roles internos): no se le otorgan permisos y debe regularizarse antes de administrar excepciones.";
             if (d.EsAdmin) return "Un administrador no admite excepciones individuales.";
             if (d.SoloCliente) return "Un cliente no admite permisos individuales.";
             if (d.RolesOperativos.Count == 0) return "La persona no posee ningún rol interno operativo vigente.";

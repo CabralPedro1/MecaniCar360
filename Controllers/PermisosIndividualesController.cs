@@ -35,7 +35,7 @@ namespace MecaniCar360.Controllers
             var heredadas = new HashSet<string>(d.Heredadas.Keys, StringComparer.OrdinalIgnoreCase);
             var excepciones = d.Excepciones.ToDictionary(e => e.Patente, StringComparer.OrdinalIgnoreCase);
             var filas = new List<FilaPermisoIndividual>();
-            var elegibleTarget = !d.EsAdmin && !d.SoloCliente && d.PersonaActiva && d.RolesOperativos.Count > 0;
+            var elegibleTarget = !d.CombinacionIncompatible && !d.EsAdmin && !d.SoloCliente && d.PersonaActiva && d.RolesOperativos.Count > 0;
             foreach (var p in PoliticaPermisosIndividuales.Clasificadas.OrderBy(x => x, StringComparer.Ordinal))
             {
                 var clase = PoliticaPermisosIndividuales.Clase(p)!;
@@ -69,7 +69,8 @@ namespace MecaniCar360.Controllers
                 Roles = d.Roles.Select(r => r.Nombre + (r.Operativo ? "" : " (no operativo)")).ToList(),
                 Filas = sel.ToList(), Modulos = modulos, FiltroModulo = modulo, FiltroEstado = filtroEstado,
                 TotalEfectivas = d.Efectivas.Count, TotalExcepciones = d.Excepciones.Count,
-                NoAdmiteExcepciones = d.EsAdmin ? "Un administrador no admite excepciones individuales: posee todos los permisos."
+                NoAdmiteExcepciones = d.CombinacionIncompatible ? "La persona posee una combinación de roles incompatible (CLIENTE con roles internos): no se le otorgan permisos y debe regularizarse antes de administrar excepciones."
+                    : d.EsAdmin ? "Un administrador no admite excepciones individuales: posee todos los permisos."
                     : d.SoloCliente ? "Un cliente no admite permisos individuales."
                     : !d.PersonaActiva ? "La persona está desactivada: no admite permisos individuales."
                     : d.RolesOperativos.Count == 0 ? "La persona no posee ningún rol interno operativo vigente."
