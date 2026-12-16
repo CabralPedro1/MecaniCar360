@@ -75,7 +75,7 @@ namespace MecaniCar360.Services
             // Refrescar el grafo de seguridad consultado antes de esperar el mutex.
             // No descartar escrituras pendientes del caller ni limpiar el ChangeTracker.
             var entradas = _context.ChangeTracker.Entries().Where(e =>
-                e.Entity is Usuario or Persona or PersonaRol or Rol or
+                e.Entity is Usuario or Persona or PersonaRol or PersonaPatente or Rol or
                     Familia or RolFamilia or FamiliaPatente or Patente).ToList();
             if (entradas.Any(e => e.State != EntityState.Unchanged))
                 throw new InvalidOperationException("La proteccion ADMIN requiere entidades de seguridad sin cambios pendientes.");
@@ -167,11 +167,115 @@ namespace MecaniCar360.Services
             else
             {
                 var componentes = await ConstruirComponentesAsync(usuario, memorizar);
-                perfil = new(false, new HashSet<string>(
-                    RecorridoPermisos.ObtenerPatentes(componentes), StringComparer.OrdinalIgnoreCase));
+                // Herencia (Composite) + concesiones individuales revalidadas - denegaciones individuales.
+                var excepciones = await CargarExcepcionesAsync(usuario.PersonaId);
+                perfil = new(false, Combinar(componentes, RolesOperativosVigentes(usuario), excepciones));
             }
             if (memorizar) _perfiles[usuarioId] = perfil;
             return perfil;
+        }
+
+        private static List<string> RolesOperativosVigentes(Usuario usuario) =>
+            usuario.Persona.Roles
+                .Where(pr => pr.FechaBaja == null && pr.Rol.Activo &&
+                    PoliticaPermisosIndividuales.EsRolOperativo(pr.Rol.Nombre, pr.Rol.EsRolCliente))
+                .Select(pr => pr.Rol.Nombre).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
+        internal sealed record FilaExcepcion(EfectoPatente Efecto, Patente Patente);
+
+        // Una sola consulta sin seguimiento ni Include sobre el grafo de roles (evita multiplicar filas).
+        private async Task<List<FilaExcepcion>> CargarExcepcionesAsync(int personaId) =>
+            (await _context.PersonaPatentes.AsNoTracking()
+                .Where(x => x.PersonaId == personaId && x.Patente.Activo)
+                .Select(x => new { x.Efecto, x.Patente }).ToListAsync())
+            .Select(x => new FilaExcepcion(x.Efecto, x.Patente)).ToList();
+
+        /// <summary>
+        /// Resolución única de permisos efectivos: herencia por Composite; las concesiones sólo cuentan si la política las
+        /// admite en este momento (se revalidan siempre) y entran como hojas de una familia virtual no persistida; las
+        /// denegaciones se restan al final y prevalecen. Sin rol operativo vigente no se aplica ninguna excepción.
+        /// </summary>
+        internal static HashSet<string> Combinar(IReadOnlyList<IComponentePermiso> componentes,
+            IReadOnlyCollection<string> rolesOperativos, IReadOnlyList<FilaExcepcion> excepciones)
+        {
+            var heredadas = new HashSet<string>(RecorridoPermisos.ObtenerPatentes(componentes), StringComparer.OrdinalIgnoreCase);
+            if (rolesOperativos.Count == 0 || excepciones.Count == 0) return heredadas;
+
+            var concedidas = excepciones
+                .Where(x => x.Efecto == EfectoPatente.Permitir &&
+                    PoliticaPermisosIndividuales.MotivoNoConcedible(x.Patente.Nombre, rolesOperativos, heredadas) == null)
+                .Select(x => (IComponentePermiso)new PatentePermiso(x.Patente)).ToList();
+            var efectivas = heredadas;
+            if (concedidas.Count > 0)
+            {
+                var virtual_ = new FamiliaPermiso(new Familia { Id = 0, Nombre = "EXCEPCIONES_PERSONA", Activo = true });
+                foreach (var c in concedidas) virtual_.Agregar(c);
+                efectivas = new HashSet<string>(
+                    RecorridoPermisos.ObtenerPatentes(componentes.Append(virtual_)), StringComparer.OrdinalIgnoreCase);
+            }
+            efectivas.ExceptWith(excepciones.Where(x => x.Efecto == EfectoPatente.Denegar).Select(x => x.Patente.Nombre));
+            return efectivas;
+        }
+
+        public sealed record RolVigenteDetalle(int Id, string Nombre, bool Operativo);
+        public sealed record OrigenPatente(IReadOnlyList<string> Roles, IReadOnlyList<string> Familias);
+        public sealed record ExcepcionDetalle(string Patente, EfectoPatente Efecto, string Motivo, DateTime FechaUtc, int OtorgadoPorUsuarioId);
+        public sealed record DetallePermisosPersona(
+            int PersonaId, int? UsuarioId, bool PersonaActiva, bool CuentaActiva, bool EsAdmin, bool SoloCliente,
+            IReadOnlyList<RolVigenteDetalle> Roles, IReadOnlyDictionary<string, OrigenPatente> Heredadas,
+            IReadOnlyList<ExcepcionDetalle> Excepciones, IReadOnlySet<string> Efectivas, IReadOnlyList<string> RolesOperativos);
+
+        /// <summary>
+        /// Detalle de solo lectura para la pantalla de permisos individuales y para el servicio de administración:
+        /// roles vigentes, patentes heredadas con su origen (rol y familia), excepciones y resultado efectivo,
+        /// calculado con el mismo resolutor que usa la autorización. No memoriza dentro de una transacción.
+        /// </summary>
+        public async Task<DetallePermisosPersona?> ResolverDetalleAsync(int personaId)
+        {
+            var persona = await _context.Personas.AsNoTracking()
+                .Where(p => p.Id == personaId)
+                .Select(p => new { p.Id, p.Activo, Usuario = p.Usuario == null ? null : new { p.Usuario.Id, p.Usuario.Activo } })
+                .SingleOrDefaultAsync();
+            if (persona == null) return null;
+            var roles = await _context.PersonaRoles.AsNoTracking()
+                .Where(pr => pr.PersonaId == personaId && pr.FechaBaja == null && pr.Rol.Activo)
+                .Select(pr => new { pr.RolId, pr.Rol.Nombre, pr.Rol.EsRolCliente }).ToListAsync();
+            var detalleRoles = roles.Select(r => new RolVigenteDetalle(r.RolId, r.Nombre,
+                PoliticaPermisosIndividuales.EsRolOperativo(r.Nombre, r.EsRolCliente))).OrderBy(r => r.Nombre, StringComparer.Ordinal).ToList();
+            var esAdmin = roles.Any(r => r.Nombre.Equals(RolesSistema.ADMIN, StringComparison.OrdinalIgnoreCase));
+            var operativos = detalleRoles.Where(r => r.Operativo).Select(r => r.Nombre).ToList();
+            var soloCliente = roles.Count > 0 && operativos.Count == 0 && !esAdmin;
+
+            var memorizar = PuedeMemorizar;
+            var heredadas = new Dictionary<string, (SortedSet<string> Roles, SortedSet<string> Familias)>(StringComparer.OrdinalIgnoreCase);
+            var todos = new List<IComponentePermiso>();
+            foreach (var rol in roles.Where(r => !r.EsRolCliente && !r.Nombre.Equals(RolesSistema.ADMIN, StringComparison.OrdinalIgnoreCase)))
+            {
+                var raices = await _context.RolFamilias.AsNoTracking().Where(rf => rf.RolId == rol.RolId)
+                    .Select(rf => rf.FamiliaId).Distinct().ToListAsync();
+                var componentes = await ConstruirDesdeRaicesAsync(raices, memorizar);
+                todos.AddRange(componentes);
+                foreach (var (patente, familias) in RecorridoPermisos.ObtenerOrigenes(componentes))
+                {
+                    if (!heredadas.TryGetValue(patente, out var h))
+                        heredadas[patente] = h = (new SortedSet<string>(StringComparer.Ordinal), new SortedSet<string>(StringComparer.Ordinal));
+                    h.Roles.Add(rol.Nombre);
+                    foreach (var f in familias) h.Familias.Add(f);
+                }
+            }
+            var filas = await CargarExcepcionesAsync(personaId);
+            var excepciones = (await _context.PersonaPatentes.AsNoTracking().Where(x => x.PersonaId == personaId)
+                .Select(x => new { x.Patente.Nombre, x.Efecto, x.Motivo, x.FechaUtc, x.OtorgadoPorUsuarioId }).ToListAsync())
+                .Select(x => new ExcepcionDetalle(x.Nombre, x.Efecto, x.Motivo, x.FechaUtc, x.OtorgadoPorUsuarioId))
+                .OrderBy(x => x.Patente, StringComparer.Ordinal).ToList();
+            var efectivas = esAdmin
+                ? (await _context.Patentes.AsNoTracking().Where(p => p.Activo).Select(p => p.Nombre).ToListAsync())
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase)
+                : Combinar(todos, operativos, filas);
+            return new DetallePermisosPersona(personaId, persona.Usuario?.Id, persona.Activo, persona.Usuario?.Activo == true,
+                esAdmin, soloCliente, detalleRoles,
+                heredadas.ToDictionary(k => k.Key, v => new OrigenPatente(v.Value.Roles.ToList(), v.Value.Familias.ToList()), StringComparer.OrdinalIgnoreCase),
+                excepciones, efectivas, operativos);
         }
 
         // Árbol activo de familias y sus patentes: dos consultas agrupadas sin seguimiento (no una por familia).

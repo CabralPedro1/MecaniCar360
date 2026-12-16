@@ -1637,6 +1637,48 @@ namespace MecaniCar360.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.PersonaPatente", b =>
+                {
+                    b.Property<int>("PersonaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PatenteId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<byte>("Efecto")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("OtorgadoPorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PersonaId", "PatenteId");
+
+                    b.HasIndex("OtorgadoPorUsuarioId");
+
+                    b.HasIndex("PatenteId");
+
+                    b.ToTable("PersonaPatentes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PersonaPatentes_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+
+                            t.HasCheckConstraint("CK_PersonaPatentes_Efecto", "[Efecto] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_PersonaPatentes_Motivo", "LEN(LTRIM(RTRIM([Motivo]))) >= 10");
+                        });
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.PersonaRol", b =>
                 {
                     b.Property<int>("PersonaId")
@@ -2938,6 +2980,33 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Factura");
 
                     b.Navigation("RegistradoPorUsuario");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.PersonaPatente", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Usuario", "OtorgadoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("OtorgadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Patente", "Patente")
+                        .WithMany()
+                        .HasForeignKey("PatenteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Persona", "Persona")
+                        .WithMany()
+                        .HasForeignKey("PersonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OtorgadoPorUsuario");
+
+                    b.Navigation("Patente");
+
+                    b.Navigation("Persona");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.PersonaRol", b =>

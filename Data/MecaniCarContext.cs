@@ -60,6 +60,8 @@ namespace MecaniCar360.Data
         public DbSet<Rol> Roles { get; set; }
         public DbSet<PersonaRol> PersonaRoles { get; set; }
 
+        public DbSet<PersonaPatente> PersonaPatentes { get; set; }
+
         public DbSet<Familia> Familias { get; set; }
 
         public DbSet<Patente> Patentes { get; set; }
@@ -255,6 +257,25 @@ namespace MecaniCar360.Data
                 .HasForeignKey(pr => pr.RolId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+
+            // =============================
+            // PERSONA - PATENTE (excepciones individuales)
+            // =============================
+
+            modelBuilder.Entity<PersonaPatente>(e =>
+            {
+                e.HasKey(x => new { x.PersonaId, x.PatenteId });
+                e.HasOne(x => x.Persona).WithMany().HasForeignKey(x => x.PersonaId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Patente).WithMany().HasForeignKey(x => x.PatenteId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.OtorgadoPorUsuario).WithMany().HasForeignKey(x => x.OtorgadoPorUsuarioId).OnDelete(DeleteBehavior.Restrict);
+                e.Property(x => x.Efecto).HasConversion<byte>();
+                e.Property(x => x.FechaUtc).HasColumnType("datetime2(7)");
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_PersonaPatentes_Efecto", "[Efecto] IN (1, 2)");
+                    t.HasCheckConstraint("CK_PersonaPatentes_Motivo", "LEN(LTRIM(RTRIM([Motivo]))) >= 10");
+                });
+            });
 
             // =====================================
             // FAMILIA
