@@ -492,6 +492,33 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
     }
 
     [SegSqlFact]
+    public async Task Seed_FamiliasFaltantes_SeCompletanPorSeparado_SinRestaurarRevocaciones()
+    {
+        await using var e = Entorno.Crear();
+        // Estado parcial: CATEGORIAS existe pero con una asociación revocada; faltan COMPRAS y NEGOCIO.
+        await using (var db = e.NuevoContexto())
+        {
+            var fs = await db.Familias.Where(f => f.Nombre == "COMPRAS" || f.Nombre == "NEGOCIO").ToListAsync();
+            db.FamiliaPatentes.RemoveRange(await db.FamiliaPatentes.Where(fp => fp.Familia.Nombre == "COMPRAS" || fp.Familia.Nombre == "NEGOCIO" || (fp.Familia.Nombre == "CATEGORIAS" && fp.Patente.Nombre == "CATEGORIA_DESACTIVAR")).ToListAsync());
+            await db.SaveChangesAsync();
+            db.Familias.RemoveRange(fs);
+            await db.SaveChangesAsync();
+        }
+        await Task.Run(() => { using var db = e.NuevoContexto(); InicializadorBD.InicializarSeguridad(db); InicializadorBD.InicializarSeguridad(db); });
+        Assert.Equal(1, await e.Escalar<int>("SELECT COUNT(*) FROM Familias WHERE Nombre='COMPRAS'"));
+        Assert.Equal(4, await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes fp JOIN Familias f ON f.Id=fp.FamiliaId WHERE f.Nombre='COMPRAS'"));
+        Assert.Equal(1, await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes fp JOIN Familias f ON f.Id=fp.FamiliaId WHERE f.Nombre='NEGOCIO'"));
+        Assert.Equal(0, await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes fp JOIN Familias f ON f.Id=fp.FamiliaId JOIN Patentes p ON p.Id=fp.PatenteId WHERE f.Nombre='CATEGORIAS' AND p.Nombre='CATEGORIA_DESACTIVAR'")); // revocación conservada
+        // Se restituye la asociación para dejar la base como estaba.
+        await using (var db = e.NuevoContexto())
+        {
+            db.FamiliaPatentes.Add(new FamiliaPatente { FamiliaId = (await db.Familias.SingleAsync(f => f.Nombre == "CATEGORIAS")).Id, PatenteId = (await db.Patentes.SingleAsync(p => p.Nombre == "CATEGORIA_DESACTIVAR")).Id });
+            await db.SaveChangesAsync();
+        }
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
     public async Task Transicion_TablasDePermisos_EstableceLineaBaseSinLegitimarAlteraciones()
     {
         await using var e = Entorno.Crear();
@@ -714,6 +741,31 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         e.Correo.Falla = false; e.Correo.TransaccionAbierta = null;
         r = await Alta(malo);                                  // reintento posible con los mismos datos
         Assert.True(r.Exitoso, r.Mensaje);
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task AltaPersonal_NoAdmiteRolCliente_UnSoloRolInterno_YAuditaElAlta()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var admin = await e.CrearUsuario("ADMIN", "admaex" + s);
+        int rolCliente = await e.Escalar<int>("SELECT Id FROM Roles WHERE Nombre='CLIENTE'");
+        int rolCaja = await e.Escalar<int>("SELECT Id FROM Roles WHERE Nombre='CAJA'");
+        NuevoPersonalViewModel Vm(string n, int rol) => new() { Nombre = n, Apellido = "Alta", Dni = "7" + Random.Shared.NextInt64(1_000_000, 9_999_999), Telefono = "1100000000",
+            Email = n + "@example.invalid", Username = n, EmailLogin = n + "@example.invalid", RolId = rol };
+        Task<MecaniCar360.Models.DTOs.ServiceResult> Alta(NuevoPersonalViewModel vm) => e.Usar(admin, sp => sp.GetRequiredService<AltaPersonalService>().CrearAsync(vm, admin));
+        e.Correo.Falla = false;
+        var cli = Vm("cl" + s, rolCliente);
+        Assert.False((await Alta(cli)).Exitoso);                     // CLIENTE no es un rol interno
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Usuarios WHERE Username='{cli.Username}'"));
+        var ok = Vm("cj" + s, rolCaja);
+        var r = await Alta(ok);
+        Assert.True(r.Exitoso, r.Mensaje);
+        var persona = await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Username='{ok.Username}'");
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles WHERE PersonaId={persona}"));
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles pr JOIN Roles r ON r.Id=pr.RolId WHERE pr.PersonaId={persona} AND r.Nombre='CLIENTE'"));
+        Assert.Equal(3, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion IN ('PERSONA_CREADA','ROL_ASIGNADO','USUARIO_CREADO') AND UsuarioId={admin} AND ((Entidad='Persona' AND EntidadId={persona}) OR (Entidad='Usuario' AND EntidadId=(SELECT Id FROM Usuarios WHERE Username='{ok.Username}')))"));
         Assert.Empty(await e.ErroresIntegridad());
     }
 

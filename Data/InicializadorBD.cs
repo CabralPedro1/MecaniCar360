@@ -46,8 +46,13 @@ namespace MecaniCar360.Data
             var agregarAltaVehiculoPropio = !context.Patentes.Any(p => p.Nombre == "CLIENTE_VEHICULO_CREAR");
             var agregarCierreOrden = !context.Patentes.Any(p => p.Nombre == "ORDEN_CERRAR");
             // Bases anteriores a categorías/compras/negocio: sus familias y asociaciones nunca se crearon (el seed sólo las sembraba en
-            // instalaciones nuevas). Alta única, disparada por la ausencia de las familias; no restaura nada ya revocado después.
-            var completarCategoriasComprasNegocio = !inicial && !context.Familias.Any(f => f.Nombre == "CATEGORIAS");
+            // instalaciones nuevas). Alta única POR FAMILIA, disparada por la ausencia de esa familia: una familia existente conserva
+            // exactamente sus asociaciones (una revocación posterior es legítima y no se restaura).
+            var familiasExistentes = !inicial
+                ? context.Familias.Where(f => f.Nombre == "CATEGORIAS" || f.Nombre == "COMPRAS" || f.Nombre == "NEGOCIO").Select(f => f.Nombre).ToList()
+                : new List<string>();
+            bool FaltaFamilia(string n) => !inicial && !familiasExistentes.Contains(n);
+            var crearCategorias = FaltaFamilia("CATEGORIAS"); var crearCompras = FaltaFamilia("COMPRAS"); var crearNegocio = FaltaFamilia("NEGOCIO");
             // División de patentes en bases ya sembradas: antes de CrearPatentes (que sólo crea las nuevas
             // sin asociarlas) y antes de retirar nada. Cada división verifica que ningún rol cambie de alcance.
             if (!inicial)
@@ -72,13 +77,19 @@ namespace MecaniCar360.Data
                 AsociarPatentesAFamilias(context);
                 AsociarFamiliasARoles(context);
             }
-            if (completarCategoriasComprasNegocio)
+            if (crearCategorias)
             {
                 CrearFamilia(context, "CATEGORIAS", "STOCK");
-                CrearFamilia(context, "COMPRAS", "STOCK");
-                CrearFamilia(context, "NEGOCIO", "ADMINISTRACION");
                 foreach (var p in new[] { "CATEGORIA_VER", "CATEGORIA_CREAR", "CATEGORIA_MODIFICAR", "CATEGORIA_DESACTIVAR" }) AsociarPatente(context, "CATEGORIAS", p);
+            }
+            if (crearCompras)
+            {
+                CrearFamilia(context, "COMPRAS", "STOCK");
                 foreach (var p in new[] { "COMPRA_VER", "COMPRA_CREAR", "COMPRA_CONFIRMAR", "COMPRA_ANULAR" }) AsociarPatente(context, "COMPRAS", p);
+            }
+            if (crearNegocio)
+            {
+                CrearFamilia(context, "NEGOCIO", "ADMINISTRACION");
                 AsociarPatente(context, "NEGOCIO", "NEGOCIO_CONFIGURAR");
             }
             // Alta única de la capacidad nueva; no restaurar asociaciones revocadas posteriormente.
