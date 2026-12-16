@@ -75,7 +75,10 @@ public sealed partial class AuditoriaService
             var filas = await Proyectar(Filtrar(_context.Auditorias.AsNoTracking(), filtro)
                 .OrderByDescending(a => a.FechaUtc ?? a.Fecha).ThenByDescending(a => a.Id).Take(AuditoriaExportacion.LimiteFilas)).ToListAsync();
             if (antes == await HuellaAsync(filtro))
+            {
+                await CompletarNombresDePersonasAsync(filas); // una sola consulta para todo el archivo
                 return ServiceResult<AuditoriaExportacion>.Ok(new() { Filtro = filtro, Resumen = resumen.Data!, Registros = filas });
+            }
             // Hubo escrituras concurrentes en el conjunto filtrado: se vuelve a leer.
         }
         return ServiceResult<AuditoriaExportacion>.Error("La auditoría cambió mientras se preparaba el archivo. Intente nuevamente.");

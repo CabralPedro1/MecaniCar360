@@ -449,6 +449,49 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
     }
 
     [SegSqlFact]
+    public async Task Seed_BaseAnteriorACategoriasYCompras_CompletaFamiliasUnaVez_Idempotente_YConservaRevocaciones()
+    {
+        await using var e = Entorno.Crear();
+        var stock = await e.CrearUsuario("STOCK", "scc" + Guid.NewGuid().ToString("N")[..8]);
+        string[] familias = { "CATEGORIAS", "COMPRAS", "NEGOCIO" };
+        // Reconstruye una base anterior: sin esas tres familias ni sus asociaciones (por EF, con DVH/DVV mantenidos).
+        await using (var db = e.NuevoContexto())
+        {
+            var fs = await db.Familias.Where(f => familias.Contains(f.Nombre)).ToListAsync();
+            db.FamiliaPatentes.RemoveRange(await db.FamiliaPatentes.Where(fp => familias.Contains(fp.Familia.Nombre)).ToListAsync());
+            await db.SaveChangesAsync();
+            db.Familias.RemoveRange(fs);
+            await db.SaveChangesAsync();
+        }
+        await using (var db = e.NuevoContexto()) Assert.False(await new PermisoService(db).TienePermisoAsync(stock, "CATEGORIA_VER"));
+        await Task.Run(() => { using var db = e.NuevoContexto(); InicializadorBD.InicializarSeguridad(db); InicializadorBD.InicializarSeguridad(db); });
+        Assert.Equal(36, await e.Escalar<int>("SELECT COUNT(*) FROM Familias"));
+        Assert.Equal(86, await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes"));
+        await using (var db = e.NuevoContexto())
+        {
+            var ps = new PermisoService(db);
+            Assert.True(await ps.TienePermisoAsync(stock, "CATEGORIA_VER"));
+            Assert.True(await ps.TienePermisoAsync(stock, "COMPRA_CONFIRMAR"));
+            Assert.False(await ps.TienePermisoAsync(stock, "NEGOCIO_CONFIGURAR"));
+        }
+        // Una revocación posterior no se restaura (la familia ya existe: el alta única no se dispara).
+        await using (var db = e.NuevoContexto())
+        {
+            db.FamiliaPatentes.Remove(await db.FamiliaPatentes.SingleAsync(fp => fp.Familia.Nombre == "COMPRAS" && fp.Patente.Nombre == "COMPRA_ANULAR"));
+            await db.SaveChangesAsync();
+        }
+        await Task.Run(() => { using var db = e.NuevoContexto(); InicializadorBD.InicializarSeguridad(db); });
+        Assert.Equal(85, await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes"));
+        // Se deja la base como estaba para las demás pruebas.
+        await using (var db = e.NuevoContexto())
+        {
+            db.FamiliaPatentes.Add(new FamiliaPatente { FamiliaId = (await db.Familias.SingleAsync(f => f.Nombre == "COMPRAS")).Id, PatenteId = (await db.Patentes.SingleAsync(p => p.Nombre == "COMPRA_ANULAR")).Id });
+            await db.SaveChangesAsync();
+        }
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
     public async Task Transicion_TablasDePermisos_EstableceLineaBaseSinLegitimarAlteraciones()
     {
         await using var e = Entorno.Crear();

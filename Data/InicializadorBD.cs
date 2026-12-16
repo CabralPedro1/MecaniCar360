@@ -45,6 +45,9 @@ namespace MecaniCar360.Data
             var inicial = !context.Roles.Any() && !context.Familias.Any();
             var agregarAltaVehiculoPropio = !context.Patentes.Any(p => p.Nombre == "CLIENTE_VEHICULO_CREAR");
             var agregarCierreOrden = !context.Patentes.Any(p => p.Nombre == "ORDEN_CERRAR");
+            // Bases anteriores a categorías/compras/negocio: sus familias y asociaciones nunca se crearon (el seed sólo las sembraba en
+            // instalaciones nuevas). Alta única, disparada por la ausencia de las familias; no restaura nada ya revocado después.
+            var completarCategoriasComprasNegocio = !inicial && !context.Familias.Any(f => f.Nombre == "CATEGORIAS");
             // División de patentes en bases ya sembradas: antes de CrearPatentes (que sólo crea las nuevas
             // sin asociarlas) y antes de retirar nada. Cada división verifica que ningún rol cambie de alcance.
             if (!inicial)
@@ -68,6 +71,15 @@ namespace MecaniCar360.Data
                 CrearFamilias(context);
                 AsociarPatentesAFamilias(context);
                 AsociarFamiliasARoles(context);
+            }
+            if (completarCategoriasComprasNegocio)
+            {
+                CrearFamilia(context, "CATEGORIAS", "STOCK");
+                CrearFamilia(context, "COMPRAS", "STOCK");
+                CrearFamilia(context, "NEGOCIO", "ADMINISTRACION");
+                foreach (var p in new[] { "CATEGORIA_VER", "CATEGORIA_CREAR", "CATEGORIA_MODIFICAR", "CATEGORIA_DESACTIVAR" }) AsociarPatente(context, "CATEGORIAS", p);
+                foreach (var p in new[] { "COMPRA_VER", "COMPRA_CREAR", "COMPRA_CONFIRMAR", "COMPRA_ANULAR" }) AsociarPatente(context, "COMPRAS", p);
+                AsociarPatente(context, "NEGOCIO", "NEGOCIO_CONFIGURAR");
             }
             // Alta única de la capacidad nueva; no restaurar asociaciones revocadas posteriormente.
             if (agregarAltaVehiculoPropio)

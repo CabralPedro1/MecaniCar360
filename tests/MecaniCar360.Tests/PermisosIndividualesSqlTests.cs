@@ -516,6 +516,42 @@ public sealed class PermisosIndividualesSqlTests(ITestOutputHelper output)
     }
 
     [SegSqlFact]
+    public async Task Auditoria_Exportacion_IncluyeNombreActual_ConservaIdentificador_SinConsultasPorFila()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var admin = await e.Admin();
+        var personas = new List<(int UsuarioId, int PersonaId)>();
+        for (var i = 0; i < 4; i++)
+        {
+            var p = await e.Crear(new[] { "CAJA" }, $"ax{i}{s}");
+            Assert.True((await e.Aplicar(admin, p.PersonaId, Motivo, ("PAGO_REGISTRAR", AccionPermiso.Denegar))).Exitoso);
+            personas.Add(p);
+        }
+        async Task<(int Consultas, AuditoriaExportacion Datos)> Exportar(MecaniCar360.Models.ViewModels.AuditoriaFiltroViewModel filtro)
+        {
+            var cont = new Contador();
+            await using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(e.Cs).AddInterceptors(cont).Options);
+            var r = await AuditoriaConsultaTests.Servicio(db, admin).ExportarAsync(admin, filtro);
+            Assert.True(r.Exitoso);
+            return (cont.Consultas, r.Data!);
+        }
+        var una = await Exportar(new() { Accion = "PERMISO_INDIVIDUAL_DENEGADO", Entidad = "Persona", EntidadId = personas[0].PersonaId });
+        var varias = await Exportar(new() { Accion = "PERMISO_INDIVIDUAL_DENEGADO", Desde = DateTime.UtcNow.Date });
+        Assert.True(varias.Datos.Registros.Count >= 4);
+        foreach (var f in varias.Datos.Registros.Where(f => f.Entidad == "Persona" && f.EntidadId.HasValue))
+            Assert.Equal(await e.Escalar<string>($"SELECT CONCAT(Nombre,' ',Apellido) FROM Personas WHERE Id={f.EntidadId}"), f.PersonaNombreActual);
+        Assert.Equal(una.Consultas, varias.Consultas); // misma cantidad de consultas con 1 o con N filas
+        using var libro = new ClosedXML.Excel.XLWorkbook(new MemoryStream(AuditoriaArchivos.Excel(varias.Datos, DateTime.Now)));
+        var h = libro.Worksheet(1);
+        Assert.Equal("Nombre actual de la persona", h.Cell(7, 12).GetString());
+        Assert.Equal(varias.Datos.Registros[0].EntidadId, varias.Datos.Registros[0].EntidadId.HasValue ? (int?)h.Cell(8, 9).GetValue<int>() : null); // el identificador se conserva
+        Assert.Contains(Enumerable.Range(8, varias.Datos.Registros.Count), fila => !string.IsNullOrEmpty(h.Cell(fila, 12).GetString()));
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(new MemoryStream(AuditoriaArchivos.Pdf(varias.Datos, DateTime.Now)), PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        Assert.True(pdf.PageCount >= 1);
+    }
+
+    [SegSqlFact]
     public async Task Medicion_Consultas_PermisoService_ConYSinExcepciones()
     {
         await using var e = Entorno.Crear();

@@ -42,7 +42,7 @@ public static class AuditoriaArchivos
         h.Cell(3, 1).Value = "Filtros"; h.Cell(3, 2).Value = Neutralizar(Filtros(e));
         h.Cell(4, 1).Value = "Generado"; h.Cell(4, 2).Value = generado.ToString("dd/MM/yyyy HH:mm");
         h.Cell(5, 1).Value = "Eventos"; h.Cell(5, 2).Value = $"{e.Registros.Count} de {e.Resumen.Total}" + (e.Truncada ? $" (limitado a {AuditoriaExportacion.LimiteFilas})" : "");
-        var cab = new[] { "Id", "Fecha/hora", "Base temporal", "Usuario", "Módulo", "Operación", "Código", "Entidad", "Id entidad", "Resultado", "Descripción" };
+        var cab = new[] { "Id", "Fecha/hora", "Base temporal", "Usuario", "Módulo", "Operación", "Código", "Entidad", "Id entidad", "Resultado", "Descripción", "Nombre actual de la persona" };
         for (var c = 0; c < cab.Length; c++) h.Cell(7, c + 1).Value = cab[c];
         h.Range(7, 1, 7, cab.Length).Style.Font.Bold = true; h.Range(7, 1, 7, cab.Length).Style.Fill.BackgroundColor = XLColor.LightGray;
         var f = 8;
@@ -53,6 +53,7 @@ public static class AuditoriaArchivos
             h.Cell(f, 7).Value = Neutralizar(r.Accion); h.Cell(f, 8).Value = Neutralizar(r.Entidad);
             if (r.EntidadId.HasValue) h.Cell(f, 9).Value = r.EntidadId.Value;
             h.Cell(f, 10).Value = r.Resultado ?? "No informado"; h.Cell(f, 11).Value = Neutralizar(r.Descripcion);
+            if (r.PersonaNombreActual != null) h.Cell(f, 12).Value = Neutralizar(r.PersonaNombreActual);
             f++;
         }
         if (e.Registros.Count == 0) h.Cell(f, 1).Value = "No hay eventos para los filtros seleccionados.";
@@ -115,6 +116,7 @@ public static class AuditoriaArchivos
             g.DrawString(Cortar(r.Etiqueta, 34), chica, XBrushes.Black, new XPoint(185, y));
             g.DrawString(Cortar(r.EntidadId.HasValue ? $"{r.Entidad} #{r.EntidadId}" : r.Entidad, 22), chica, XBrushes.Black, new XPoint(365, y));
             g.DrawString(Cortar(r.Resultado ?? "—", 10), chica, XBrushes.Black, new XPoint(480, y)); y += 12;
+            if (r.PersonaNombreActual != null) { g.DrawString(Cortar("Nombre actual: " + r.PersonaNombreActual, 40), chica, XBrushes.Gray, new XPoint(365, y - 2)); y += 9; }
         }
         g.Dispose(); using var s = new MemoryStream(); doc.Save(s, false); return s.ToArray();
     }
