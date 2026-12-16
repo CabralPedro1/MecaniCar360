@@ -115,6 +115,8 @@ namespace MecaniCar360.Services
                 e => e.Efecto == EfectoPatente.Permitir ? AccionPermiso.Permitir : AccionPermiso.Denegar, StringComparer.OrdinalIgnoreCase);
 
             var items = new List<ItemVistaPrevia>();
+            // Los avisos dependen de la configuración que quedará tras el lote, incluso si la cuenta está inactiva.
+            var configuradas = PoliticaPermisosIndividuales.Clasificadas.Where(p => Efectivo(objetivo, p)).ToArray();
             var cuentaHabilitada = d.PersonaActiva && d.CuentaActiva && d.UsuarioId.HasValue;
             var reduce = false;
             foreach (var c in cambios.GroupBy(c => c.Patente, StringComparer.OrdinalIgnoreCase).Select(g => g.First()))
@@ -132,7 +134,7 @@ namespace MecaniCar360.Services
                         foreach (var req in clase.Requiere.Where(r => !Efectivo(objetivo, r)))
                             avisos.Add($"Requiere además {req}, que no estaría disponible.");
                     if (!efDespues)
-                        foreach (var otra in d.Efectivas.Where(p => PoliticaPermisosIndividuales.Clase(p)?.Requiere
+                        foreach (var otra in configuradas.Where(p => PoliticaPermisosIndividuales.Clase(p)?.Requiere
                             .Contains(c.Patente, StringComparer.OrdinalIgnoreCase) == true).OrderBy(p => p, StringComparer.Ordinal))
                             avisos.Add($"{otra} depende de esta patente y quedaría sin efecto.");
                 }

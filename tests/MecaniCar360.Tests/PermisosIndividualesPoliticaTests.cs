@@ -155,6 +155,35 @@ public sealed class PermisosIndividualesPoliticaTests
     }
 
     [Fact]
+    public void VistaPrevia_CuentaInactivaAdvierteSoloPorDependenciasConfiguradas()
+    {
+        var d = Detalle("STOCK", new[] { "STOCK_VER", "PROVEEDOR_VER", "STOCK_INGRESO_REGISTRAR", "STOCK_SALIDA_REGISTRAR" },
+            ("STOCK_SALIDA_REGISTRAR", EfectoPatente.Denegar)) with
+        {
+            CuentaActiva = false, Efectivas = new HashSet<string>()
+        };
+        var vista = PermisosIndividualesService.Evaluar(d, new[] { new CambioPermiso("PROVEEDOR_VER", AccionPermiso.Denegar) });
+        var item = Assert.Single(vista.Items);
+        Assert.Null(item.Error);
+        Assert.False(item.EfectivoAntes);
+        Assert.False(item.EfectivoDespues);
+        Assert.Contains("STOCK_INGRESO_REGISTRAR", Assert.Single(item.Advertencias));
+    }
+
+    [Fact]
+    public void VistaPrevia_NoAdviertePorUnaDependenciaDenegadaEnElMismoLote()
+    {
+        var d = Detalle("STOCK", new[] { "STOCK_VER", "PROVEEDOR_VER", "STOCK_INGRESO_REGISTRAR" });
+        var vista = PermisosIndividualesService.Evaluar(d, new[]
+        {
+            new CambioPermiso("PROVEEDOR_VER", AccionPermiso.Denegar),
+            new CambioPermiso("STOCK_INGRESO_REGISTRAR", AccionPermiso.Denegar)
+        });
+        Assert.False(vista.HayErrores);
+        Assert.Empty(vista.Items.Single(i => i.Patente == "PROVEEDOR_VER").Advertencias);
+    }
+
+    [Fact]
     public void Evaluar_DenegacionPrevaleceYSePreviene_ElResultadoEfectivo()
     {
         var d = Detalle("STOCK", new[] { "STOCK_VER", "PROVEEDOR_VER", "STOCK_INGRESO_REGISTRAR", "STOCK_SALIDA_REGISTRAR" });
