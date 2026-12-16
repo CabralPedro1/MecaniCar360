@@ -170,6 +170,7 @@ namespace MecaniCar360.Data
         public DbSet<Auditoria> Auditorias { get; set; }
         public DbSet<SesionAuditoria> SesionesAuditoria { get; set; }
         public DbSet<IntentoAcceso> IntentosAcceso { get; set; }
+        public DbSet<CambioEmailCliente> CambiosEmailCliente { get; set; }
         public DbSet<Notificacion> Notificaciones { get; set; }
 
         // =============================
@@ -1044,6 +1045,14 @@ namespace MecaniCar360.Data
             });
 
             modelBuilder.Entity<Auditoria>().HasIndex(a => a.Fecha);
+            modelBuilder.Entity<CambioEmailCliente>(e =>
+            {
+                e.HasKey(c => c.UsuarioId);
+                e.Property(c => c.UsuarioId).ValueGeneratedNever();
+                e.HasOne(c => c.Usuario).WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(c => c.TokenHash).IsUnique();
+                e.ToTable("CambiosEmailCliente", t => t.HasCheckConstraint("CK_CambiosEmailCliente_Vigencia", "[FechaExpiracion] > [FechaCreacion]"));
+            });
             modelBuilder.Entity<IntentoAcceso>(e =>
             {
                 e.HasKey(i => i.UsuarioId);

@@ -1,0 +1,14 @@
+@model MecaniCar360.Models.ViewModels.ConfirmarEmailClienteViewModel
+@{ Layout = null; }
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Confirmar nuevo correo</title>
+<partial name="_EnlaceSeguroHead" />
+</head><body><main class="enlace-seguro">
+<p class="fw-bold">MecaniCar360</p>
+
+<h1>Confirmar nuevo correo de acceso</h1>
+<p>Al confirmar, este correo reemplaza al actual como correo de acceso. Se cerrarán todas las sesiones abiertas y deberá iniciar sesión nuevamente.</p>
+<form asp-controller="SeguridadCliente" asp-action="ConfirmarEmail" method="post">
+    @Html.AntiForgeryToken()
+    <input asp-for="Token" type="hidden" />
+    <button type="submit" class="btn btn-primary w-100">Confirmar nuevo correo</button>
+</form></main></body></html>

@@ -757,6 +757,118 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM IntentosAcceso WHERE UsuarioId={inactivo}"));
     }
 
+    // ---- Cambio de correo de acceso de CLIENTE (autoservicio con verificación del nuevo correo) ----
+    private static string TokenDeCorreo(string? cuerpo) =>
+        System.Text.RegularExpressions.Regex.Match(cuerpo ?? "", "#([A-Za-z0-9_-]{43})").Groups[1].Value;
+
+    private static async Task<int> ClienteHabilitado(Entorno e, string prefijo, string clave)
+    {
+        var id = await e.CrearUsuario("CLIENTE", prefijo, clave: clave);
+        await using var db = e.NuevoContexto();
+        var u = await db.Usuarios.Include(x => x.Persona).SingleAsync(x => x.Id == id);
+        u.Persona.Dni = "3" + Random.Shared.Next(1_000_000, 9_999_999); u.Persona.Telefono = "1155550000";
+        db.InvitacionesCliente.Add(new InvitacionCliente { PersonaId = u.PersonaId, EmailDestino = u.EmailLogin, TokenHash = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
+            FechaCreacion = DateTime.UtcNow.AddHours(-2), FechaExpiracion = DateTime.UtcNow.AddHours(1), FechaConsumida = DateTime.UtcNow.AddHours(-1) });
+        await db.SaveChangesAsync();
+        return id;
+    }
+
+    [SegSqlFact]
+    public async Task CambioEmailCliente_ReautenticacionTokenUnicoRotacionYAvisoAlCorreoAnterior()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var clave = "Correcta!9aA" + s;
+        var id = await ClienteHabilitado(e, "ce" + s, clave);
+        var otro = await ClienteHabilitado(e, "co" + s, "Otra!9aAx" + s);
+        var anterior = $"ce{s}@example.invalid"; var nuevo = $"nuevo{s}@example.invalid";
+        Task<ServiceResult> Pedir(string email, string pass) => e.Usar(id, sp => sp.GetRequiredService<SeguridadClienteService>().SolicitarCambioEmailAsync(new() { NuevoEmail = email, PasswordActual = pass }, id));
+        Task<ServiceResult> Confirmar(string t) => e.Usar(0, sp => sp.GetRequiredService<SeguridadClienteService>().ConfirmarCambioEmailAsync(t));
+        var stamp = await e.Escalar<string>($"SELECT SecurityStamp FROM Usuarios WHERE Id={id}");
+
+        // Contraseña incorrecta: rechazo neutro, sin correo ni solicitud, y cuenta para el bloqueo temporal.
+        var r = await Pedir(nuevo, "incorrecta");
+        Assert.False(r.Exitoso); Assert.Equal(SeguridadClienteService.IdentidadNoVerificada, r.Mensaje);
+        Assert.Empty(e.Correo.Destinos);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM CambiosEmailCliente WHERE UsuarioId={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT Fallidos FROM IntentosAcceso WHERE UsuarioId={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CLIENTE_EMAIL_RECHAZADO' AND EntidadId={id}"));
+
+        // Correo de otra cuenta: respuesta idéntica a la exitosa y no se envía nada.
+        var neutra = await Pedir($"co{s}@example.invalid", clave);
+        Assert.True(neutra.Exitoso); Assert.Equal(SeguridadClienteService.RespuestaCambioEmail, neutra.Mensaje);
+        Assert.Empty(e.Correo.Destinos);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM CambiosEmailCliente WHERE UsuarioId={id}"));
+
+        // Solicitud válida: enlace sólo al NUEVO correo; el de acceso, la sesión (SecurityStamp) y la habilitación no cambian todavía.
+        var ok = await Pedir(nuevo, clave);
+        Assert.True(ok.Exitoso); Assert.Equal(SeguridadClienteService.RespuestaCambioEmail, ok.Mensaje);
+        Assert.Equal(new[] { nuevo }, e.Correo.Destinos.ToArray());
+        var token = TokenDeCorreo(e.Correo.Cuerpo); Assert.Equal(43, token.Length);
+        Assert.Equal(anterior, await e.Escalar<string>($"SELECT EmailLogin FROM Usuarios WHERE Id={id}"));
+        Assert.Equal(stamp, await e.Escalar<string>($"SELECT SecurityStamp FROM Usuarios WHERE Id={id}"));
+        Assert.DoesNotContain(token, await e.Escalar<string>($"SELECT TokenHash FROM CambiosEmailCliente WHERE UsuarioId={id}"));   // sólo se guarda el hash
+        Assert.True(await e.Usar(id, sp => sp.GetRequiredService<SeguridadClienteService>().PuedeGestionarAsync(id)));
+
+        // Enfriamiento: una segunda solicitud inmediata no envía otro correo.
+        await Pedir(nuevo, clave);
+        Assert.Single(e.Correo.Destinos);
+
+        // Confirmación concurrente: exactamente una gana (token de un solo uso).
+        var resultados = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() => Confirmar(token))));
+        Assert.Equal(1, resultados.Count(x => x.Exitoso));
+        Assert.Equal(nuevo, await e.Escalar<string>($"SELECT EmailLogin FROM Usuarios WHERE Id={id}"));
+        Assert.NotEqual(stamp, await e.Escalar<string>($"SELECT SecurityStamp FROM Usuarios WHERE Id={id}"));
+        Assert.Contains(anterior, e.Correo.Destinos);                      // aviso al correo anterior
+        Assert.False((await Confirmar(token)).Exitoso);                     // reutilización rechazada
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CLIENTE_EMAIL_CONFIRMADO' AND EntidadId={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CLIENTE_EMAIL_SOLICITADO' AND EntidadId={id}"));
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Descripcion LIKE '%@example.invalid%' AND Accion LIKE 'CLIENTE_EMAIL_%'"));   // sin correos en la traza
+
+        // La cuenta sigue habilitada con el nuevo correo; inicia sesión con él y ya no con el anterior.
+        Assert.True(await e.Usar(id, sp => sp.GetRequiredService<SeguridadClienteService>().PuedeGestionarAsync(id)));
+        Assert.True((await Intentar(e, nuevo, clave)).Exitoso);
+        Assert.False((await Intentar(e, anterior, clave)).Exitoso);
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task CambioEmailCliente_VencimientoCambioDeEstadoYCorreoTomadoInvalidanLaSolicitud()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var clave = "Correcta!9aA" + s;
+        var id = await ClienteHabilitado(e, "cv" + s, clave);
+        Task<ServiceResult> Pedir(string email) => e.Usar(id, sp => sp.GetRequiredService<SeguridadClienteService>().SolicitarCambioEmailAsync(new() { NuevoEmail = email, PasswordActual = clave }, id));
+        Task<ServiceResult> Confirmar(string t) => e.Usar(0, sp => sp.GetRequiredService<SeguridadClienteService>().ConfirmarCambioEmailAsync(t));
+        async Task Reenfriar() => await e.Sql($"UPDATE CambiosEmailCliente SET FechaCreacion=DATEADD(MINUTE,-5,FechaCreacion), FechaExpiracion=DATEADD(MINUTE,-5,FechaExpiracion) WHERE UsuarioId={id}");
+
+        // Vencido.
+        await Pedir($"v1{s}@example.invalid"); var t1 = TokenDeCorreo(e.Correo.Cuerpo);
+        await e.Sql($"UPDATE CambiosEmailCliente SET FechaCreacion=DATEADD(MINUTE,-40,FechaCreacion), FechaExpiracion=DATEADD(MINUTE,-40,FechaExpiracion) WHERE UsuarioId={id}");
+        Assert.False((await Confirmar(t1)).Exitoso);
+
+        // Una solicitud nueva invalida el enlace anterior (sólo uno vigente).
+        await Pedir($"v2{s}@example.invalid"); var t2 = TokenDeCorreo(e.Correo.Cuerpo);
+        await Reenfriar(); await Pedir($"v3{s}@example.invalid"); var t3 = TokenDeCorreo(e.Correo.Cuerpo);
+        Assert.NotEqual(t2, t3);
+        Assert.False((await Confirmar(t2)).Exitoso);
+
+        // Cambio de estado de la cuenta (rotación del SecurityStamp, p. ej. nueva contraseña) invalida la solicitud pendiente.
+        await using (var db = e.NuevoContexto()) { (await db.Usuarios.SingleAsync(u => u.Id == id)).SecurityStamp = Guid.NewGuid().ToString("N"); await db.SaveChangesAsync(); }
+        Assert.False((await Confirmar(t3)).Exitoso);
+        Assert.Equal($"cv{s}@example.invalid", await e.Escalar<string>($"SELECT EmailLogin FROM Usuarios WHERE Id={id}"));
+
+        // El correo es tomado por otra cuenta antes de confirmar: se rechaza, se audita y la solicitud queda invalidada.
+        await Reenfriar(); await Pedir($"v4{s}@example.invalid"); var t4 = TokenDeCorreo(e.Correo.Cuerpo);
+        await ClienteHabilitado(e, "vt" + s, "Otra!9aAx" + s);
+        await using (var db = e.NuevoContexto()) { (await db.Usuarios.SingleAsync(u => u.Username == "vt" + s)).EmailLogin = $"v4{s}@example.invalid"; await db.SaveChangesAsync(); }
+        Assert.False((await Confirmar(t4)).Exitoso);
+        Assert.Equal($"cv{s}@example.invalid", await e.Escalar<string>($"SELECT EmailLogin FROM Usuarios WHERE Id={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CLIENTE_EMAIL_RECHAZADO' AND Resultado='Rechazado' AND EntidadId={id}"));
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
     [SegSqlFact]
     public async Task Autorizacion_DeclaradaCoincideConCatalogo_YBypassAdminNoOcultaInconsistencias()
     {
@@ -1769,5 +1881,17 @@ internal static class TallerServiciosPrueba
         .AddScoped<NotificacionService>().AddScoped<AgendaService>().AddScoped<VehiculoService>().AddScoped<DominioVehicularService>()
         .AddScoped<TurnoService>().AddScoped<OrdenTrabajoService>().AddScoped<MecaniCar360.Patterns.Observer.OrdenSubject>()
         .AddScoped<MecaniCar360.Patterns.State.OrdenStateService>().AddScoped<DiagnosticoService>().AddScoped<IngresoVehiculoService>()
-        .AddSingleton(BloqueoCuentaOpciones.Predeterminada).AddScoped<BloqueoCuentaService>().AddScoped<AccountService>();
+        .AddSingleton(BloqueoCuentaOpciones.Predeterminada).AddScoped<BloqueoCuentaService>().AddScoped<AccountService>()
+        .AddSingleton<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider())
+        .AddSingleton<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(new EntornoDesarrolloPrueba()).AddScoped<SeguridadClienteService>();
+}
+
+internal sealed class EntornoDesarrolloPrueba : Microsoft.AspNetCore.Hosting.IWebHostEnvironment
+{
+    public string EnvironmentName { get; set; } = "Development";
+    public string ApplicationName { get; set; } = "MecaniCar360.Tests";
+    public string ContentRootPath { get; set; } = "";
+    public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
+    public string WebRootPath { get; set; } = "";
+    public Microsoft.Extensions.FileProviders.IFileProvider WebRootFileProvider { get; set; } = new Microsoft.Extensions.FileProviders.NullFileProvider();
 }

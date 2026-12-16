@@ -38,6 +38,46 @@ public sealed class SeguridadClienteController(SeguridadClienteService seguridad
         return View("Solicitada");
     }
 
+    [Authorize, HttpGet]
+    public async Task<IActionResult> CambiarEmail() =>
+        await seguridad.PuedeGestionarAsync(Actor) ? View(new CambiarEmailClienteViewModel()) : Forbid();
+
+    [Authorize, HttpPost, ValidateAntiForgeryToken, EnableRateLimiting(MecaniCar360.Helpers.EmisionCorreoCuenta.PoliticaHttp)]
+    public async Task<IActionResult> CambiarEmail(CambiarEmailClienteViewModel vm)
+    {
+        if (!await seguridad.PuedeGestionarAsync(Actor)) return Forbid();
+        if (ModelState.IsValid)
+        {
+            var resultado = await seguridad.SolicitarCambioEmailAsync(vm, Actor);
+            if (resultado.Exitoso) return View("EmailSolicitado");
+            ModelState.AddModelError("", resultado.Mensaje);
+        }
+        vm.PasswordActual = "";
+        ModelState.Remove(nameof(vm.PasswordActual));
+        return View(vm);
+    }
+
+    [AllowAnonymous, HttpGet]
+    public async Task<IActionResult> ConfirmarEmail([FromHeader(Name = "X-Email-Token")] string? token)
+    {
+        if (token == null) return View("AbrirEmail");
+        return await seguridad.ValidarCambioEmailAsync(token)
+            ? View(new ConfirmarEmailClienteViewModel { Token = token }) : View("NoDisponible");
+    }
+
+    [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ConfirmarEmail(ConfirmarEmailClienteViewModel vm)
+    {
+        var resultado = ModelState.IsValid ? await seguridad.ConfirmarCambioEmailAsync(vm.Token) : null;
+        if (resultado?.Exitoso != true) return View("NoDisponible");
+        await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        sesion.CerrarSesion();
+        return RedirectToAction(nameof(EmailCambiado));
+    }
+
+    [AllowAnonymous, HttpGet]
+    public IActionResult EmailCambiado() => View();
+
     [AllowAnonymous, HttpGet]
     public IActionResult Recuperar() => View(new RecuperarPasswordClienteViewModel());
 

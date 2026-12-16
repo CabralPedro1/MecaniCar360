@@ -60,6 +60,15 @@ namespace MecaniCar360.Services
             db.Auditorias.Add(Crear(accion, "Usuario", usuarioId, null, descripcion));
         }
 
+        // Cambio de correo de acceso de CLIENTE: solicitud y rechazo los realiza el cliente autenticado; la confirmación se prueba
+        // con el enlace del nuevo correo (sin actor). La descripción nunca incluye direcciones de correo.
+        internal static void RegistrarEmailCliente(MecaniCarContext db, string accion, int usuarioId, int? actor, string descripcion)
+        {
+            if (accion is not ("CLIENTE_EMAIL_SOLICITADO" or "CLIENTE_EMAIL_CONFIRMADO" or "CLIENTE_EMAIL_RECHAZADO"))
+                throw new ArgumentException("Evento no permitido.");
+            db.Auditorias.Add(Crear(accion, "Usuario", usuarioId, actor, descripcion));
+        }
+
         public Task RegistrarLoginFallidoAsync() => RegistrarSesionAsync("LOGIN_FALLIDO", null);
         public Task RegistrarLogoutAsync() => CerrarSesionAuditadaAsync();
 

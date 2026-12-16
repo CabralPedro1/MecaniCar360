@@ -12,9 +12,10 @@ using Microsoft.EntityFrameworkCore;
 namespace MecaniCar360.Services;
 
 // Prueba reciente de acceso al correo ya verificado. No es una invitación ni inicia sesión.
-public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClienteService identidad,
+public sealed partial class SeguridadClienteService(MecaniCarContext db, IdentidadClienteService identidad,
     ClienteHabilitadoService habilitado, IDataProtectionProvider proteccion, EmailService correo,
-    AuditoriaService auditoria, ILogger<SeguridadClienteService> logger, IConfiguration config, IWebHostEnvironment ambiente)
+    AuditoriaService auditoria, ILogger<SeguridadClienteService> logger, IConfiguration config, IWebHostEnvironment ambiente,
+    BloqueoCuentaService? bloqueo = null)
 {
     private static readonly LimiteOrientacionCorreo LimiteOrientacion = new();
     private sealed record Comprobante(int UsuarioId, string Stamp, string Email);
