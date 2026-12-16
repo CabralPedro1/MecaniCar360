@@ -140,6 +140,21 @@ public sealed class PermisosIndividualesPoliticaTests
             new HashSet<string>(heredadas, StringComparer.OrdinalIgnoreCase), new[] { rol });
 
     [Fact]
+    public void VistaPrevia_CuentaInactivaConservaLaConfiguracionSinMostrarAccesoEfectivo()
+    {
+        var d = Detalle("STOCK", new[] { "STOCK_VER", "STOCK_SALIDA_REGISTRAR" }) with
+        {
+            CuentaActiva = false, Efectivas = new HashSet<string>()
+        };
+        var vista = PermisosIndividualesService.Evaluar(d, new[] { new CambioPermiso("STOCK_SALIDA_REGISTRAR", AccionPermiso.Denegar) });
+        var item = Assert.Single(vista.Items);
+        Assert.True(vista.HayCambios);
+        Assert.False(item.EfectivoAntes);
+        Assert.False(item.EfectivoDespues);
+        Assert.True(vista.ReduceAcceso); // Se conserva la revocación preventiva de sesiones.
+    }
+
+    [Fact]
     public void Evaluar_DenegacionPrevaleceYSePreviene_ElResultadoEfectivo()
     {
         var d = Detalle("STOCK", new[] { "STOCK_VER", "PROVEEDOR_VER", "STOCK_INGRESO_REGISTRAR", "STOCK_SALIDA_REGISTRAR" });

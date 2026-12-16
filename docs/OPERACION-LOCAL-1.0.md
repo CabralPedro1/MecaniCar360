@@ -297,7 +297,7 @@ No se probó una instalación nueva de un colaborador durante esta revisión. Ta
 
 ### Actualización del catálogo de seguridad y modo aceptación
 
-`Arranque:ModoAceptacion=true` omite migraciones, seed y bootstrap: una base sembrada con una versión anterior conserva su catálogo (por ejemplo, sin `ORDEN_CERRAR`) aunque el binario sea nuevo. No es un defecto del control de acceso (falla cerrado): para aplicar la actualización hay que iniciar **una vez** sin ese modo, con instancia/base confirmadas y respaldo previo. Desde la rama `refactor/optimizacion-seguridad` el arranque registra advertencias de sólo lectura (`CatalogoSeguridad`) si faltan patentes obligatorias o quedan patentes/familias obsoletas. Para bases existentes con DVH/DVV, antes de ese arranque: aplicar la migración `SeguridadCatalogoIntegridad` y ejecutar `transicionar-permisos` (ver `docs/integridad-dvh-dvv.md`).
+`Arranque:ModoAceptacion=true` omite migraciones, seed y bootstrap: una base sembrada con una versión anterior conserva su catálogo (por ejemplo, sin `ORDEN_CERRAR`) aunque el binario sea nuevo. No es un defecto del control de acceso (falla cerrado): para aplicar la actualización hay que iniciar **una vez** sin ese modo, con instancia/base confirmadas y respaldo previo. Desde la rama `refactor/optimizacion-seguridad` el arranque registra advertencias de sólo lectura (`CatalogoSeguridad`) si faltan patentes obligatorias o quedan patentes/familias obsoletas. En bases existentes con DVH/DVV, completar antes del arranque el [procedimiento de actualización](#permisos-individuales--procedimiento-de-actualización-de-una-base-existente).
 
 
 ## Pruebas SQL en bases descartables (rama `refactor/optimizacion-seguridad`)
@@ -315,7 +315,7 @@ Todas las pruebas SQL opt-in aceptan **únicamente** bases `MecaniCar360_Concurr
 - **Base limpia vs. conservación.** El circuito usa identificadores fijos (p. ej. la patente `CIRCOB1`): tras una ejecución con `MC360_CIRCUITO_CONSERVAR=1` **no** debe repetirse sobre esa misma base (falla por duplicados, no por un defecto). Para repetir, usar una base nueva; sin la opción, el circuito limpia sus datos y es repetible.
 - **Precondiciones.** El circuito necesita un ADMIN activo (la base recién preparada sólo tiene el bootstrap pendiente): sembrar primero con `Recorrido_SemillaDeUsuarios`. Onboarding no requiere datos previos.
 - **Arnés de 28 escenarios** (`MecaniCar360.ConcurrencyTests`): sigue exigiendo una segunda identidad Windows restringida provisionada por el DBA; ver `SEGURIDAD-10` para requisitos, comandos y reversión.
-- **Transición de permisos en una base con el catálogo anterior** (validada el 15/12/2026): `dotnet ef database update 20261215022703_CierreOrdenYMaterialRecuperable --connection <base descartable>` reproduce el esquema previo; luego respaldo FULL CHECKSUM → `dotnet ef database update` → `tools/Integridad transicionar-permisos --backup <bak> --confirmar-transicion --sin-escrituras` → arranque normal. Nunca sobre `MecaniCar360` ni `MecaniCar360_Documentacion`.
+- **Prueba histórica del 15/12/2026.** La transición del catálogo anterior a `SeguridadCatalogoIntegridad` terminaba con 19 DVV. La versión actual exige también la transición de excepciones antes de arrancar.
 
 ### PDF y entornos sin fuente Arial (WSL/Linux)
 
@@ -329,8 +329,9 @@ Los PDF se generan con PDFsharp y la fuente Arial de Windows (`GlobalFontSetting
 
 Sólo sobre bases descartables hasta su validación; **no** aplicar a `MecaniCar360` ni `MecaniCar360_Documentacion` sin autorización específica.
 
-1. Backup verificado y ventana exclusiva (ver `docs/backup-restore.md`).
-2. Aplicar la migración `PermisosIndividualesPersona` (crea `PersonaPatentes`, vacía y sin línea base).
-3. Iniciar la aplicación sin `Arranque:ModoAceptacion`: el seed divide `STOCK_MOVIMIENTO` y `STOCK_MODIFICAR`, crea `USUARIO_PERMISOS_ADMINISTRAR` y verifica que cada rol conserve sus operaciones (si no, revierte).
-4. Transición DVH/DVV de la etapa de excepciones: `transicionar-excepciones` de `tools/Integridad` (tabla vacía; confirmaciones explícitas).
-5. `verificar`: sin errores. El catálogo queda en 85 patentes, 36 familias, 86 asociaciones familia-patente y 22 rol-familia.
+1. Confirmar la base de destino, detener los escritores y verificar un respaldo FULL con CHECKSUM de esa base. Mantener la ventana exclusiva durante la actualización. Ver [respaldo y restauración](backup-restore.md).
+2. Aplicar las migraciones pendientes hasta `PermisosIndividualesPersona`. La nueva tabla `PersonaPatentes` debe estar vacía y sin línea base.
+3. Con `tools/Integridad`, completar sólo las [transiciones pendientes](integridad-dvh-dvv.md) en este orden: `transicionar`, `transicionar-auditoria`, `transicionar-permisos`, `transicionar-excepciones`. Si la base ya tiene los 19 DVV de la etapa de permisos, ejecutar únicamente la última. Cada transición requiere `--backup "<ruta del respaldo>" --confirmar-transicion --sin-escrituras`. El último indicador confirma la ventana exclusiva y la operación escribe verificadores.
+4. Ejecutar `verificar` y exigir integridad válida para las 20 tablas antes de iniciar la aplicación. Si falta el DVV de `PersonaPatentes`, la verificación previa impide el seed y las peticiones reciben HTTP 503.
+5. Iniciar la aplicación sin `Arranque:ModoAceptacion`. El seed divide `STOCK_MOVIMIENTO` y `STOCK_MODIFICAR`, crea `USUARIO_PERMISOS_ADMINISTRAR` y comprueba que cada rol conserve sus operaciones.
+6. Volver a ejecutar `verificar` y comprobar el catálogo de 85 patentes, 36 familias, 86 asociaciones familia-patente y 22 rol-familia.

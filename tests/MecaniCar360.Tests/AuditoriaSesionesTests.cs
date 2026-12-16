@@ -179,6 +179,20 @@ public class AuditoriaSesionesTests
         Assert.NotEqual(CatalogoAuditoria.Describir("ORDEN_TOMADA").Etiqueta,CatalogoAuditoria.Describir("MECANICO_ASIGNADO").Etiqueta);
         Assert.Null(typeof(DashboardViewModel).GetProperty("Actividad"));
     }
+    [Theory]
+    [InlineData("CUENTA_BLOQUEADA")]
+    [InlineData("CUENTA_DESBLOQUEADA")]
+    [InlineData("CLIENTE_EMAIL_SOLICITADO")]
+    [InlineData("CLIENTE_EMAIL_CONFIRMADO")]
+    [InlineData("CLIENTE_EMAIL_RECHAZADO")]
+    public void EventosDeCuentaYCorreoSeFiltranPorSeguridadYOperacion(string codigo)
+    {
+        var datos = new[] { new Auditoria { Accion = codigo }, new Auditoria { Accion = "MARCA_CREADA" } }.AsQueryable();
+        var filas = AuditoriaConsultaTests.Filtrar(datos, new() { Modulo = "Seguridad", Accion = codigo });
+        Assert.Equal(codigo, Assert.Single(filas).Accion);
+        Assert.NotEqual(codigo, CatalogoAuditoria.Describir(codigo).Etiqueta);
+    }
+
     [Fact]
     public void CodigosDeAuditoriaEmitidosEstanEnElCatalogo() {
         var root=new DirectoryInfo(AppContext.BaseDirectory);
@@ -190,7 +204,7 @@ public class AuditoriaSesionesTests
             @"RegistrarOperacion\s*\(\s*""([A-Z][A-Z0-9_]*)""",
             @"RegistrarOnboarding\s*\(\s*""([A-Z][A-Z0-9_]*)""",
             @"RegistrarSesionAsync\s*\(\s*""([A-Z][A-Z0-9_]*)""",
-            @"RegistrarBootstrapAdmin\s*\([^,]+,\s*""([A-Z][A-Z0-9_]*)""",
+            @"Registrar(?:BootstrapAdmin|EventoCuenta|EmailCliente)\s*\([^,]+,\s*""([A-Z][A-Z0-9_]*)""",
             @"Auditoria\s*\{[^}]*?\bAccion\s*=\s*""([A-Z][A-Z0-9_]*)"""
         };
         var emitted=new HashSet<string>(StringComparer.Ordinal);
@@ -215,7 +229,7 @@ public class AuditoriaSesionesTests
         var missing=emitted.Where(code=>!catalog.Contains(code)).OrderBy(code=>code,StringComparer.Ordinal).ToArray();
         Assert.NotEmpty(emitted);
         // Retirados los cuatro emisores OAuth; las etiquetas históricas permanecen.
-        Assert.Equal(111,emitted.Count);   // 104 + ACCESO_DENEGADO + 5 de permisos individuales + ROL_ASIGNACION_RECHAZADA (exclusividad de CLIENTE); los CONCEDIDO/DENEGADO/RESTABLECIDO se asignan por variable: ver PermisosIndividualesPoliticaTests)
+        Assert.Equal(116,emitted.Count);   // Incluye dos eventos de bloqueo y tres de cambio de correo.
         Assert.DoesNotContain(emitted, code => code.Contains("GOOGLE", StringComparison.Ordinal));
         Assert.Empty(missing);
     }
