@@ -7,6 +7,7 @@
 <p>Ajusta, para esta persona, las patentes que hereda de sus roles. Una <strong>denegación</strong> prevalece siempre sobre lo heredado y lo concedido; una <strong>concesión</strong> sólo es posible en las patentes que la política admite para sus roles. Las reglas de rol, titularidad y negocio siguen aplicándose en cada operación.</p>
 <dl class="mc-facts"><dt>Roles vigentes</dt><dd>@(Model.Roles.Count == 0 ? "Ninguno" : string.Join(", ", Model.Roles))</dd>
 <dt>Permisos efectivos</dt><dd>@Model.TotalEfectivas</dd><dt>Excepciones individuales</dt><dd>@Model.TotalExcepciones</dd></dl>
+@if (Model.NoAdmiteExcepciones != null) { <div class="alert alert-info" role="status">@Model.NoAdmiteExcepciones Se muestran los permisos efectivos sólo a modo de consulta.</div> }
 <form method="get" class="row g-2 mb-3" aria-label="Filtros">
 <input type="hidden" name="id" value="@Model.PersonaId" />
 <div class="col-auto"><label for="modulo" class="form-label">Módulo</label>
@@ -16,7 +17,7 @@
 <div class="col-auto align-self-end"><button class="btn btn-secondary" type="submit">Filtrar</button></div></form>
 <form asp-action="Previsualizar" method="post">
 <input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
-<div class="table-responsive" role="region" aria-label="Patentes de la persona" tabindex="0"><table class="table table-striped mc-table">
+<div class="table-responsive position-relative" role="region" aria-label="Patentes de la persona" tabindex="0"><table class="table table-striped mc-table">
 <thead class="mc-table-heading"><tr><th scope="col">Patente</th><th scope="col">Módulo</th><th scope="col">Estado</th><th scope="col">Origen (rol · familia)</th><th scope="col">Efectiva</th><th scope="col">Acción</th></tr></thead><tbody>
 @{ var i = 0; }
 @foreach (var f in Model.Filas) {

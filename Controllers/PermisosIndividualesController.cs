@@ -68,7 +68,12 @@ namespace MecaniCar360.Controllers
                 PersonaId = d.PersonaId, Huella = estado.Huella, CuentaActiva = d.CuentaActiva,
                 Roles = d.Roles.Select(r => r.Nombre + (r.Operativo ? "" : " (no operativo)")).ToList(),
                 Filas = sel.ToList(), Modulos = modulos, FiltroModulo = modulo, FiltroEstado = filtroEstado,
-                TotalEfectivas = d.Efectivas.Count, TotalExcepciones = d.Excepciones.Count
+                TotalEfectivas = d.Efectivas.Count, TotalExcepciones = d.Excepciones.Count,
+                NoAdmiteExcepciones = d.EsAdmin ? "Un administrador no admite excepciones individuales: posee todos los permisos."
+                    : d.SoloCliente ? "Un cliente no admite permisos individuales."
+                    : !d.PersonaActiva ? "La persona está desactivada: no admite permisos individuales."
+                    : d.RolesOperativos.Count == 0 ? "La persona no posee ningún rol interno operativo vigente."
+                    : null
             };
         }
 

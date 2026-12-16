@@ -3,7 +3,7 @@
 <div class="mc-components">
 <header class="mc-page-header"><h1>Confirmar cambios de permisos</h1></header>
 <p>Vista previa: todavía no se guardó nada.</p>
-<div class="table-responsive" role="region" aria-label="Cambios propuestos" tabindex="0"><table class="table mc-table">
+<div class="table-responsive position-relative" role="region" aria-label="Cambios propuestos" tabindex="0"><table class="table mc-table">
 <thead class="mc-table-heading"><tr><th scope="col">Patente</th><th scope="col">Configuración</th><th scope="col">Efectiva</th><th scope="col">Observaciones</th></tr></thead><tbody>
 @foreach (var it in Model.Vista!.Items) {
 <tr><th scope="row" class="text-break">@it.Patente</th><td>@it.Antes → @it.Despues</td><td>@(it.EfectivoAntes ? "Sí" : "No") → @(it.EfectivoDespues ? "Sí" : "No")</td>

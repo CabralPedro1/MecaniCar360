@@ -18,6 +18,8 @@ public sealed class PermisosIndividualesViewModel
     public string? FiltroEstado { get; set; }
     public int TotalEfectivas { get; set; }
     public int TotalExcepciones { get; set; }
+    /// <summary>Motivo por el que la persona no admite excepciones (ADMIN, cliente, sin rol operativo, inactiva); null si es configurable.</summary>
+    public string? NoAdmiteExcepciones { get; set; }
 }
 
 public sealed class CambioPermisoForm
