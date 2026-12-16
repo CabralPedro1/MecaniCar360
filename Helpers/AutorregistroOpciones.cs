@@ -3,9 +3,11 @@ namespace MecaniCar360.Helpers;
 // Parámetros del ciclo de vida del autorregistro público. Se leen de la sección "Autorregistro".
 // La vigencia de cada token (máx. 48 h, ver CK_InvitacionesCliente_Vigencia) es independiente del
 // vencimiento definitivo del autorregistro: el token siempre se recorta al vencimiento definitivo.
-public sealed record AutorregistroOpciones(TimeSpan Recordatorio, TimeSpan Vencimiento, TimeSpan IntervaloWorker, TimeSpan ReenvioMinimo)
+public sealed record AutorregistroOpciones(TimeSpan Recordatorio, TimeSpan Vencimiento, TimeSpan IntervaloWorker, TimeSpan ReenvioMinimo, int MaxEnviosPublicos = AutorregistroOpciones.MaxEnviosPredeterminado)
 {
     public const string Seccion = "Autorregistro";
+    // Tope de invitaciones públicas por autorregistro pendiente (SEG-19): acota los correos que un tercero puede provocar hacia una dirección ajena.
+    public const int MaxEnviosPredeterminado = 6;
     public static readonly AutorregistroOpciones Predeterminadas = new(TimeSpan.FromHours(24), TimeSpan.FromHours(48),
         TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(5));
 
@@ -23,7 +25,7 @@ public sealed record AutorregistroOpciones(TimeSpan Recordatorio, TimeSpan Venci
         }
         var o = new AutorregistroOpciones(TimeSpan.FromHours(Valor("RecordatorioHoras", 24)),
             TimeSpan.FromHours(Valor("VencimientoHoras", 48)), TimeSpan.FromMinutes(Valor("IntervaloMinutos", 5)),
-            TimeSpan.FromMinutes(Valor("ReenvioMinimoMinutos", 5)));
+            TimeSpan.FromMinutes(Valor("ReenvioMinimoMinutos", 5)), (int)Valor("MaxEnviosPublicos", MaxEnviosPredeterminado));
         o.Validar();
         return o;
     }
@@ -35,6 +37,7 @@ public sealed record AutorregistroOpciones(TimeSpan Recordatorio, TimeSpan Venci
         if (Vencimiento > TimeSpan.FromDays(30)) throw new InvalidOperationException("Autorregistro:VencimientoHoras no puede superar 720 horas.");
         if (IntervaloWorker < TimeSpan.FromMinutes(1) || IntervaloWorker > Vencimiento - Recordatorio)
             throw new InvalidOperationException("Autorregistro:IntervaloMinutos debe ser de al menos 1 minuto y menor que el lapso entre recordatorio y vencimiento.");
+        if (MaxEnviosPublicos is < 1 or > 50) throw new InvalidOperationException("Autorregistro:MaxEnviosPublicos debe estar entre 1 y 50.");
         if (ReenvioMinimo < TimeSpan.FromMinutes(1)) throw new InvalidOperationException("Autorregistro:ReenvioMinimoMinutos debe ser de al menos 1 minuto.");
     }
 

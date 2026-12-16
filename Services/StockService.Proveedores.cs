@@ -46,7 +46,7 @@ public partial class StockService
     public async Task<ServiceResult> AgregarProveedorARepuestoAsync(int repuestoId, int proveedorId,
         decimal precioCompra, string? codigoProveedor, bool principal, int usuarioSolicitanteId)
     {
-        if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
+        if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_PROVEEDOR_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
         if (repuestoId <= 0 || proveedorId <= 0 || !PrecioValido(precioCompra) || codigoProveedor?.Length > 50)
             return ServiceResult.Error("Ingrese IDs, precio positivo con hasta dos decimales y código de hasta 50 caracteres válidos.");
         return await EjecutarStockAsync(async () =>
@@ -79,7 +79,7 @@ public partial class StockService
     private async Task<ServiceResult> ModificarRelacionAsync(int relacionId, int usuarioId,
         Func<ProveedorRepuesto, List<ProveedorRepuesto>, Task<ServiceResult>> accion)
     {
-        if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
+        if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_PROVEEDOR_MODIFICAR")) return ServiceResult.Error("Acceso denegado.");
         // Sólo localiza el padre fuera de la transacción: se revalida todo tras bloquearlo.
         var repuestoId = await _context.ProveedorRepuestos.AsNoTracking().Where(p => p.Id == relacionId)
             .Select(p => (int?)p.RepuestoId).FirstOrDefaultAsync();

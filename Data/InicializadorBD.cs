@@ -45,9 +45,29 @@ namespace MecaniCar360.Data
             var inicial = !context.Roles.Any() && !context.Familias.Any();
             var agregarAltaVehiculoPropio = !context.Patentes.Any(p => p.Nombre == "CLIENTE_VEHICULO_CREAR");
             var agregarCierreOrden = !context.Patentes.Any(p => p.Nombre == "ORDEN_CERRAR");
+            // Bases anteriores a categorías/compras/negocio: sus familias y asociaciones nunca se crearon (el seed sólo las sembraba en
+            // instalaciones nuevas). Alta única POR FAMILIA, disparada por la ausencia de esa familia: una familia existente conserva
+            // exactamente sus asociaciones (una revocación posterior es legítima y no se restaura).
+            var familiasExistentes = !inicial
+                ? context.Familias.Where(f => f.Nombre == "CATEGORIAS" || f.Nombre == "COMPRAS" || f.Nombre == "NEGOCIO").Select(f => f.Nombre).ToList()
+                : new List<string>();
+            bool FaltaFamilia(string n) => !inicial && !familiasExistentes.Contains(n);
+            var crearCategorias = FaltaFamilia("CATEGORIAS"); var crearCompras = FaltaFamilia("COMPRAS"); var crearNegocio = FaltaFamilia("NEGOCIO");
+            // División de patentes en bases ya sembradas: antes de CrearPatentes (que sólo crea las nuevas
+            // sin asociarlas) y antes de retirar nada. Cada división verifica que ningún rol cambie de alcance.
+            if (!inicial)
+            {
+                var dividirProveedor = !context.Patentes.Any(p => p.Nombre == "STOCK_PROVEEDOR_MODIFICAR");
+                DivisionPatentes.Dividir(context, "STOCK_MOVIMIENTO",
+                    new[] { "STOCK_MOVIMIENTO_VER", "STOCK_INGRESO_REGISTRAR", "STOCK_SALIDA_REGISTRAR", "STOCK_AJUSTE_REGISTRAR" },
+                    conservarVieja: false);
+                if (dividirProveedor)
+                    DivisionPatentes.Dividir(context, "STOCK_MODIFICAR", new[] { "STOCK_PROVEEDOR_MODIFICAR" }, conservarVieja: true);
+            }
             CrearRoles(context);
             CrearPatentes(context);
             CrearPatente(context, "SEGURIDAD_ADMINISTRAR");
+            CrearPatente(context, "USUARIO_PERMISOS_ADMINISTRAR");
             CrearPatente(context, "CLIENTE_VEHICULO_CREAR");
             CrearPatente(context, "ORDEN_CERRAR");
             context.SaveChanges();
@@ -57,6 +77,21 @@ namespace MecaniCar360.Data
                 AsociarPatentesAFamilias(context);
                 AsociarFamiliasARoles(context);
             }
+            if (crearCategorias)
+            {
+                CrearFamilia(context, "CATEGORIAS", "STOCK");
+                foreach (var p in new[] { "CATEGORIA_VER", "CATEGORIA_CREAR", "CATEGORIA_MODIFICAR", "CATEGORIA_DESACTIVAR" }) AsociarPatente(context, "CATEGORIAS", p);
+            }
+            if (crearCompras)
+            {
+                CrearFamilia(context, "COMPRAS", "STOCK");
+                foreach (var p in new[] { "COMPRA_VER", "COMPRA_CREAR", "COMPRA_CONFIRMAR", "COMPRA_ANULAR" }) AsociarPatente(context, "COMPRAS", p);
+            }
+            if (crearNegocio)
+            {
+                CrearFamilia(context, "NEGOCIO", "ADMINISTRACION");
+                AsociarPatente(context, "NEGOCIO", "NEGOCIO_CONFIGURAR");
+            }
             // Alta única de la capacidad nueva; no restaurar asociaciones revocadas posteriormente.
             if (agregarAltaVehiculoPropio)
                 AsociarPatente(context, "MIS_VEHICULOS", "CLIENTE_VEHICULO_CREAR");
@@ -64,13 +99,87 @@ namespace MecaniCar360.Data
             if (agregarCierreOrden)
                 AsociarPatente(context, "ORDENES_CAJA", "ORDEN_CERRAR");
             // Retirada TURNO_CONFIRMAR (los turnos nacen Confirmado; la operación no existe),
-            // también en bases ya sembradas. Patente/FamiliaPatente no integran DVH/DVV.
+            // también en bases ya sembradas. El catálogo (Patente/FamiliaPatente) no integra DVH/DVV; sí las excepciones individuales (PersonaPatente).
+            EliminarExcepcionesDePatentes(context, new[] { "TURNO_CONFIRMAR" });
             context.FamiliaPatentes.RemoveRange(context.FamiliaPatentes
                 .Where(fp => fp.Patente.Nombre == "TURNO_CONFIRMAR").ToList());
             context.Patentes.RemoveRange(context.Patentes
                 .Where(pt => pt.Nombre == "TURNO_CONFIRMAR").ToList());
             context.SaveChanges();
+            RetirarCatalogoObsoleto(context);
             transaction.Commit();
+        }
+
+        // Patentes sin ningún punto de verificación en el código (las decisiones de presupuesto del
+        // cliente usan CLIENTE_PRESUPUESTO_APROBAR/RECHAZAR) y las familias que quedan vacías sin ellas.
+        // Idempotente y sin efecto en una instalación nueva. No toca otras asociaciones.
+        public static readonly string[] PatentesRetiradas =
+        {
+            "DIAGNOSTICO_FINALIZAR", "ENTREGA_REGISTRAR", "PRESUPUESTO_APROBAR",
+            "PRESUPUESTO_RECHAZAR", "STOCK_ALERTAS"
+        };
+
+        public static readonly string[] FamiliasRetiradas = { "ALERTAS", "ENTREGA" };
+
+        // Patentes que introdujeron pasos únicos del seed: si faltan, la base no recibió la actualización del catálogo.
+        public static readonly string[] PatentesObligatorias =
+            { "SEGURIDAD_ADMINISTRAR", "CLIENTE_VEHICULO_CREAR", "ORDEN_CERRAR",
+              "STOCK_MOVIMIENTO_VER", "STOCK_INGRESO_REGISTRAR", "STOCK_SALIDA_REGISTRAR", "STOCK_AJUSTE_REGISTRAR",
+              "STOCK_PROVEEDOR_MODIFICAR", "USUARIO_PERMISOS_ADMINISTRAR" };
+
+        /// <summary>
+        /// Diagnóstico de SOLO LECTURA del catálogo persistido (no escribe, no migra, no siembra). Sirve también en
+        /// modo aceptación, donde el seed se omite deliberadamente. Devuelve mensajes; vacío = consistente.
+        /// </summary>
+        public static IReadOnlyList<string> DiagnosticarCatalogo(MecaniCarContext context)
+        {
+            var nombres = context.Patentes.AsNoTracking().Select(p => p.Nombre).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var mensajes = new List<string>();
+            foreach (var faltante in PatentesObligatorias.Where(n => !nombres.Contains(n)))
+                mensajes.Add($"Patente obligatoria ausente: {faltante}. Inicie la aplicación sin Arranque:ModoAceptacion para aplicar la actualización del catálogo.");
+            foreach (var obsoleta in PatentesRetiradas.Append("TURNO_CONFIRMAR").Where(nombres.Contains))
+                mensajes.Add($"Patente obsoleta presente: {obsoleta}. Se retira al iniciar sin Arranque:ModoAceptacion.");
+            var familias = context.Familias.AsNoTracking().Select(f => f.Nombre).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var obsoleta in FamiliasRetiradas.Where(familias.Contains))
+                mensajes.Add($"Familia obsoleta presente: {obsoleta}.");
+            return mensajes;
+        }
+
+        // Una patente retirada no puede dejar excepciones individuales huérfanas (FK) ni resolverse como permiso.
+        private static void EliminarExcepcionesDePatentes(MecaniCarContext context, IReadOnlyCollection<string> nombres)
+        {
+            var huerfanas = context.PersonaPatentes.Include(x => x.Patente)
+                .Where(x => nombres.Contains(x.Patente.Nombre)).ToList();
+            foreach (var x in huerfanas)
+                context.Auditorias.Add(new Auditoria
+                {
+                    Accion = "PERMISO_INDIVIDUAL_ELIMINADO", Entidad = "Persona", EntidadId = x.PersonaId,
+                    Descripcion = $"Patente {x.Patente.Nombre}; {x.Efecto}; patente retirada del catálogo.",
+                    Fecha = DateTime.Now, FechaUtc = DateTime.UtcNow, Resultado = "Exito"
+                });
+            context.PersonaPatentes.RemoveRange(huerfanas);
+            context.SaveChanges();
+        }
+
+        private static void RetirarCatalogoObsoleto(MecaniCarContext context)
+        {
+            EliminarExcepcionesDePatentes(context, PatentesRetiradas);
+            context.FamiliaPatentes.RemoveRange(context.FamiliaPatentes
+                .Where(fp => PatentesRetiradas.Contains(fp.Patente.Nombre)).ToList());
+            context.Patentes.RemoveRange(context.Patentes
+                .Where(pt => PatentesRetiradas.Contains(pt.Nombre)).ToList());
+            context.SaveChanges();
+
+            // Sólo se retira una familia obsoleta si quedó sin patentes ni hijas.
+            var vacias = context.Familias
+                .Where(f => FamiliasRetiradas.Contains(f.Nombre)
+                    && !f.Patentes.Any() && !f.FamiliasHijas.Any())
+                .ToList();
+            if (vacias.Count == 0) return;
+            var ids = vacias.Select(f => f.Id).ToList();
+            context.RolFamilias.RemoveRange(context.RolFamilias.Where(rf => ids.Contains(rf.FamiliaId)).ToList());
+            context.Familias.RemoveRange(vacias);
+            context.SaveChanges();
         }
 
         // =====================================================
@@ -307,10 +416,6 @@ namespace MecaniCar360.Data
                 "MOVIMIENTOS",
                 "STOCK");
 
-            CrearFamilia(
-                context,
-                "ALERTAS",
-                "STOCK");
 
             CrearFamilia(
                 context,
@@ -351,10 +456,6 @@ namespace MecaniCar360.Data
                 "PAGOS",
                 "FACTURACION");
 
-            CrearFamilia(
-                context,
-                "ENTREGA",
-                "FACTURACION");
 
 
             // -------------------------------------
@@ -613,9 +714,6 @@ namespace MecaniCar360.Data
                 context,
                 "DIAGNOSTICO_MODIFICAR");
 
-            CrearPatente(
-                context,
-                "DIAGNOSTICO_FINALIZAR");
 
             CrearPatente(
                 context,
@@ -642,13 +740,7 @@ namespace MecaniCar360.Data
                 context,
                 "PRESUPUESTO_ENVIAR");
 
-            CrearPatente(
-                context,
-                "PRESUPUESTO_APROBAR");
 
-            CrearPatente(
-                context,
-                "PRESUPUESTO_RECHAZAR");
 
             // -------------------------------------
             // GARANTIAS
@@ -686,9 +778,11 @@ namespace MecaniCar360.Data
                 context,
                 "STOCK_MODIFICAR");
 
-            CrearPatente(
-                context,
-                "STOCK_MOVIMIENTO");
+            CrearPatente(context, "STOCK_MOVIMIENTO_VER");
+            CrearPatente(context, "STOCK_INGRESO_REGISTRAR");
+            CrearPatente(context, "STOCK_SALIDA_REGISTRAR");
+            CrearPatente(context, "STOCK_AJUSTE_REGISTRAR");
+            CrearPatente(context, "STOCK_PROVEEDOR_MODIFICAR");
 
             // R06 - categorías de repuestos
             CrearPatente(context, "CATEGORIA_VER");
@@ -705,9 +799,6 @@ namespace MecaniCar360.Data
             // Datos del negocio en los comprobantes
             CrearPatente(context, "NEGOCIO_CONFIGURAR");
 
-            CrearPatente(
-                context,
-                "STOCK_ALERTAS");
 
 
             // -------------------------------------
@@ -778,9 +869,6 @@ namespace MecaniCar360.Data
             // ENTREGA
             // -------------------------------------
 
-            CrearPatente(
-                context,
-                "ENTREGA_REGISTRAR");
 
 
             // -------------------------------------
@@ -1047,10 +1135,6 @@ namespace MecaniCar360.Data
                 "DIAGNOSTICOS",
                 "DIAGNOSTICO_MODIFICAR");
 
-            AsociarPatente(
-                context,
-                "DIAGNOSTICOS",
-                "DIAGNOSTICO_FINALIZAR");
 
             AsociarPatente(
                 context,
@@ -1082,15 +1166,7 @@ namespace MecaniCar360.Data
                 "PRESUPUESTOS",
                 "PRESUPUESTO_ENVIAR");
 
-            AsociarPatente(
-                context,
-                "PRESUPUESTOS",
-                "PRESUPUESTO_APROBAR");
 
-            AsociarPatente(
-                context,
-                "PRESUPUESTOS",
-                "PRESUPUESTO_RECHAZAR");
 
             // -------------------------------------
             // GARANTIAS
@@ -1143,25 +1219,23 @@ namespace MecaniCar360.Data
                 "REPUESTOS_GESTION",
                 "STOCK_MODIFICAR");
 
+            AsociarPatente(context, "REPUESTOS_GESTION", "STOCK_PROVEEDOR_MODIFICAR");
+
 
             // -------------------------------------
             // MOVIMIENTOS
             // -------------------------------------
 
-            AsociarPatente(
-                context,
-                "MOVIMIENTOS",
-                "STOCK_MOVIMIENTO");
+            AsociarPatente(context, "MOVIMIENTOS", "STOCK_MOVIMIENTO_VER");
+            AsociarPatente(context, "MOVIMIENTOS", "STOCK_INGRESO_REGISTRAR");
+            AsociarPatente(context, "MOVIMIENTOS", "STOCK_SALIDA_REGISTRAR");
+            AsociarPatente(context, "MOVIMIENTOS", "STOCK_AJUSTE_REGISTRAR");
 
 
             // -------------------------------------
             // ALERTAS
             // -------------------------------------
 
-            AsociarPatente(
-                context,
-                "ALERTAS",
-                "STOCK_ALERTAS");
 
 
             // -------------------------------------
@@ -1255,10 +1329,6 @@ namespace MecaniCar360.Data
             // ENTREGA
             // -------------------------------------
 
-            AsociarPatente(
-                context,
-                "ENTREGA",
-                "ENTREGA_REGISTRAR");
 
 
             // -------------------------------------

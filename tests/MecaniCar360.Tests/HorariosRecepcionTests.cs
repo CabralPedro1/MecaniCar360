@@ -75,8 +75,27 @@ public class HorariosRecepcionTests
         Assert.Equal(dia.AddHours(8.5), h.FilaCalendario(dia.AddHours(9)));
         Assert.Equal(dia.AddHours(17.5), h.FilaCalendario(dia.AddHours(17.5)));
         Assert.True(h.Admite(dia.AddHours(9), true));
-        Assert.False(h.Admite(dia.AddHours(17), true));
+        Assert.True(h.Admite(dia.AddHours(16).AddMinutes(50), true));   // pasada la última franja programada (16:45), dentro del límite
+        Assert.True(h.Admite(dia.AddHours(17), true));                  // el límite (cierre menos margen) es inclusivo
+        Assert.False(h.Admite(dia.AddHours(17).AddSeconds(1), true));
+        Assert.False(h.Admite(dia.AddHours(16).AddMinutes(50), false)); // la programada sigue atada a la grilla
+        Assert.Equal(dia.AddHours(16.75), h.InicioFranja(dia.AddHours(16).AddMinutes(50))); // consume la última franja
         Assert.False(h.Admite(dia.AddHours(8), true));
+    }
+    // Reproduce de forma determinista el borde del circuito de facturación (grilla 00:00-23:59 cada minuto): la atención inmediata
+    // se admite hasta el límite de recepción (23:59:00 con cierre 23:59 y margen 0); 23:59:37 queda fuera (el guardia del circuito se mantiene).
+    // No es un defecto del sistema sino una dependencia del reloj real en el arnés.
+    [Theory]
+    [InlineData("2026-12-15 23:58:59", true)] [InlineData("2026-12-15 23:59:00", true)] [InlineData("2026-12-15 23:59:37", false)]
+    [InlineData("2026-12-16 00:00:00", true)] [InlineData("2026-12-16 00:00:01", true)]
+    public void AtencionInmediata_GrillaDeTodoElDia_BordeDeCambioDeDia(string instante, bool admitida)
+    {
+        var h = HorarioRecepcion.Leer(Config(("HoraApertura", "00:00"), ("HoraCierre", "23:59"), ("DuracionFranjaTurnoMinutos", "1"),
+            ("MargenDespuesAperturaMinutos", "0"), ("MargenAntesCierreMinutos", "0"))).Data!;
+        var t = DateTime.Parse(instante, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(admitida, h.Admite(t, true));
+        // La franja y el día de cupo se calculan con la misma fecha efectiva: al pasar a las 00:00 pertenece al día nuevo.
+        if (admitida) Assert.Equal(t.Date, h.InicioFranja(t).Date);
     }
     [Fact]
     public void MigracionPendienteYConfiguracion_Inicializan24Y30()

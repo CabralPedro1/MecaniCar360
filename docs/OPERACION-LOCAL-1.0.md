@@ -223,7 +223,7 @@ vigentes: una reserva debe satisfacer ambos límites. Las excepciones por fecha 
 ser cero; eliminarlas restaura el valor diario predeterminado. Una reducción conserva
 las reservas y advierte si exceden el nuevo cupo. Reprogramar dentro de la misma fecha
 no incrementa su ocupación diaria, pero debe satisfacer el límite del horario destino.
-La atención inmediata consume la franja en la que ocurre y debe estar entre la primera y última recepción.
+La atención inmediata consume la franja en la que ocurre y se admite desde la primera recepción hasta el límite de recepción (cierre menos margen; 17:00 con la configuración predeterminada), aunque su hora no coincida con una franja programada; sigue sujeta a cupo diario, capacidad de la franja y demás validaciones.
 `ConfiguracionTaller` conserva apertura/cierre y capacidad e incorpora márgenes configurables
 `MargenDespuesAperturaMinutos=30` y `MargenAntesCierreMinutos=60`. La grilla parte de
 08:30 y no supera 17:00, por lo que su última recepción es 16:45. No hay pausa al mediodía.
@@ -294,3 +294,43 @@ Exigir código 0 e integridad válida. Si hay baseline previa/parcial o error, d
 8. Emitir el enlace ADMIN desde la consola elevada autorizada mediante el comando documentado arriba; activa SMTP real sólo con autorización. Completar navegador y login sin registrar token/contraseña. Después crear cuentas y datos por formularios normales, con autorización por escenario.
 
 No se probó una instalación nueva de un colaborador durante esta revisión. Tampoco se verificaron servidor, certificado, permisos, respaldo ni estado de una base. Para actualizar una instalación existente: backup previo de datos y evidencias, script entre migraciones efectivamente aplicadas y objetivo, revisión de compatibilidad y ejecución autorizada; no seguir la inicialización de baseline de una instalación nueva.
+
+### Actualización del catálogo de seguridad y modo aceptación
+
+`Arranque:ModoAceptacion=true` omite migraciones, seed y bootstrap: una base sembrada con una versión anterior conserva su catálogo (por ejemplo, sin `ORDEN_CERRAR`) aunque el binario sea nuevo. No es un defecto del control de acceso (falla cerrado): para aplicar la actualización hay que iniciar **una vez** sin ese modo, con instancia/base confirmadas y respaldo previo. Desde la rama `refactor/optimizacion-seguridad` el arranque registra advertencias de sólo lectura (`CatalogoSeguridad`) si faltan patentes obligatorias o quedan patentes/familias obsoletas. Para bases existentes con DVH/DVV, antes de ese arranque: aplicar la migración `SeguridadCatalogoIntegridad` y ejecutar `transicionar-permisos` (ver `docs/integridad-dvh-dvv.md`).
+
+
+## Pruebas SQL en bases descartables (rama `refactor/optimizacion-seguridad`)
+
+Todas las pruebas SQL opt-in aceptan **únicamente** bases `MecaniCar360_Concurrency_<GUID N>` en `BOOK-JKTL5UI49E\CABRALPEDRO` con autenticación integrada; rechazan explícitamente `MecaniCar360` y `MecaniCar360_Documentacion`. Cada base se crea con `tests/MecaniCar360.ConcurrencySetup ... prepare --confirm-create-isolated` (ver su README) y no se elimina automáticamente.
+
+| Variable | Pruebas que habilita |
+|---|---|
+| `MC360_SEG_CONNECTION` | Hechos SQL de `SeguridadCatalogoSqlTests` (catálogo, permisos, roles, auditoría, SMTP/compensaciones, concurrencia y superposición) |
+| `MC360_INTEGRATION_12C1=1` + `MC360_TEST_CONNECTION` | `OnboardingSqlIntegrationTests` (levanta la app compilada en `bin/<config>` contra la base y un SMTP local en memoria) |
+| `MC360_CIRCUITO=1` + `MC360_CIRCUITO_CONNECTION` | `FacturacionCircuitoSqlIntegrationTests` (circuito presupuesto → factura → pago → entrega → garantía) |
+| `MC360_CIRCUITO_CONSERVAR=1` | Conserva los datos ficticios del circuito para inspección en el navegador (en lugar de limpiarlos) |
+| `MC360_UI_PASSWORD` (+ `MC360_SEG_CONNECTION`) | `Recorrido_SemillaDeUsuarios`: siembra `ui_admin`, `ui_caja`, `ui_mecanico`, `ui_stock` y `ui_cliente` (con correo verificado) para recorridos manuales |
+
+- **Base limpia vs. conservación.** El circuito usa identificadores fijos (p. ej. la patente `CIRCOB1`): tras una ejecución con `MC360_CIRCUITO_CONSERVAR=1` **no** debe repetirse sobre esa misma base (falla por duplicados, no por un defecto). Para repetir, usar una base nueva; sin la opción, el circuito limpia sus datos y es repetible.
+- **Precondiciones.** El circuito necesita un ADMIN activo (la base recién preparada sólo tiene el bootstrap pendiente): sembrar primero con `Recorrido_SemillaDeUsuarios`. Onboarding no requiere datos previos.
+- **Arnés de 28 escenarios** (`MecaniCar360.ConcurrencyTests`): sigue exigiendo una segunda identidad Windows restringida provisionada por el DBA; ver `SEGURIDAD-10` para requisitos, comandos y reversión.
+- **Transición de permisos en una base con el catálogo anterior** (validada el 15/12/2026): `dotnet ef database update 20261215022703_CierreOrdenYMaterialRecuperable --connection <base descartable>` reproduce el esquema previo; luego respaldo FULL CHECKSUM → `dotnet ef database update` → `tools/Integridad transicionar-permisos --backup <bak> --confirmar-transicion --sin-escrituras` → arranque normal. Nunca sobre `MecaniCar360` ni `MecaniCar360_Documentacion`.
+
+### PDF y entornos sin fuente Arial (WSL/Linux)
+
+Los PDF se generan con PDFsharp y la fuente Arial de Windows (`GlobalFontSettings.UseWindowsFontsUnderWindows`); el despliegue vigente es Windows. En WSL/Linux sin Arial fallan las pruebas que generan PDF (por ejemplo `ReportesArchivosTests`): es una limitación de entorno, no un defecto funcional: el código solicita Arial de Windows y la distribución Ubuntu de WSL de esta máquina no tiene ninguna fuente Arial (verificado) ni el SDK de .NET, por lo que la falla de esas pruebas en WSL no se reprodujo aquí; en Windows pasan. No se agregan dependencias ni se refactoriza para multiplataforma en esta rama.
+
+### Limpieza del circuito de facturación
+
+`FacturacionCircuitoSqlIntegrationTests` registra las marcas de todos los datos ficticios (incluido el segundo cliente de `MC360_CIRCUITO_PENDIENTES=1`) antes de crearlos y las limpia en el `finally`, también ante una aserción fallida; luego comprueba que no queden personas, cuentas ni invitaciones. `MC360_CIRCUITO_CONSERVAR=1` omite la limpieza para inspección manual en una base descartable.
+
+## Permisos individuales — procedimiento de actualización de una base existente
+
+Sólo sobre bases descartables hasta su validación; **no** aplicar a `MecaniCar360` ni `MecaniCar360_Documentacion` sin autorización específica.
+
+1. Backup verificado y ventana exclusiva (ver `docs/backup-restore.md`).
+2. Aplicar la migración `PermisosIndividualesPersona` (crea `PersonaPatentes`, vacía y sin línea base).
+3. Iniciar la aplicación sin `Arranque:ModoAceptacion`: el seed divide `STOCK_MOVIMIENTO` y `STOCK_MODIFICAR`, crea `USUARIO_PERMISOS_ADMINISTRAR` y verifica que cada rol conserve sus operaciones (si no, revierte).
+4. Transición DVH/DVV de la etapa de excepciones: `transicionar-excepciones` de `tools/Integridad` (tabla vacía; confirmaciones explícitas).
+5. `verificar`: sin errores. El catálogo queda en 85 patentes, 36 familias, 86 asociaciones familia-patente y 22 rol-familia.

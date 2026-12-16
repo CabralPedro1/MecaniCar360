@@ -11,6 +11,7 @@
             <button class="btn btn-outline-primary" type="submit">@(Model.PasswordLocal ? "Cambiar contraseña" : "Agregar contraseña")</button>
         </form>
     }
+    <a class="btn btn-outline-primary" asp-controller="SeguridadCliente" asp-action="CambiarEmail">Cambiar correo de acceso</a>
     <a class="btn btn-secondary" asp-controller="PortalCliente" asp-action="Index">Volver al portal</a>
 </div>
 </div>

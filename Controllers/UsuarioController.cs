@@ -13,11 +13,22 @@ namespace MecaniCar360.Controllers
     {
         private readonly UsuarioService _usuarioService;
         private readonly AltaPersonalService _altaPersonal;
+        private readonly ConsultaPermisosService _consultaPermisos;
 
-        public UsuarioController(UsuarioService usuarioService, AltaPersonalService altaPersonal)
+        public UsuarioController(UsuarioService usuarioService, AltaPersonalService altaPersonal, ConsultaPermisosService consultaPermisos)
         {
+            _consultaPermisos = consultaPermisos;
             _usuarioService = usuarioService;
             _altaPersonal = altaPersonal;
+        }
+
+        /// Consulta de solo lectura: roles → familias → patentes y permisos efectivos de una persona.
+        [HttpGet, Permiso("USUARIO_VER")]
+        public async Task<IActionResult> Permisos(int? personaId)
+        {
+            var r = await _consultaPermisos.ConsultarAsync(ObtenerUsuarioId(), personaId);
+            if (!r.Exitoso) return r.Mensaje == "Acceso denegado." ? Forbid() : NotFound();
+            return View(r.Data);
         }
 
         [HttpGet, Permiso("PERSONA_CREAR"), Permiso("USUARIO_CREAR"), Permiso("ROL_MODIFICAR")]

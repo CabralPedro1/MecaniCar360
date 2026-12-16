@@ -1,6 +1,7 @@
 ﻿@model MecaniCar360.Models.ViewModels.PersonaCuentaViewModel
 @using System.Security.Claims
 @inject MecaniCar360.Services.PersonaService Personas
+@inject MecaniCar360.Services.PermisosVista PermisosInd
 @{
     ViewData["Title"] = "Detalle de persona y cuenta";
 }
@@ -11,6 +12,12 @@
 {
     <a asp-controller="Persona" asp-action="AdministrarRoles" asp-route-id="@Model.PersonaId"
        class="btn btn-primary mb-3">Administrar roles</a>
+}
+<a asp-controller="Usuario" asp-action="Permisos" asp-route-personaId="@Model.PersonaId" class="btn btn-outline-secondary mb-3">Ver roles y permisos</a>
+@if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorPermInd) &&
+    await PermisosInd.EsAdministradorAsync(actorPermInd) && await PermisosInd.TienePermisoAsync(actorPermInd, "USUARIO_PERMISOS_ADMINISTRAR"))
+{
+    <a asp-controller="PermisosIndividuales" asp-action="Index" asp-route-id="@Model.PersonaId" class="btn btn-outline-primary mb-3">Permisos individuales</a>
 }
 <p>@(Model.EsPersonal && Model.EsCliente ? "Personal y cliente: combinación de roles existente." : Model.EsCliente ? "Cliente" : "Personal")</p>
 <dl class="mc-facts">

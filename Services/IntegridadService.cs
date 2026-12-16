@@ -67,57 +67,49 @@ public sealed class IntegridadService(MecaniCarContext db)
     /// toda la historia verifique contra la definicion ANTERIOR. Si una fila fue adulterada,
     /// aborta y no escribe nada. Operacion tecnica, fuera de todo controlador HTTP.
     /// </summary>
-    public async Task TransicionarAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default)
+    public Task TransicionarAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default) =>
+        TransicionarEtapaAsync(0, archivoBackupServidor, confirmarTransicion, confirmarVentanaSinEscrituras, ct);
+
+    // Transición exclusiva de auditoría: admite una base que todavía no hizo la de compras sólo si ésta se hace antes.
+    public Task TransicionarAuditoriaAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default) =>
+        TransicionarEtapaAsync(1, archivoBackupServidor, confirmarTransicion, confirmarVentanaSinEscrituras, ct);
+
+    // Transición de las tablas de permisos (Familias, Patentes, RolFamilias, FamiliaPatentes). No cambia verificadores
+    // existentes: sólo agrega los nuevos.
+    public Task TransicionarPermisosAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default) =>
+        TransicionarEtapaAsync(2, archivoBackupServidor, confirmarTransicion, confirmarVentanaSinEscrituras, ct);
+
+    // Transición de las excepciones individuales de permisos (PersonaPatentes). La tabla nace vacía: la transición exige que
+    // siga vacía y sólo agrega su línea base; no modifica verificadores existentes.
+    public Task TransicionarExcepcionesAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default) =>
+        TransicionarEtapaAsync(3, archivoBackupServidor, confirmarTransicion, confirmarVentanaSinEscrituras, ct);
+
+    // Etapas históricas en el orden en que se introdujeron: la definición PREVIA de las tablas que cambiaron de campos y
+    // las tablas que nacieron en esa etapa (sin línea base en una instalación anterior).
+    private static readonly (string Nombre, IReadOnlyList<EntidadProtegida> Previa, IReadOnlyList<string> Nuevas)[] Etapas =
     {
-        if (!confirmarTransicion || !confirmarVentanaSinEscrituras || db.Database.CurrentTransaction != null || db.ChangeTracker.HasChanges())
-            throw new InvalidOperationException("La transicion requiere confirmacion explicita, ventana sin escrituras y contexto nuevo.");
-        await VerificarBackupAsync(archivoBackupServidor, ct);
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        ("compras", RegistroEntidadesProtegidas.TransicionCompras.DefinicionPrevia, RegistroEntidadesProtegidas.TransicionCompras.TablasNuevas),
+        ("auditoria", RegistroEntidadesProtegidas.TransicionAuditoria.DefinicionPrevia, RegistroEntidadesProtegidas.TransicionAuditoria.TablasNuevas),
+        ("permisos", Array.Empty<EntidadProtegida>(), RegistroEntidadesProtegidas.TransicionPermisos.TablasNuevas),
+        ("excepciones", Array.Empty<EntidadProtegida>(), RegistroEntidadesProtegidas.TransicionExcepciones.TablasNuevas)
+    };
 
-        await using (var cmd = AlmacenIntegridad.Comando(db, "SELECT COUNT_BIG(*) FROM dbo.DigitosVerificadoresVerticales WITH(TABLOCKX,HOLDLOCK)"))
-            if (Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) == 0)
-                throw new InvalidOperationException("No hay linea base que migrar. Una instalacion nueva usa inicializar.");
-
-        var previas = RegistroEntidadesProtegidas.TransicionCompras.DefinicionPrevia;
-        var cambiadas = previas.Select(e => e.Tabla).ToHashSet(StringComparer.Ordinal);
-        var nuevas = RegistroEntidadesProtegidas.TransicionCompras.TablasNuevas.ToHashSet(StringComparer.Ordinal);
-
-        // 1. La historia tiene que estar intacta: cada entidad se verifica con la definicion
-        //    que tenia cuando se calculo su DVH. Lo unico que se tolera es que las tablas que
-        //    esta version agrega todavia no tengan DVV.
-        var comoEstaba = RegistroEntidadesProtegidas.Todas
-            .Where(e => !cambiadas.Contains(e.Tabla) && !nuevas.Contains(e.Tabla))
-            .Concat(previas)
-            .ToList();
-        var antes = await AlmacenIntegridad.VerificarAsync(db, comoEstaba, ct);
-        var bloqueantes = antes
-            .Where(e => !(nuevas.Contains(e.Entidad) && e.Tipo == "DVV_FALTANTE"))
-            .ToList();
-        if (bloqueantes.Count != 0) throw new IntegridadException(bloqueantes);
-
-        // 2. Recien ahora se recalculan los verificadores con la definicion nueva.
-        foreach (var e in RegistroEntidadesProtegidas.Todas
-                     .Where(e => cambiadas.Contains(e.Tabla) || nuevas.Contains(e.Tabla))
-                     .OrderBy(e => e.Tabla, StringComparer.Ordinal))
-        {
-            var rows = await AlmacenIntegridad.LeerAsync(db, e, ct);
-            for (var i = 0; i < rows.Count; i++)
-            {
-                var dvh = SerializadorCanonico.Dvh(e.Tabla, rows[i].Valores);
-                if (rows[i].Dvh != dvh) await AlmacenIntegridad.GuardarDvhAsync(db, e, rows[i], dvh, ct);
-                rows[i] = rows[i] with { Dvh = dvh };
-            }
-            await AlmacenIntegridad.GuardarDvvAsync(db, e, rows, nuevas.Contains(e.Tabla), ct);
-        }
-
-        // 3. Y tiene que quedar valida con la definicion vigente, o no se confirma nada.
-        var despues = await AlmacenIntegridad.VerificarAsync(db, RegistroEntidadesProtegidas.Todas, ct);
-        if (despues.Count != 0) throw new IntegridadException(despues);
-        await tx.CommitAsync(ct);
+    /// <summary>
+    /// Definición con la que se calcularon los verificadores de una base cuyas etapas <c>desde</c> en adelante todavía no
+    /// se transicionaron: las tablas que cambiaron de campos conservan su definición previa y las tablas nacidas en esas
+    /// etapas no tienen línea base (no se verifican, pero su línea base debe estar ausente: no se admiten líneas parciales).
+    /// </summary>
+    private static (List<EntidadProtegida> Definicion, HashSet<string> SinLineaBase) EstadoHistorico(int desde)
+    {
+        var pendientes = Etapas.Skip(desde).ToList();
+        var previas = pendientes.SelectMany(e => e.Previa).ToDictionary(e => e.Tabla, StringComparer.Ordinal);
+        var sinBase = pendientes.SelectMany(e => e.Nuevas).ToHashSet(StringComparer.Ordinal);
+        var definicion = RegistroEntidadesProtegidas.Todas.Where(e => !sinBase.Contains(e.Tabla))
+            .Select(e => previas.TryGetValue(e.Tabla, out var previa) ? previa : e).ToList();
+        return (definicion, sinBase);
     }
 
-    // Transición exclusiva de auditoría sobre una instalación que ya completó la transición de compras.
-    public async Task TransicionarAuditoriaAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default)
+    private async Task TransicionarEtapaAsync(int etapa, string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct)
     {
         if (!confirmarTransicion || !confirmarVentanaSinEscrituras || db.Database.CurrentTransaction != null || db.ChangeTracker.HasChanges())
             throw new InvalidOperationException("La transicion requiere confirmacion explicita, ventana sin escrituras y contexto nuevo.");
@@ -128,32 +120,41 @@ public sealed class IntegridadService(MecaniCarContext db)
             if (Convert.ToInt64(await cmd.ExecuteScalarAsync(ct)) == 0)
                 throw new InvalidOperationException("No hay linea base que migrar. Una instalacion nueva usa inicializar.");
 
-        // La definición anterior no cubría los metadatos nuevos. No legitimarlos por accidente.
-        await using (var guard = AlmacenIntegridad.Comando(db, @"
-SELECT (SELECT COUNT_BIG(*) FROM dbo.SesionesAuditoria) +
-       (SELECT COUNT_BIG(*) FROM dbo.Auditorias WHERE FechaUtc IS NOT NULL OR Resultado IS NOT NULL OR SesionAuditoriaId IS NOT NULL) +
-       (SELECT COUNT_BIG(*) FROM dbo.DigitosVerificadoresVerticales WHERE NombreEntidad = 'SesionesAuditoria')"))
+        var (antes, sinBase) = EstadoHistorico(etapa);
+        var (despues, sinBaseDespues) = EstadoHistorico(etapa + 1);
+
+        // Una transicion previa o parcial no se sobrescribe ni se repara: ninguna tabla de esta etapa ni de las siguientes
+        // puede tener ya un DVV.
+        var lista = string.Join(",", sinBase.Select(t => $"'{t}'"));
+        await using (var guard = AlmacenIntegridad.Comando(db, $"SELECT COUNT_BIG(*) FROM dbo.DigitosVerificadoresVerticales WHERE NombreEntidad IN ({lista})"))
             if (Convert.ToInt64(await guard.ExecuteScalarAsync(ct)) != 0)
-                throw new InvalidOperationException("Transición rechazada: existen metadatos nuevos o una transición previa. No se sobrescriben.");
+                throw new InvalidOperationException("Transicion rechazada: ya existe linea base (total o parcial) de tablas de esta etapa o de las siguientes. No se sobrescribe.");
 
-        var previas = RegistroEntidadesProtegidas.TransicionAuditoria.DefinicionPrevia;
-        var cambiadas = previas.Select(e => e.Tabla).ToHashSet(StringComparer.Ordinal);
-        var nuevas = RegistroEntidadesProtegidas.TransicionAuditoria.TablasNuevas.ToHashSet(StringComparer.Ordinal);
+        // La definicion anterior de auditoria no cubria los metadatos nuevos: no legitimarlos por accidente.
+        if (etapa <= 1)
+            await using (var guard = AlmacenIntegridad.Comando(db, @"
+SELECT (SELECT COUNT_BIG(*) FROM dbo.SesionesAuditoria) +
+       (SELECT COUNT_BIG(*) FROM dbo.Auditorias WHERE FechaUtc IS NOT NULL OR Resultado IS NOT NULL OR SesionAuditoriaId IS NOT NULL)"))
+                if (Convert.ToInt64(await guard.ExecuteScalarAsync(ct)) != 0)
+                    throw new InvalidOperationException("Transición rechazada: existen metadatos de auditoria nuevos o una transición previa. No se sobrescriben.");
 
-        // 1. La historia tiene que estar intacta: cada entidad se verifica con la definicion
-        //    que tenia cuando se calculo su DVH. Lo unico que se tolera es que las tablas que
-        //    esta version agrega todavia no tengan DVV.
-        var comoEstaba = RegistroEntidadesProtegidas.Todas
-            .Where(e => !cambiadas.Contains(e.Tabla) && !nuevas.Contains(e.Tabla))
-            .Concat(previas)
-            .ToList();
-        var antes = await AlmacenIntegridad.VerificarAsync(db, comoEstaba, ct);
-        var bloqueantes = antes
-            .Where(e => !(nuevas.Contains(e.Entidad) && e.Tipo == "DVV_FALTANTE"))
-            .ToList();
+        // Una fila de excepciones sin linea base fue escrita fuera del coordinador: no se legitima.
+        if (etapa == 3)
+            await using (var guard = AlmacenIntegridad.Comando(db, "SELECT COUNT_BIG(*) FROM dbo.PersonaPatentes"))
+                if (Convert.ToInt64(await guard.ExecuteScalarAsync(ct)) != 0)
+                    throw new InvalidOperationException("Transicion rechazada: PersonaPatentes contiene filas sin linea base. No se legitiman.");
+
+        // 1. Toda la historia debe verificar INTACTA con la definicion con la que se calculo. No se tolera ningun error de
+        //    integridad: las tablas sin linea base legitima ya estan excluidas de esta verificacion (y se comprobo que no tienen DVV).
+        //    VerificarAsync informa DVV_FALTANTE de TODA tabla registrada: solo se tolera ese error, y solo para las tablas
+        //    que legitimamente aun no tienen linea base en este estado historico (ya se comprobo que no tienen DVV).
+        var bloqueantes = (await AlmacenIntegridad.VerificarAsync(db, antes, ct))
+            .Where(x => !(x.Tipo == "DVV_FALTANTE" && x.Entidad != null && sinBase.Contains(x.Entidad))).ToList();
         if (bloqueantes.Count != 0) throw new IntegridadException(bloqueantes);
 
-        // 2. Recien ahora se recalculan los verificadores con la definicion nueva.
+        // 2. Recien ahora se escriben los verificadores de ESTA etapa con la definicion vigente. Las etapas siguientes no se tocan.
+        var nuevas = Etapas[etapa].Nuevas.ToHashSet(StringComparer.Ordinal);
+        var cambiadas = Etapas[etapa].Previa.Select(e => e.Tabla).ToHashSet(StringComparer.Ordinal);
         foreach (var e in RegistroEntidadesProtegidas.Todas
                      .Where(e => cambiadas.Contains(e.Tabla) || nuevas.Contains(e.Tabla))
                      .OrderBy(e => e.Tabla, StringComparer.Ordinal))
@@ -168,9 +169,11 @@ SELECT (SELECT COUNT_BIG(*) FROM dbo.SesionesAuditoria) +
             await AlmacenIntegridad.GuardarDvvAsync(db, e, rows, nuevas.Contains(e.Tabla), ct);
         }
 
-        // 3. Y tiene que quedar valida con la definicion vigente, o no se confirma nada.
-        var despues = await AlmacenIntegridad.VerificarAsync(db, RegistroEntidadesProtegidas.Todas, ct);
-        if (despues.Count != 0) throw new IntegridadException(despues);
+        // 3. Debe quedar valida con el estado historico que corresponde a las etapas todavia pendientes (para la ultima, la
+        //    definicion vigente completa), o no se confirma nada.
+        var final = (await AlmacenIntegridad.VerificarAsync(db, despues, ct))
+            .Where(x => !(x.Tipo == "DVV_FALTANTE" && x.Entidad != null && sinBaseDespues.Contains(x.Entidad))).ToList();
+        if (final.Count != 0) throw new IntegridadException(final);
         await tx.CommitAsync(ct);
     }
 

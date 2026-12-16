@@ -1,4 +1,4 @@
-@using MecaniCar360.Models.ViewModels
+﻿@using MecaniCar360.Models.ViewModels
 @model AuditoriaPaginaViewModel
 @{ ViewData["Title"] = "Auditoría por operación"; }
 <div class="mc-components">
@@ -16,6 +16,31 @@
 <div class="col-sm-6 col-lg-3"><label for="EntidadId" class="form-label">Identificador de entidad</label><input id="EntidadId" name="EntidadId" type="number" min="1" value="@Model.Filtro.EntidadId" class="form-control" /></div>
 <div class="col-12 mc-actions"><button type="submit" class="btn btn-primary">Filtrar</button><a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtros</a></div>
 </form>
+@{ var resumen = ViewData["Resumen"] as MecaniCar360.Services.AuditoriaResumen; }
+@if (ViewData.ModelState.IsValid && Model.Total > 0)
+{
+<div class="mc-actions mb-3">
+<a class="btn btn-outline-primary" asp-action="Pdf" asp-all-route-data="Model.Filtro.Rutas(1)">Descargar PDF</a>
+<a class="btn btn-outline-success" asp-action="Excel" asp-all-route-data="Model.Filtro.Rutas(1)">Descargar Excel</a>
+<small class="text-muted align-self-center">Respetan los filtros activos; hasta @MecaniCar360.Services.AuditoriaExportacion.LimiteFilas eventos.</small>
+</div>
+}
+@if (resumen != null && resumen.Total > 0)
+{
+<section aria-labelledby="indicadores"><h2 id="indicadores" class="h4">Indicadores del filtro activo</h2>
+<dl class="mc-facts"><dt>Eventos</dt><dd>@resumen.Total</dd><dt>Inicios de sesión</dt><dd>@resumen.LoginExitosos</dd><dt>Inicios de sesión rechazados</dt><dd>@resumen.LoginFallidos</dd><dt>Accesos denegados (autorización)</dt><dd>@resumen.AccesosDenegados</dd></dl>
+<div class="row"><div class="col-lg-6">
+<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorModulo" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Eventos por módulo" } }' />
+<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorResultado" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Eventos por resultado" } }' />
+</div><div class="col-lg-6">
+<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorOperacion" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Operaciones más frecuentes" } }' />
+@if (resumen.PorUsuario.Count > 0) {
+<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorUsuario" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Actividad por usuario" } }' />
+}
+</div></div>
+<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorDia" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Eventos por día (hasta 31 días con actividad)" } }' />
+</section>
+}
 <p>Los filtros y el orden usan FechaUtc para eventos nuevos y Fecha local para registros históricos. Cada fila indica qué base temporal se utilizó. @Model.Total eventos.</p>
 @if(ViewData.ModelState.IsValid){<partial name="~/Views/Auditoria/_Eventos.cshtml" model="Model.Registros" />}
 <nav aria-label="Páginas de auditoría">

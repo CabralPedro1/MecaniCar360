@@ -27,7 +27,7 @@ public class MenuInicioRazorTests
     {
         var patentes = perfil switch {
             "CAJA" => new[] { "TURNO_VER", "INGRESO_VER", "VEHICULO_VER" },
-            "STOCK" => new[] { "PROVEEDOR_VER", "STOCK_MOVIMIENTO" },
+            "STOCK" => new[] { "PROVEEDOR_VER", "STOCK_MOVIMIENTO_VER" },
             "CLIENTE" => new[] { "CLIENTE_VEHICULO_VER", "CLIENTE_VEHICULO_CREAR", "CLIENTE_TURNO_VER", "CLIENTE_ORDEN_VER", "CLIENTE_PRESUPUESTO_VER", "GARANTIA_VER_PROPIA" },
             _ => Array.Empty<string>() };
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(RegistroClienteController).Assembly.GetName().Name });

@@ -25,6 +25,6 @@
         <li class="nav-item"><a class="nav-link" asp-controller="@a.Item2" asp-action="@a.Item3">@a.Item4</a></li>
     }
 }
-@if (actor > 0 && await Permisos.TienePermisoAsync(actor, "STOCK_MOVIMIENTO") && await Permisos.TienePermisoAsync(actor, "PROVEEDOR_VER")) {
+@if (actor > 0 && await Permisos.TienePermisoAsync(actor, "STOCK_MOVIMIENTO_VER") && await Permisos.TienePermisoAsync(actor, "PROVEEDOR_VER")) {
     <li class="nav-item"><a class="nav-link" asp-controller="Stock" asp-action="Movimientos">Movimientos</a></li>
 }

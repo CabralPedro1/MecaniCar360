@@ -53,6 +53,7 @@ public sealed class AltaPersonalService
         var entidadesPrevias = _db.ChangeTracker.Entries().Select(e => e.Entity).ToHashSet(ReferenceEqualityComparer.Instance);
         await using var transaction = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var confirmado = false;
+        (int UsuarioId, int PersonaId, string? Nombre, string Email, string Username, string Password, SnapshotAlta Snapshot)? creado = null;
         try
         {
             if (!await PuedeCrearAsync(actorId)) return ServiceResult.Error("No puede crear personal.");
@@ -85,10 +86,12 @@ public sealed class AltaPersonalService
             _auditoria.RegistrarOperacion("ROL_ASIGNADO", "Persona", persona.Id, actorId, $"Rol #{rol.Id}.");
             _auditoria.RegistrarOperacion("USUARIO_CREADO", "Usuario", usuario.Id, actorId);
             await _db.SaveChangesAsync();
-            await _usuarios.EnviarCredencialesAsync(emailLogin, username, password, persona.Nombre);
+            // Instantánea de lo que se confirma, leída de la base dentro de la misma transacción.
+            var snapshot = await SnapshotAlta.TomarAsync(_db, usuario.Id, conPersona: true);
+            if (snapshot == null) throw new InvalidOperationException("No se pudo registrar la instantánea del alta.");
             await transaction.CommitAsync();
             confirmado = true;
-            return ServiceResult.Ok("El personal fue creado correctamente y se enviaron las credenciales de acceso.");
+            creado = (usuario.Id, persona.Id, persona.Nombre, emailLogin, username, password, snapshot);
         }
         catch
         {
@@ -105,6 +108,49 @@ public sealed class AltaPersonalService
                         entry.State = EntityState.Detached;
                 }
             }
+        }
+
+        // La red (SMTP) no se espera con la transacción abierta ni con bloqueos de la base. Si el envío falla,
+        // se ejecuta una operación COMPENSATORIA (no un rollback de la transacción ya confirmada).
+        if (creado is not { } c) return ServiceResult.Error("No se pudo completar el alta y envío de credenciales. Revise los datos o intente nuevamente.");
+        try
+        {
+            await _usuarios.EnviarCredencialesAsync(c.Email, c.Username, c.Password, c.Nombre);
+            return ServiceResult.Ok("El personal fue creado correctamente y se enviaron las credenciales de acceso.");
+        }
+        catch
+        {
+            return await RevertirAltaAsync(c.UsuarioId, c.PersonaId, actorId, c.Snapshot);
+        }
+    }
+
+    private async Task<ServiceResult> RevertirAltaAsync(int usuarioId, int personaId, int actorId, SnapshotAlta original)
+    {
+        const string mensaje = "No se pudo completar el alta y envío de credenciales. Revise los datos o intente nuevamente.";
+        const string conservada = "La cuenta se creó pero no se pudieron entregar las credenciales. Contacte a un administrador antes de reintentar.";
+        try
+        {
+            // Sin entidades rastreadas con valores obsoletos: todo se relee de la base bajo aislamiento Serializable.
+            _db.ChangeTracker.Clear();
+            await using var tx = await _db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            var actual = await SnapshotAlta.TomarAsync(_db, usuarioId, conPersona: true);
+            // Sólo se elimina el alta tal como se confirmó: persona, cuenta, credencial, SecurityStamp, estado, rol (identidad,
+            // vigencia y fechas) y eventos. Cualquier diferencia (edición de otro administrador, cambio de rol, actividad
+            // posterior) significa que fue modificada legítimamente y se conserva.
+            if (actual == null || actual.Usuario.PersonaId != personaId || !original.Equivale(actual))
+            { await tx.RollbackAsync(); return ServiceResult.Error(conservada); }
+            _db.PersonaRoles.RemoveRange(await _db.PersonaRoles.Where(r => r.PersonaId == personaId).ToListAsync());
+            _db.Usuarios.Remove(await _db.Usuarios.SingleAsync(u => u.Id == usuarioId));
+            _db.Personas.Remove(await _db.Personas.SingleAsync(p => p.Id == personaId));
+            _auditoria.RegistrarOperacion("USUARIO_ALTA_REVERTIDA", "Usuario", usuarioId, actorId, "Credenciales no entregadas; alta de personal revertida.");
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return ServiceResult.Error(mensaje);
+        }
+        catch
+        {
+            _db.ChangeTracker.Clear();
+            return ServiceResult.Error(conservada);
         }
     }
 }

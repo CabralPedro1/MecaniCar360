@@ -1,0 +1,47 @@
+@model MecaniCar360.Models.ViewModels.PermisosIndividualesViewModel
+@{ ViewData["Title"] = "Permisos individuales"; var estados = new[] { "Heredada", "Concedida", "Concedida sin efecto actual", "Denegada", "No disponible" }; }
+<div class="mc-components">
+<header class="mc-page-header"><h1>Permisos individuales</h1></header>
+@if (TempData["Ok"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
+@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
+<p>Ajusta, para esta persona, las patentes que hereda de sus roles. Una <strong>denegación</strong> prevalece siempre sobre lo heredado y lo concedido; una <strong>concesión</strong> sólo es posible en las patentes que la política admite para sus roles. Las reglas de rol, titularidad y negocio siguen aplicándose en cada operación.</p>
+<dl class="mc-facts"><dt>Roles vigentes</dt><dd>@(Model.Roles.Count == 0 ? "Ninguno" : string.Join(", ", Model.Roles))</dd>
+<dt>Permisos efectivos</dt><dd>@Model.TotalEfectivas</dd><dt>Excepciones individuales</dt><dd>@Model.TotalExcepciones</dd></dl>
+@if (Model.NoAdmiteExcepciones != null) { <div class="alert alert-info" role="status">@Model.NoAdmiteExcepciones Se muestran los permisos efectivos sólo a modo de consulta.</div> }
+<form method="get" class="row g-2 mb-3" aria-label="Filtros">
+<input type="hidden" name="id" value="@Model.PersonaId" />
+<div class="col-auto"><label for="modulo" class="form-label">Módulo</label>
+<select id="modulo" name="modulo" class="form-select"><option value="">Todos</option>@foreach (var m in Model.Modulos) { <option value="@m" selected="@(Model.FiltroModulo == m)">@m</option> }</select></div>
+<div class="col-auto"><label for="estado" class="form-label">Estado</label>
+<select id="estado" name="estado" class="form-select"><option value="">Todos</option>@foreach (var e in estados) { <option value="@e" selected="@(Model.FiltroEstado == e)">@e</option> }</select></div>
+<div class="col-auto align-self-end"><button class="btn btn-secondary" type="submit">Filtrar</button></div></form>
+<form asp-action="Previsualizar" method="post">
+<input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
+<div class="table-responsive position-relative" role="region" aria-label="Patentes de la persona" tabindex="0"><table class="table table-striped mc-table">
+<thead class="mc-table-heading"><tr><th scope="col">Patente</th><th scope="col">Módulo</th><th scope="col">Estado</th><th scope="col">Origen (rol · familia)</th><th scope="col">Efectiva</th><th scope="col">Acción</th></tr></thead><tbody>
+@{ var i = 0; }
+@foreach (var f in Model.Filas) {
+<tr><th scope="row" class="text-break">@f.Patente @if (f.Requiere.Count > 0) { <br /><small>Requiere: @string.Join(", ", f.Requiere)</small> }</th><td>@f.Modulo</td><td>@f.Estado @if (f.Motivo != null) { <br /><small>Motivo: @f.Motivo</small> }</td>
+<td class="text-break">@f.Origen</td><td>@(f.Efectiva ? "Sí" : "No")</td>
+<td>@if (f.PuedePermitir || f.PuedeDenegar || f.Actual != "Heredar") {
+<input type="hidden" name="cambios[@i].Patente" value="@f.Patente" />
+<label class="visually-hidden" for="a@(i)">Acción para @f.Patente</label>
+<select id="a@(i)" name="cambios[@i].Accion" class="form-select">
+<option value="Heredar" selected="@(f.Actual == "Heredar")">Heredar (sin excepción)</option>
+@if (f.PuedePermitir || f.Actual == "Permitir") { <option value="Permitir" selected="@(f.Actual == "Permitir")">Conceder</option> }
+@if (f.PuedeDenegar || f.Actual == "Denegar") { <option value="Denegar" selected="@(f.Actual == "Denegar")">Denegar</option> }
+</select>
+ i++; } else { <small>No configurable@(f.NoConfigurable != null ? ": " + f.NoConfigurable : "")</small> }</td></tr>
+}</tbody></table></div>
+<button type="submit" class="btn btn-primary">Revisar cambios</button>
+<a asp-controller="Usuario" asp-action="PersonaCuenta" asp-route-id="@Model.PersonaId" class="btn btn-secondary">Volver a persona y cuenta</a>
+</form>
+@if (Model.TotalExcepciones > 0) {
+<hr /><h2 class="h5">Restablecer todo</h2>
+<form asp-action="Restablecer" method="post" class="mc-form">
+<input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
+<label for="motivoReset" class="form-label">Motivo (10 a 250 caracteres)</label>
+<textarea id="motivoReset" name="motivo" class="form-control" minlength="10" maxlength="250" required></textarea>
+<button type="submit" class="btn btn-outline-danger mt-2">Eliminar todas las excepciones</button></form>
+}
+</div>

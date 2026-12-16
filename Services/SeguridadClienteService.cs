@@ -12,9 +12,10 @@ using Microsoft.EntityFrameworkCore;
 namespace MecaniCar360.Services;
 
 // Prueba reciente de acceso al correo ya verificado. No es una invitación ni inicia sesión.
-public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClienteService identidad,
+public sealed partial class SeguridadClienteService(MecaniCarContext db, IdentidadClienteService identidad,
     ClienteHabilitadoService habilitado, IDataProtectionProvider proteccion, EmailService correo,
-    AuditoriaService auditoria, ILogger<SeguridadClienteService> logger, IConfiguration config, IWebHostEnvironment ambiente)
+    AuditoriaService auditoria, ILogger<SeguridadClienteService> logger, IConfiguration config, IWebHostEnvironment ambiente,
+    BloqueoCuentaService? bloqueo = null)
 {
     private static readonly LimiteOrientacionCorreo LimiteOrientacion = new();
     private sealed record Comprobante(int UsuarioId, string Stamp, string Email);
@@ -234,6 +235,14 @@ public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClient
             u.SecurityStamp = Guid.NewGuid().ToString("N");
             enlace.FechaConsumida = DateTime.UtcNow;
             auditoria.RegistrarPasswordCliente(u.Id, agregada);
+            // SEG-04: la titularidad quedó probada por el enlace del correo; se levanta el bloqueo temporal.
+            var intentos = await db.IntentosAcceso.SingleOrDefaultAsync(i => i.UsuarioId == u.Id);
+            if (intentos != null)
+            {
+                if (intentos.BloqueadoHastaUtc > DateTime.UtcNow)
+                    AuditoriaService.RegistrarEventoCuenta(db, "CUENTA_DESBLOQUEADA", u.Id, "Bloqueo levantado por restablecimiento de contraseña con enlace verificado.");
+                db.IntentosAcceso.Remove(intentos);
+            }
             await db.SaveChangesAsync(); await tx.CommitAsync(); confirmado = true;
             return ServiceResult.Ok("Contraseña establecida. Inicie sesión nuevamente.");
         }

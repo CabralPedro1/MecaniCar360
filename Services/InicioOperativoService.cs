@@ -54,7 +54,7 @@ public sealed class InicioOperativoService(PermisoService permisos, TurnoService
             await Acceso("STOCK_VER", "Repuestos y lotes", "Stock");
             if (await permisos.TienePermisoAsync(actor, "PROVEEDOR_VER"))
             {
-                await Acceso("STOCK_MOVIMIENTO", "Movimientos", "Stock", "Movimientos");
+                await Acceso("STOCK_MOVIMIENTO_VER", "Movimientos", "Stock", "Movimientos");
                 await Acceso("PROVEEDOR_VER", "Proveedores", "Proveedor");
             }
         }

@@ -60,6 +60,8 @@ namespace MecaniCar360.Data
         public DbSet<Rol> Roles { get; set; }
         public DbSet<PersonaRol> PersonaRoles { get; set; }
 
+        public DbSet<PersonaPatente> PersonaPatentes { get; set; }
+
         public DbSet<Familia> Familias { get; set; }
 
         public DbSet<Patente> Patentes { get; set; }
@@ -167,6 +169,8 @@ namespace MecaniCar360.Data
 
         public DbSet<Auditoria> Auditorias { get; set; }
         public DbSet<SesionAuditoria> SesionesAuditoria { get; set; }
+        public DbSet<IntentoAcceso> IntentosAcceso { get; set; }
+        public DbSet<CambioEmailCliente> CambiosEmailCliente { get; set; }
         public DbSet<Notificacion> Notificaciones { get; set; }
 
         // =============================
@@ -226,6 +230,12 @@ namespace MecaniCar360.Data
             Integridad.RegistroEntidadesProtegidas.Configurar(modelBuilder);
             modelBuilder.Entity<Persona>().HasIndex(p => p.Dni).IsUnique().HasFilter("[Dni] IS NOT NULL");
 
+            // Identificadores técnicos del catálogo de seguridad: únicos (la colación de la base es insensible a mayúsculas).
+            // RolFamilia y FamiliaPatente ya lo son por su clave primaria compuesta.
+            modelBuilder.Entity<Rol>().HasIndex(r => r.Nombre).IsUnique();
+            modelBuilder.Entity<Familia>().HasIndex(f => f.Nombre).IsUnique();
+            modelBuilder.Entity<Patente>().HasIndex(p => p.Nombre).IsUnique();
+
             // =============================
             // PERSONA - ROL
             // =============================
@@ -249,6 +259,25 @@ namespace MecaniCar360.Data
                 .HasForeignKey(pr => pr.RolId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+
+            // =============================
+            // PERSONA - PATENTE (excepciones individuales)
+            // =============================
+
+            modelBuilder.Entity<PersonaPatente>(e =>
+            {
+                e.HasKey(x => new { x.PersonaId, x.PatenteId });
+                e.HasOne(x => x.Persona).WithMany().HasForeignKey(x => x.PersonaId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.Patente).WithMany().HasForeignKey(x => x.PatenteId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(x => x.OtorgadoPorUsuario).WithMany().HasForeignKey(x => x.OtorgadoPorUsuarioId).OnDelete(DeleteBehavior.Restrict);
+                e.Property(x => x.Efecto).HasConversion<byte>();
+                e.Property(x => x.FechaUtc).HasColumnType("datetime2(7)");
+                e.ToTable(t =>
+                {
+                    t.HasCheckConstraint("CK_PersonaPatentes_Efecto", "[Efecto] IN (1, 2)");
+                    t.HasCheckConstraint("CK_PersonaPatentes_Motivo", "LEN(LTRIM(RTRIM([Motivo]))) >= 10");
+                });
+            });
 
             // =====================================
             // FAMILIA
@@ -1016,6 +1045,21 @@ namespace MecaniCar360.Data
             });
 
             modelBuilder.Entity<Auditoria>().HasIndex(a => a.Fecha);
+            modelBuilder.Entity<CambioEmailCliente>(e =>
+            {
+                e.HasKey(c => c.UsuarioId);
+                e.Property(c => c.UsuarioId).ValueGeneratedNever();
+                e.HasOne(c => c.Usuario).WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+                e.HasIndex(c => c.TokenHash).IsUnique();
+                e.ToTable("CambiosEmailCliente", t => t.HasCheckConstraint("CK_CambiosEmailCliente_Vigencia", "[FechaExpiracion] > [FechaCreacion]"));
+            });
+            modelBuilder.Entity<IntentoAcceso>(e =>
+            {
+                e.HasKey(i => i.UsuarioId);
+                e.Property(i => i.UsuarioId).ValueGeneratedNever();
+                e.HasOne(i => i.Usuario).WithMany().HasForeignKey(i => i.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+                e.ToTable("IntentosAcceso", t => t.HasCheckConstraint("CK_IntentosAcceso_Fallidos", "[Fallidos] >= 0"));
+            });
             modelBuilder.Entity<SesionAuditoria>(e =>
             {
                 e.HasKey(s => s.Id);

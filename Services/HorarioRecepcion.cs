@@ -35,8 +35,10 @@ public sealed record HorarioRecepcion(TimeSpan Primera, TimeSpan Limite, int Int
             yield return hora;
     }
 
+    // Programada: exactamente sobre la grilla (primera..última franja). Inmediata: no está atada a la grilla; se admite desde la
+    // primera recepción hasta el límite de recepción (cierre menos margen), y consume la franja en la que ocurre (InicioFranja).
     public bool Admite(DateTime fecha, bool inmediata = false) => fecha.TimeOfDay >= Primera &&
-        fecha.TimeOfDay <= Ultima && (inmediata || (fecha.TimeOfDay - Primera).Ticks % TimeSpan.FromMinutes(Intervalo).Ticks == 0);
+        (inmediata ? fecha.TimeOfDay <= Limite : fecha.TimeOfDay <= Ultima && (fecha.TimeOfDay - Primera).Ticks % TimeSpan.FromMinutes(Intervalo).Ticks == 0);
 
     public DateTime InicioFranja(DateTime fecha) => fecha.Date.Add(Primera).AddMinutes(
         Math.Floor((fecha.TimeOfDay - Primera).TotalMinutes / Intervalo) * Intervalo);

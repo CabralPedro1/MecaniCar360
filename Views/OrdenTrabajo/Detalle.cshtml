@@ -340,9 +340,7 @@
                                     Última modificación:
                                 </strong>
 
-                                @diagnostico.FechaUltimaModificacion
-                                .ToString(
-                                "dd/MM/yyyy HH:mm")
+                                @diagnostico.FechaUltimaModificacion.ToString("dd/MM/yyyy HH:mm")
 
                             </div>
 
@@ -467,10 +465,7 @@
                         </strong>
 
                         <p>
-                            @Model.Presupuesto
-                            .FechaUltimaModificacion
-                            .ToString(
-                            "dd/MM/yyyy HH:mm")
+                            @Model.Presupuesto.FechaUltimaModificacion.ToString("dd/MM/yyyy HH:mm")
                         </p>
 
                     </div>

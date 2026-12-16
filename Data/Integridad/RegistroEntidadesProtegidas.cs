@@ -13,6 +13,10 @@ public static class RegistroEntidadesProtegidas
         E<Persona>("Personas", "Id", "Id,Nombre,Apellido,Dni,Telefono,Email,Activo"),
         E<Rol>("Roles", "Id", "Id,Nombre,EsRolCliente,FechaCreacion,Activo"),
         E<PersonaRol>("PersonaRoles", "PersonaId,RolId", "PersonaId,RolId,FechaAlta,FechaBaja,OtorgadoPorUsuarioId"),
+        E<Familia>("Familias", "Id", "Id,Nombre,Descripcion,Activo,FamiliaPadreId"),
+        E<Patente>("Patentes", "Id", "Id,Nombre,Descripcion,Activo"),
+        E<RolFamilia>("RolFamilias", "RolId,FamiliaId", "RolId,FamiliaId"),
+        E<FamiliaPatente>("FamiliaPatentes", "FamiliaId,PatenteId", "FamiliaId,PatenteId"),
         E<Factura>("Facturas", "Id", "Id,OrdenTrabajoId,PresupuestoOrigenId,PresupuestoVersionOrigenId,Estado,Total,Subtotal,TipoDescuento,DescuentoValor,MontoDescuento,FechaEmision,NumeroFactura,Observaciones,LinkPago,QRPago"),
         E<FacturaItem>("FacturaItems", "Id", "Id,FacturaId,Descripcion,Cantidad,PrecioUnitario"),
         E<Pago>("Pagos", "Id", "Id,FacturaId,Monto,PagaCon,Cambio,FechaPago,MetodoPago,Estado,RegistradoPorUsuarioId"),
@@ -23,7 +27,8 @@ public static class RegistroEntidadesProtegidas
         E<OrdenCompra>("OrdenesCompra", "Id", "Id,Numero,TipoDocumento,Estado,Fecha,ProveedorId,RegistradaPorUsuarioId,Total,Observaciones,FechaConfirmacion"),
         E<OrdenCompraItem>("OrdenCompraItems", "Id", "Id,OrdenCompraId,RepuestoId,Cantidad,PrecioCompra,PrecioVenta"),
         E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha,FechaUtc,Resultado,SesionAuditoriaId"),
-        E<SesionAuditoria>("SesionesAuditoria", "Id", "Id,UsuarioId,RolesInicio,InicioUtc,CierreUtc,MotivoCierre")
+        E<SesionAuditoria>("SesionesAuditoria", "Id", "Id,UsuarioId,RolesInicio,InicioUtc,CierreUtc,MotivoCierre"),
+        E<PersonaPatente>("PersonaPatentes", "PersonaId,PatenteId", "PersonaId,PatenteId,Efecto,Motivo,FechaUtc,OtorgadoPorUsuarioId")
     });
     private static EntidadProtegida E<T>(string tabla, string claves, string campos) => new(typeof(T), tabla, claves.Split(','), campos.Split(','));
 
@@ -54,6 +59,24 @@ public static class RegistroEntidadesProtegidas
             E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha")
         });
         public static readonly IReadOnlyList<string> TablasNuevas = Array.AsReadOnly(new[] { "SesionesAuditoria" });
+    }
+    /// <summary>
+    /// Incorporacion de las tablas que determinan los permisos efectivos. No cambia campos de
+    /// entidades ya protegidas: solo agrega cuatro tablas sin linea base en instalaciones previas.
+    /// </summary>
+    public static class TransicionPermisos
+    {
+        public static readonly IReadOnlyList<string> TablasNuevas =
+            Array.AsReadOnly(new[] { "FamiliaPatentes", "Familias", "Patentes", "RolFamilias" });
+    }
+
+    /// <summary>
+    /// Transicion de las excepciones individuales de permisos: agrega una tabla sin linea base en instalaciones previas
+    /// (nace vacia: la transicion exige que siga vacia, no legitima filas escritas fuera del coordinador).
+    /// </summary>
+    public static class TransicionExcepciones
+    {
+        public static readonly IReadOnlyList<string> TablasNuevas = Array.AsReadOnly(new[] { "PersonaPatentes" });
     }
     public static void Configurar(ModelBuilder model)
     {

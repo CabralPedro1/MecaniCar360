@@ -110,7 +110,7 @@ namespace MecaniCar360
 
                     options.Cookie.HttpOnly = true;
                     options.Cookie.SecurePolicy =
-                        CookieSecurePolicy.SameAsRequest;
+                        MecaniCar360.Helpers.PoliticaCookies.Secure(builder.Environment);
                     options.Cookie.SameSite =
                         SameSiteMode.Lax;
 
@@ -187,6 +187,19 @@ namespace MecaniCar360
 
                 options.Cookie.IsEssential =
                     true;
+
+                options.Cookie.SecurePolicy =
+                    MecaniCar360.Helpers.PoliticaCookies.Secure(builder.Environment);
+                options.Cookie.SameSite =
+                    SameSiteMode.Lax;
+            });
+
+            builder.Services.AddAntiforgery(options =>
+            {
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.Cookie.SecurePolicy =
+                    MecaniCar360.Helpers.PoliticaCookies.Secure(builder.Environment);
             });
 
 
@@ -271,6 +284,8 @@ builder.Services.AddScoped<AltaPersonalService>();
             builder.Services.AddScoped<
                 PersonaService>();
 
+            builder.Services.AddSingleton(BloqueoCuentaOpciones.Leer(builder.Configuration, builder.Environment));
+            builder.Services.AddScoped<BloqueoCuentaService>();
             builder.Services.AddScoped<
                 AccountService>();
 
@@ -279,6 +294,11 @@ builder.Services.AddScoped<AltaPersonalService>();
 
             builder.Services.AddScoped<
                 PermisoService>();
+
+            builder.Services.AddScoped<PermisosIndividualesService>();
+
+            builder.Services.AddScoped<
+                ConsultaPermisosService>();
 
             builder.Services.AddScoped<
                 EmailService>();
@@ -334,6 +354,15 @@ builder.Services.AddScoped<AltaPersonalService>();
                     scope.ServiceProvider.GetRequiredService<EstadoIntegridad>(),
                     () => InicializadorBD.Inicializar(context, builder.Configuration),
                     omitirInicializacion: builder.Configuration.GetValue<bool>("Arranque:ModoAceptacion")).GetAwaiter().GetResult();
+
+                // Diagnóstico de sólo lectura del catálogo de seguridad (también en modo aceptación).
+                try
+                {
+                    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CatalogoSeguridad");
+                    foreach (var mensaje in InicializadorBD.DiagnosticarCatalogo(context))
+                        logger.LogWarning("{Mensaje}", mensaje);
+                }
+                catch { /* sin esquema disponible: la verificación de integridad ya informa el estado */ }
             }
 
 

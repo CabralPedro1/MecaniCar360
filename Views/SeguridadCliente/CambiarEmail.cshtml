@@ -1,0 +1,14 @@
+@model MecaniCar360.Models.ViewModels.CambiarEmailClienteViewModel
+@{ ViewData["Title"] = "Cambiar correo de acceso"; }
+<div class="mc-components">
+<header class="mc-page-header"><h1>Cambiar correo de acceso</h1></header>
+<p>Enviaremos un enlace al nuevo correo. Su correo actual sigue siendo el de acceso hasta que confirme el nuevo.</p>
+<form asp-controller="SeguridadCliente" asp-action="CambiarEmail" method="post" class="mc-form-panel mb-3">
+    @Html.AntiForgeryToken()
+    <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+    <div class="mb-3"><label asp-for="NuevoEmail" class="form-label"></label><input asp-for="NuevoEmail" class="form-control" type="email" autocomplete="email" maxlength="100" /><span asp-validation-for="NuevoEmail" class="text-danger"></span></div>
+    <div class="mb-3"><label asp-for="PasswordActual" class="form-label"></label><input asp-for="PasswordActual" class="form-control" autocomplete="current-password" /><span asp-validation-for="PasswordActual" class="text-danger"></span></div>
+    <button type="submit" class="btn btn-primary">Enviar enlace de confirmación</button>
+    <a class="btn btn-secondary" asp-controller="SeguridadCliente" asp-action="Cuenta">Cancelar</a>
+</form>
+</div>

@@ -108,4 +108,16 @@ public class SeguridadEstructuralTests
         Assert.False(PoliticaSeguridadEstructural.PermiteConsultarPantallasTecnicas);
         Assert.Null(typeof(PoliticaSeguridadEstructural).GetProperty(nameof(PoliticaSeguridadEstructural.PermiteModificar))!.SetMethod);
     }
+    // Guardia de texto (no sustituye la verificación en navegador): la activación de cliente no usa scripts en línea ni 'unsafe-inline'.
+    [Fact]
+    public void ActivacionCliente_CspSinUnsafeInline_YScriptEnArchivoPropio()
+    {
+        var controlador = CalificacionEntregaTests.Fuente("Controllers/ActivacionClienteController.cs");
+        Assert.DoesNotContain("unsafe-inline", controlador);
+        Assert.Contains("script-src 'self';", controlador);
+        var vista = CalificacionEntregaTests.Fuente("Views/ActivacionCliente/Abrir.cshtml");
+        Assert.DoesNotMatch(@"<script(?![^>]*\bsrc=)", vista);
+        Assert.Contains("~/js/activacion-abrir.js", vista);
+        Assert.Contains("location.hash", CalificacionEntregaTests.Fuente("wwwroot/js/activacion-abrir.js"));
+    }
 }

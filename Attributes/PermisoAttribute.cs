@@ -84,6 +84,13 @@ namespace MecaniCar360.Attributes
 
             if (!tienePermiso)
             {
+                try
+                {
+                    var rd = context.RouteData.Values;
+                    await context.HttpContext.RequestServices.GetRequiredService<AuditoriaService>()
+                        .RegistrarAccesoDenegadoAsync(usuarioId, $"{rd["controller"]}/{rd["action"]}", _patentes);
+                }
+                catch { /* la denegación se mantiene aunque falle la auditoría */ }
                 context.Result =
                     new ForbidResult();
 

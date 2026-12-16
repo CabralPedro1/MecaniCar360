@@ -51,6 +51,7 @@ internal static class CoordinadorIntegridad
                     }
                 }
             }
+            await ReglaExclusividadCliente.VerificarAsync(db, entries, ct).ConfigureAwait(false);
             await ValidacionSesionesAuditoria.VerificarAsync(db, ct).ConfigureAwait(false);
             var count = await guardarBase().ConfigureAwait(false);
             foreach (var t in affected.OrderBy(t => t.Tabla, StringComparer.Ordinal))
@@ -72,6 +73,12 @@ internal static class CoordinadorIntegridad
             if (own) await tx.CommitAsync(ct).ConfigureAwait(false);
             if (aceptar) db.ChangeTracker.AcceptAllChanges();
             return count;
+        }
+        catch (ExclusividadClienteException)
+        {
+            // Violación de regla de negocio, no de integridad: el contexto sigue siendo utilizable. Sólo se revierte lo propio.
+            if (own) { try { await tx.RollbackAsync(CancellationToken.None).ConfigureAwait(false); } catch { } }
+            throw;
         }
         catch (Exception ex)
         {

@@ -19,3 +19,16 @@ public sealed class RecuperarPasswordClienteViewModel
 {
     [Required, EmailAddress, StringLength(100)] public string Email { get; set; } = "";
 }
+
+public sealed class CambiarEmailClienteViewModel
+{
+    [Display(Name = "Nuevo correo de acceso"), Required(ErrorMessage = "Ingrese el nuevo correo."), StringLength(100), EmailAddress(ErrorMessage = "Ingrese un correo válido.")]
+    public string NuevoEmail { get; set; } = "";
+    [Display(Name = "Contraseña actual"), Required(ErrorMessage = "Ingrese su contraseña actual."), DataType(DataType.Password)]
+    public string PasswordActual { get; set; } = "";
+}
+
+public sealed class ConfirmarEmailClienteViewModel
+{
+    [Required, StringLength(43, MinimumLength = 43)] public string Token { get; set; } = "";
+}

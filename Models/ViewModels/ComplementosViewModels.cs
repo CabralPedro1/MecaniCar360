@@ -15,6 +15,8 @@ public sealed class AuditoriaConsultaViewModel
     public Guid? SesionAuditoriaId { get; set; }
     public DateTime? FechaUtc { get; set; }
     public string? Resultado { get; set; }
+    /// <summary>Nombre ACTUAL de la persona (Entidad = "Persona"); no es un dato histórico del evento. Sólo presentación.</summary>
+    public string? PersonaNombreActual { get; set; }
     public DateTime FechaPresentacion => FechaUtc ?? Fecha;
     public string BaseFecha => FechaUtc.HasValue ? "UTC" : "local histórica";
     public string Modulo => CatalogoAuditoria.Describir(Accion).Modulo;
