@@ -66,13 +66,20 @@ namespace MecaniCar360.Controllers
             if (!resultado.Exitoso)
                 return NotFound();
 
-            var puedeMover = await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_MOVIMIENTO");
-            ViewData["PuedeMover"] = puedeMover && resultado.Data!.Activo;
-            ViewData["PuedeAdministrarProveedores"] = await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_MODIFICAR");
+            var activo = resultado.Data!.Activo;
+            var puedeIngreso = activo && await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_INGRESO_REGISTRAR");
+            var puedeSalida = activo && await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_SALIDA_REGISTRAR");
+            var puedeAjuste = activo && await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_AJUSTE_REGISTRAR");
+            var puedeMover = puedeIngreso || puedeSalida || puedeAjuste;
+            ViewData["PuedeMover"] = puedeMover;
+            ViewData["PuedeIngreso"] = puedeIngreso;
+            ViewData["PuedeSalida"] = puedeSalida;
+            ViewData["PuedeAjuste"] = puedeAjuste;
+            ViewData["PuedeAdministrarProveedores"] = await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_PROVEEDOR_MODIFICAR");
             ViewData["PuedeModificar"] = await _permisos.EsAdministradorAsync(SolicitanteId()) && await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_MODIFICAR");
             var ordenes = new List<SelectListItem>();
             var lotes = new List<SelectListItem>();
-            if (puedeMover && resultado.Data!.Activo)
+            if (puedeMover)
             {
                 ordenes = await _context.OrdenesTrabajo.AsNoTracking()
                     .Where(o => (o.EstadoActual == EstadoOrden.Diagnostico || o.EstadoActual == EstadoOrden.EsperandoAprobacion ||
@@ -101,7 +108,7 @@ namespace MecaniCar360.Controllers
         // ADMINISTRAR PROVEEDORES
         // ======================================
 
-        [Permiso("STOCK_MODIFICAR")]
+        [Permiso("STOCK_PROVEEDOR_MODIFICAR")]
         public async Task<IActionResult> AdministrarProveedores(int id)
         {
             var resultadoRepuesto = await _service.ObtenerRepuestoAsync(id, SolicitanteId());
@@ -150,7 +157,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("STOCK_MODIFICAR")]
+        [Permiso("STOCK_PROVEEDOR_MODIFICAR")]
         public async Task<IActionResult> AgregarProveedor(
             AdministrarProveedoresViewModel model)
         {
@@ -180,7 +187,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("STOCK_MODIFICAR")]
+        [Permiso("STOCK_PROVEEDOR_MODIFICAR")]
         public async Task<IActionResult> CambiarProveedorPrincipal(int proveedorRepuestoId)
         {
             var relacionResultado = await _service.ObtenerRelacionProveedorAsync(proveedorRepuestoId, SolicitanteId());
@@ -199,7 +206,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("STOCK_MODIFICAR")]
+        [Permiso("STOCK_PROVEEDOR_MODIFICAR")]
         public async Task<IActionResult> ActualizarPrecio(
             int proveedorRepuestoId,
             decimal precioCompra)
@@ -229,7 +236,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("STOCK_MODIFICAR")]
+        [Permiso("STOCK_PROVEEDOR_MODIFICAR")]
         public async Task<IActionResult> EliminarProveedor(int proveedorRepuestoId)
         {
             var relacionResultado = await _service.ObtenerRelacionProveedorAsync(proveedorRepuestoId, SolicitanteId());
@@ -362,7 +369,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("STOCK_MOVIMIENTO")]
+        [Permiso("STOCK_INGRESO_REGISTRAR")]
         public async Task<IActionResult> RegistrarIngreso(
             int repuestoId,
             int proveedorRepuestoId,
@@ -402,7 +409,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("STOCK_MOVIMIENTO")]
+        [Permiso("STOCK_SALIDA_REGISTRAR")]
         public async Task<IActionResult> RegistrarSalida(
             int repuestoId,
             int cantidad,
@@ -440,7 +447,7 @@ namespace MecaniCar360.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        [Permiso("STOCK_MOVIMIENTO")]
+        [Permiso("STOCK_AJUSTE_REGISTRAR")]
         public async Task<IActionResult> RegistrarAjuste(
             int repuestoId,
             int diferencia,
@@ -476,7 +483,7 @@ namespace MecaniCar360.Controllers
         // HISTORIAL
         // ======================================
 
-        [Permiso("STOCK_MOVIMIENTO")]
+        [Permiso("STOCK_MOVIMIENTO_VER")]
         [Permiso("PROVEEDOR_VER")]
         public async Task<IActionResult> Movimientos()
         {
@@ -497,7 +504,7 @@ namespace MecaniCar360.Controllers
 
         private async Task<IActionResult> ProveedoresRechazados(int repuestoId)
         {
-            if (!await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_MODIFICAR")) return Forbid();
+            if (!await _permisos.TienePermisoAsync(SolicitanteId(), "STOCK_PROVEEDOR_MODIFICAR")) return Forbid();
             if (ViewData["RelacionPrecioRechazada"] is int)
             {
                 // PrecioCompra del alta y precioCompra de la fila comparten clave en ModelState.

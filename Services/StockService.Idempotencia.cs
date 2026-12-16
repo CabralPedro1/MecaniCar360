@@ -35,7 +35,14 @@ public partial class StockService
         {
             // El interceptor ya adquirió el bloqueo global de integridad. Esta clave
             // se bloquea antes de OT/inventario, incluso cuando aún no tiene una fila.
-            if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_MOVIMIENTO"))
+            var patenteMovimiento = tipo switch
+            {
+                "Ingreso" => "STOCK_INGRESO_REGISTRAR",
+                "Salida" => "STOCK_SALIDA_REGISTRAR",
+                "Ajuste" => "STOCK_AJUSTE_REGISTRAR",
+                _ => null
+            };
+            if (patenteMovimiento == null || !await UsuarioAutorizadoAsync(usuarioId, patenteMovimiento))
                 return ServiceResult.Error("Acceso denegado.");
             var anterior = await _context.OperacionesStockIdempotentes.FromSqlInterpolated(
                 $"SELECT * FROM [OperacionesStockIdempotentes] WITH (UPDLOCK, HOLDLOCK) WHERE [Clave] = {clave}")

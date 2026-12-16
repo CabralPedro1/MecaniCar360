@@ -154,6 +154,8 @@
 {
 <div class="row g-3">
 
+    @if (ViewData["PuedeIngreso"] is true)
+    {
     <div class="col-md-4">
 
         <div class="card">
@@ -241,7 +243,10 @@
         </div>
 
     </div>
+    }
 
+    @if (ViewData["PuedeSalida"] is true)
+    {
     <div class="col-md-4">
 
         <div class="card">
@@ -310,7 +315,10 @@
         </div>
 
     </div>
+    }
 
+    @if (ViewData["PuedeAjuste"] is true)
+    {
     <div class="col-md-4">
 
         <div class="card">
@@ -380,6 +388,7 @@
         </div>
 
     </div>
+    }
 
 </div>
 

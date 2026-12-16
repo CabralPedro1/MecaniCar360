@@ -195,7 +195,7 @@ namespace MecaniCar360.Services
         public async Task<ServiceResult> RegistrarIngresoAsync(int repuestoId, int proveedorRepuestoId,
             int cantidad, decimal precioCompra, int usuarioId, string? observaciones, Guid claveOperacion)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_MOVIMIENTO")) return ServiceResult.Error("Acceso denegado.");
+            if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_INGRESO_REGISTRAR")) return ServiceResult.Error("Acceso denegado.");
             if (repuestoId <= 0 || proveedorRepuestoId <= 0 || cantidad <= 0 || !PrecioValido(precioCompra) || observaciones?.Length > 500)
                 return ServiceResult.Error("Ingrese IDs positivos, cantidad positiva, precio válido con hasta dos decimales y observaciones de hasta 500 caracteres.");
             return await EjecutarMovimientoAsync(claveOperacion, usuarioId, "Ingreso",
@@ -235,7 +235,7 @@ namespace MecaniCar360.Services
         public async Task<ServiceResult> RegistrarSalidaAsync(int repuestoId, int cantidad,
             int usuarioId, string? observaciones, int ordenTrabajoId, Guid claveOperacion)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_MOVIMIENTO")) return ServiceResult.Error("Acceso denegado.");
+            if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_SALIDA_REGISTRAR")) return ServiceResult.Error("Acceso denegado.");
             if (repuestoId <= 0 || ordenTrabajoId <= 0 || cantidad <= 0 || observaciones?.Length > 500)
                 return ServiceResult.Error("La salida requiere OT, repuesto y cantidad positivos y observaciones de hasta 500 caracteres.");
             if (observaciones != null && observaciones.TrimStart().StartsWith(PrefijoAprobacion, StringComparison.OrdinalIgnoreCase))
@@ -260,7 +260,7 @@ namespace MecaniCar360.Services
         public async Task<ServiceResult> RegistrarAjusteAsync(int repuestoId, int diferencia,
             int usuarioId, string observaciones, Guid claveOperacion, int? loteRepuestoId = null)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_MOVIMIENTO")) return ServiceResult.Error("Acceso denegado.");
+            if (!await UsuarioAutorizadoAsync(usuarioId, "STOCK_AJUSTE_REGISTRAR")) return ServiceResult.Error("Acceso denegado.");
             if (repuestoId <= 0 || diferencia == 0 || diferencia == int.MinValue ||
                 string.IsNullOrWhiteSpace(observaciones) || observaciones.Length > 500)
                 return ServiceResult.Error("Ingrese una diferencia válida y un motivo de hasta 500 caracteres.");

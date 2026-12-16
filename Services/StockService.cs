@@ -52,7 +52,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult<List<MovimientoStock>>> ObtenerMovimientosAsync(int usuarioSolicitanteId)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MOVIMIENTO") || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "PROVEEDOR_VER")) return ServiceResult<List<MovimientoStock>>.Error("Acceso denegado.");
+            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MOVIMIENTO_VER") || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "PROVEEDOR_VER")) return ServiceResult<List<MovimientoStock>>.Error("Acceso denegado.");
 
             var movimientos = await _context.MovimientosStock
                 .Include(m => m.Repuesto)
@@ -69,7 +69,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult<List<ProveedorRepuesto>>> ObtenerProveedoresDeRepuestoAsync(int repuestoId, int usuarioSolicitanteId)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MODIFICAR") || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "PROVEEDOR_VER")) return ServiceResult<List<ProveedorRepuesto>>.Error("Acceso denegado.");
+            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_PROVEEDOR_MODIFICAR") || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "PROVEEDOR_VER")) return ServiceResult<List<ProveedorRepuesto>>.Error("Acceso denegado.");
 
             var proveedores = await _context.ProveedorRepuestos
                 .Include(pr => pr.Proveedor)
@@ -83,7 +83,7 @@ namespace MecaniCar360.Services
 
         public async Task<ServiceResult<ProveedorRepuesto>> ObtenerRelacionProveedorAsync(int proveedorRepuestoId, int usuarioSolicitanteId)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MODIFICAR") || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "PROVEEDOR_VER")) return ServiceResult<ProveedorRepuesto>.Error("Acceso denegado.");
+            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_PROVEEDOR_MODIFICAR") || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "PROVEEDOR_VER")) return ServiceResult<ProveedorRepuesto>.Error("Acceso denegado.");
 
             var relacion = await ObtenerRelacionProveedorCompletaAsync(proveedorRepuestoId);
 

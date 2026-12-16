@@ -35,7 +35,7 @@
         </a>
     }
 
-    @if (await Permisos.TienePermisoAsync(actor, "STOCK_MOVIMIENTO"))
+    @if (await Permisos.TienePermisoAsync(actor, "STOCK_MOVIMIENTO_VER"))
     {
         <a asp-action="Movimientos" class="btn btn-secondary">
             Historial
