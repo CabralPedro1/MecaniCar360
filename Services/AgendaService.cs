@@ -109,7 +109,9 @@ namespace MecaniCar360.Services
             if (!lectura.Exitoso) return ServiceResult.Error(lectura.Mensaje);
             var horario = lectura.Data!;
             if (!horario.Admite(fechaInicio, inmediata))
-                return ServiceResult.Error($"Seleccione una recepción entre {horario.Primera:hh\\:mm} y {horario.Ultima:hh\\:mm}, cada {horario.Intervalo} minutos.");
+                return ServiceResult.Error(inmediata
+                    ? $"La atención inmediata debe ser entre las {horario.Primera:hh\\:mm} y las {horario.Limite:hh\\:mm}."
+                    : $"Seleccione una recepción entre {horario.Primera:hh\\:mm} y {horario.Ultima:hh\\:mm}, cada {horario.Intervalo} minutos.");
 
             await ActualizarAusenciasAsync();
             var diario = await new RecepcionAgendaService(_context, _permisos).DiaAsync(fechaInicio, turnoIdExcluir);

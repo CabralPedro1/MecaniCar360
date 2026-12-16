@@ -223,7 +223,7 @@ vigentes: una reserva debe satisfacer ambos límites. Las excepciones por fecha 
 ser cero; eliminarlas restaura el valor diario predeterminado. Una reducción conserva
 las reservas y advierte si exceden el nuevo cupo. Reprogramar dentro de la misma fecha
 no incrementa su ocupación diaria, pero debe satisfacer el límite del horario destino.
-La atención inmediata consume la franja en la que ocurre y debe estar entre la primera y última recepción.
+La atención inmediata consume la franja en la que ocurre y se admite desde la primera recepción hasta el límite de recepción (cierre menos margen; 17:00 con la configuración predeterminada), aunque su hora no coincida con una franja programada; sigue sujeta a cupo diario, capacidad de la franja y demás validaciones.
 `ConfiguracionTaller` conserva apertura/cierre y capacidad e incorpora márgenes configurables
 `MargenDespuesAperturaMinutos=30` y `MargenAntesCierreMinutos=60`. La grilla parte de
 08:30 y no supera 17:00, por lo que su última recepción es 16:45. No hay pausa al mediodía.
