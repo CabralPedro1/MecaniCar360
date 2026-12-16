@@ -1856,7 +1856,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         const string anterior = "20261215022703_CierreOrdenYMaterialRecuperable";
         const string actual = "20261215195312_SeguridadCatalogoIntegridad";
         const string ultima = "20261216001840_PermisosIndividualesPersona";
-        async Task Migrar(string destino) { await using var db = e.NuevoContexto(); await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db).MigrateAsync(destino); }
+        async Task Migrar(string? destino) { await using var db = e.NuevoContexto(); await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db).MigrateAsync(destino); }
         async Task<bool> TieneDvh() => await e.Escalar<int>("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID('dbo.Familias') AND name='DVH'") == 1;
         async Task<bool> ExisteTablaExcepciones() => await e.Escalar<int>("SELECT COUNT(*) FROM sys.tables WHERE name='PersonaPatentes'") == 1;
         Assert.True(await TieneDvh());
@@ -1906,6 +1906,13 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         await using (var db = e.NuevoContexto()) { await new IntegridadService(db).TransicionarExcepcionesAsync(backup, true, true); }
         Assert.Empty(await e.ErroresIntegridad());
         Assert.Equal(20, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
+
+        // 5) Reponer las migraciones posteriores (BloqueoTemporalCuenta, CambioEmailClienteAutoservicio): revertir "la última" de esta
+        // prueba también las deshace. Las tablas que crean no son protegidas, por lo que el recorrido anterior no depende de ellas.
+        await Migrar(null);
+        Assert.Equal(1, await e.Escalar<int>("SELECT COUNT(*) FROM sys.tables WHERE name='IntentosAcceso'"));
+        Assert.Equal(1, await e.Escalar<int>("SELECT COUNT(*) FROM sys.tables WHERE name='CambiosEmailCliente'"));
+        Assert.Empty(await e.ErroresIntegridad());
     }
 
     [SegSqlFact]

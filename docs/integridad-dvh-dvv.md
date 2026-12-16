@@ -190,3 +190,28 @@ Registro de ciclo de vida del autorregistro público (vencimiento, recordatorio,
 - **Transición** (`transicionar-excepciones`, `IntegridadService.TransicionarExcepcionesAsync`): igual que las demás etapas, exige las dos confirmaciones del operador y backup verificado, **no sobrescribe** una línea base existente y se **rechaza si la tabla ya tiene filas** (no legitima datos previos). Cadena: …→ permisos (4 tablas) → excepciones (1 tabla) = 20 DVV. `Down` de la migración `PermisosIndividualesPersona` se rechaza si existe la línea base DVV (51002) o excepciones registradas (51003).
 - El seed elimina las excepciones de patentes retiradas y las traslada al dividir una patente (nunca deja filas huérfanas); ambas operaciones pasan por el coordinador EF y se auditan.
 - Corrección de documentación: el catálogo `Patente`/`FamiliaPatente` **no** integra DVH/DVV por sí mismo en el seed; las excepciones individuales sí.
+
+## Garantías y limitaciones del mecanismo (SEG-13)
+
+El algoritmo vigente se mantiene: DVH = SHA-256 de la fila serializada de forma canónica; DVV = SHA-256 incremental de la cantidad y de las claves y DVH de todas las filas de la tabla. **No usa clave** (no es HMAC ni firma).
+
+**Qué garantiza.** Detecta, al verificar, que una fila protegida o el conjunto de filas de una tabla protegida cambió fuera del circuito de guardado del sistema (edición, alta o baja por SQL directo, restauración parcial o incoherente). Con una alteración detectada el sistema no continúa operando (arranque en 503) ni restaura ni recalcula nada por su cuenta.
+
+**Qué no garantiza.** No autentica al autor: quien tenga permisos de escritura sobre la base y conozca el algoritmo (público en el código) puede alterar datos **y** recalcular DVH y DVV de forma coherente sin ser detectado. No protege contra un administrador de la base, contra el borrado completo de tablas y de sus verificadores a la vez, ni contra una alteración anterior a la creación de la línea base (queda "sellada" como válida). No sustituye restricciones, permisos SQL, auditoría ni copias de respaldo, y no ofrece no repudio ni confidencialidad.
+
+**Fuera de cobertura.** Las tablas transitorias o de configuración operativa no son entidades protegidas: `IntentosAcceso` (bloqueo temporal por intentos fallidos), `CambiosEmailCliente` (solicitud vigente de cambio de correo), `EnlacesPasswordCliente`, `InvitacionesCliente`, `AutorregistrosCliente`. Los eventos relevantes de esos circuitos sí se registran en `Auditorias`, que está protegida.
+
+**Decisión.** No se incorpora HMAC ni gestión de claves en este ciclo. Hacerlo cambiaría el algoritmo y exigiría una nueva línea base y una transición específica; queda fuera del alcance.
+
+## Medición de rendimiento de la verificación (SEG-15)
+
+Medición local en bases descartables (una máquina, SQL Server local, sin carga concurrente; instalación limpia con todas las migraciones). Filas sintéticas generadas por el coordinador (DVH/DVV mantenidos por el sistema). El arranque de la aplicación **no** forma parte de estas cifras.
+
+| Filas protegidas (20 tablas) | Verificación completa (3 corridas, ms) | Lectura SQL + materialización (ms) | Cálculo DVH + DVV (ms) | Asignación por verificación (MB) |
+|---|---|---|---|---|
+| 239 (línea base de la instalación) | 84 / 7 / 6 (la primera incluye JIT y pool) | 3 | 0 | ~0 |
+| 1.001 | 17 / 32 / 13 | 4 | 2 | 3 |
+| 10.001 | 122 / 75 / 79 | 21 | 43 | 40 |
+| 50.001 | 348 / 317 / 309 | 153 | 166 | 205 |
+
+La verificación crece de forma aproximadamente lineal (~6 µs por fila a 50.000 filas); lectura y cálculo pesan de forma similar. No se detectó un problema que justifique cambios. Observación (una muestra por volumen, orientativa): una escritura protegida aislada tarda más a mayor volumen (~18 ms con 1.000 filas, ~158 ms con 10.000 y ~696 ms con 50.000) porque el coordinador relee la tabla afectada para mantener el DVV; es el costo del diseño y no se optimiza en este ciclo. No se midió CPU ni consumo máximo de memoria (el contador de working set de la corrida no se refrescó y se descartó). Evidencia: `evidencias-permisos-individuales/medicion_rendimiento_integridad_seg15.txt` (fuera del repositorio).
