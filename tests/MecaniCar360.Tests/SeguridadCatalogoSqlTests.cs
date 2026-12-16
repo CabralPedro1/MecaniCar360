@@ -833,6 +833,56 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
     }
 
     [SegSqlFact]
+    public async Task Bloqueo_RecuperacionDePasswordConEnlaceValido_LevantaElBloqueoYRotaLaSesion()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var vieja = "Correcta!9aA" + s; var nueva = "NuevaClave!7zQ" + s;
+        var id = await ClienteHabilitado(e, "rc" + s, vieja);
+        var correo = $"rc{s}@example.invalid";
+        var stamp = await e.Escalar<string>($"SELECT SecurityStamp FROM Usuarios WHERE Id={id}");
+
+        // Cinco fallos: la cuenta queda bloqueada y ni la contraseña correcta entra.
+        for (var i = 0; i < 5; i++) Assert.False((await Intentar(e, "rc" + s, "mala" + i)).Exitoso);
+        Assert.NotNull(await e.Escalar<string>($"SELECT CONVERT(varchar(40),BloqueadoHastaUtc) FROM IntentosAcceso WHERE UsuarioId={id}"));
+        Assert.False((await Intentar(e, "rc" + s, vieja)).Exitoso);
+
+        // Recuperación pública (respuesta neutra) estando bloqueada: el enlace va sólo al correo de la cuenta.
+        e.Correo.Destinos.Clear();
+        await e.Usar(0, async sp => { await sp.GetRequiredService<SeguridadClienteService>().SolicitarRecuperacionAsync(correo); return true; });
+        Assert.Equal(new[] { correo }, e.Correo.Destinos.ToArray());
+        var token = TokenDeCorreo(e.Correo.Cuerpo); Assert.Equal(43, token.Length);
+        Assert.True(await e.Usar(0, sp => sp.GetRequiredService<SeguridadClienteService>().ValidarEnlaceAsync(token)));
+        Assert.DoesNotContain(token, await e.Escalar<string>($"SELECT TokenHash FROM EnlacesPasswordCliente WHERE UsuarioId={id}"));
+
+        // Un token inválido no levanta nada.
+        var falso = new string('A', 43);
+        Assert.False((await e.Usar(0, sp => sp.GetRequiredService<SeguridadClienteService>().RestablecerAsync(
+            new() { Token = falso, Password = nueva, ConfirmarPassword = nueva }))).Exitoso);
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM IntentosAcceso WHERE UsuarioId={id}"));
+
+        Task<ServiceResult> Restablecer(string clave) => e.Usar(0, sp => sp.GetRequiredService<SeguridadClienteService>().RestablecerAsync(
+            new() { Token = token, Password = clave, ConfirmarPassword = clave }));
+        var r = await Restablecer(nueva);
+        Assert.True(r.Exitoso, r.Mensaje);
+
+        // Contador y bloqueo restablecidos, con constancia; el SecurityStamp rota (se cierran las sesiones previas).
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM IntentosAcceso WHERE UsuarioId={id}"));
+        Assert.NotEqual(stamp, await e.Escalar<string>($"SELECT SecurityStamp FROM Usuarios WHERE Id={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='PASSWORD_CLIENTE_RESTABLECIDA' AND EntidadId={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CUENTA_DESBLOQUEADA' AND EntidadId={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CUENTA_BLOQUEADA' AND EntidadId={id}"));
+
+        // Nueva contraseña entra; la anterior se rechaza; el enlace no se reutiliza ni como validación.
+        Assert.True((await Intentar(e, "rc" + s, nueva)).Exitoso);
+        Assert.False((await Intentar(e, "rc" + s, vieja)).Exitoso);
+        Assert.False((await Restablecer("OtraClave!5kP" + s)).Exitoso);
+        Assert.False(await e.Usar(0, sp => sp.GetRequiredService<SeguridadClienteService>().ValidarEnlaceAsync(token)));
+        Assert.True((await Intentar(e, "rc" + s, nueva)).Exitoso);   // la reutilización fallida no cambió la clave
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
     public async Task CambioEmailCliente_VencimientoCambioDeEstadoYCorreoTomadoInvalidanLaSolicitud()
     {
         await using var e = Entorno.Crear();
