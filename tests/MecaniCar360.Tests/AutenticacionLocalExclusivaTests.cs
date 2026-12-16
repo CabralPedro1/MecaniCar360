@@ -90,7 +90,7 @@ public class AutenticacionLocalExclusivaTests
         Assert.NotNull(db.Model.FindEntityType(typeof(MecaniCar360.Models.InvitacionCliente)));
         Assert.NotNull(db.Model.FindEntityType(typeof(MecaniCar360.Models.EnlacePasswordCliente)));
         Assert.NotNull(db.Model.FindEntityType(typeof(MecaniCar360.Models.Usuario))!.FindProperty("PasswordHash"));
-        Assert.Equal(19, MecaniCar360.Data.Integridad.RegistroEntidadesProtegidas.Todas.Count);
+        Assert.Equal(20, MecaniCar360.Data.Integridad.RegistroEntidadesProtegidas.Todas.Count);
         Assert.False(db.Database.HasPendingModelChanges());
         Assert.Equal(System.Data.ConnectionState.Closed, db.Database.GetDbConnection().State);
     }

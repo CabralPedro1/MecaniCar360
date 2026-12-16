@@ -79,13 +79,19 @@ public sealed class IntegridadService(MecaniCarContext db)
     public Task TransicionarPermisosAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default) =>
         TransicionarEtapaAsync(2, archivoBackupServidor, confirmarTransicion, confirmarVentanaSinEscrituras, ct);
 
+    // Transición de las excepciones individuales de permisos (PersonaPatentes). La tabla nace vacía: la transición exige que
+    // siga vacía y sólo agrega su línea base; no modifica verificadores existentes.
+    public Task TransicionarExcepcionesAsync(string archivoBackupServidor, bool confirmarTransicion, bool confirmarVentanaSinEscrituras, CancellationToken ct = default) =>
+        TransicionarEtapaAsync(3, archivoBackupServidor, confirmarTransicion, confirmarVentanaSinEscrituras, ct);
+
     // Etapas históricas en el orden en que se introdujeron: la definición PREVIA de las tablas que cambiaron de campos y
     // las tablas que nacieron en esa etapa (sin línea base en una instalación anterior).
     private static readonly (string Nombre, IReadOnlyList<EntidadProtegida> Previa, IReadOnlyList<string> Nuevas)[] Etapas =
     {
         ("compras", RegistroEntidadesProtegidas.TransicionCompras.DefinicionPrevia, RegistroEntidadesProtegidas.TransicionCompras.TablasNuevas),
         ("auditoria", RegistroEntidadesProtegidas.TransicionAuditoria.DefinicionPrevia, RegistroEntidadesProtegidas.TransicionAuditoria.TablasNuevas),
-        ("permisos", Array.Empty<EntidadProtegida>(), RegistroEntidadesProtegidas.TransicionPermisos.TablasNuevas)
+        ("permisos", Array.Empty<EntidadProtegida>(), RegistroEntidadesProtegidas.TransicionPermisos.TablasNuevas),
+        ("excepciones", Array.Empty<EntidadProtegida>(), RegistroEntidadesProtegidas.TransicionExcepciones.TablasNuevas)
     };
 
     /// <summary>
@@ -131,6 +137,12 @@ SELECT (SELECT COUNT_BIG(*) FROM dbo.SesionesAuditoria) +
        (SELECT COUNT_BIG(*) FROM dbo.Auditorias WHERE FechaUtc IS NOT NULL OR Resultado IS NOT NULL OR SesionAuditoriaId IS NOT NULL)"))
                 if (Convert.ToInt64(await guard.ExecuteScalarAsync(ct)) != 0)
                     throw new InvalidOperationException("Transición rechazada: existen metadatos de auditoria nuevos o una transición previa. No se sobrescriben.");
+
+        // Una fila de excepciones sin linea base fue escrita fuera del coordinador: no se legitima.
+        if (etapa == 3)
+            await using (var guard = AlmacenIntegridad.Comando(db, "SELECT COUNT_BIG(*) FROM dbo.PersonaPatentes"))
+                if (Convert.ToInt64(await guard.ExecuteScalarAsync(ct)) != 0)
+                    throw new InvalidOperationException("Transicion rechazada: PersonaPatentes contiene filas sin linea base. No se legitiman.");
 
         // 1. Toda la historia debe verificar INTACTA con la definicion con la que se calculo. No se tolera ningun error de
         //    integridad: las tablas sin linea base legitima ya estan excluidas de esta verificacion (y se comprobo que no tienen DVV).

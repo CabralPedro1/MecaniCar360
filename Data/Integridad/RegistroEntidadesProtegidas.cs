@@ -27,7 +27,8 @@ public static class RegistroEntidadesProtegidas
         E<OrdenCompra>("OrdenesCompra", "Id", "Id,Numero,TipoDocumento,Estado,Fecha,ProveedorId,RegistradaPorUsuarioId,Total,Observaciones,FechaConfirmacion"),
         E<OrdenCompraItem>("OrdenCompraItems", "Id", "Id,OrdenCompraId,RepuestoId,Cantidad,PrecioCompra,PrecioVenta"),
         E<Auditoria>("Auditorias", "Id", "Id,UsuarioId,Accion,Entidad,EntidadId,Descripcion,Fecha,FechaUtc,Resultado,SesionAuditoriaId"),
-        E<SesionAuditoria>("SesionesAuditoria", "Id", "Id,UsuarioId,RolesInicio,InicioUtc,CierreUtc,MotivoCierre")
+        E<SesionAuditoria>("SesionesAuditoria", "Id", "Id,UsuarioId,RolesInicio,InicioUtc,CierreUtc,MotivoCierre"),
+        E<PersonaPatente>("PersonaPatentes", "PersonaId,PatenteId", "PersonaId,PatenteId,Efecto,Motivo,FechaUtc,OtorgadoPorUsuarioId")
     });
     private static EntidadProtegida E<T>(string tabla, string claves, string campos) => new(typeof(T), tabla, claves.Split(','), campos.Split(','));
 
@@ -67,6 +68,15 @@ public static class RegistroEntidadesProtegidas
     {
         public static readonly IReadOnlyList<string> TablasNuevas =
             Array.AsReadOnly(new[] { "FamiliaPatentes", "Familias", "Patentes", "RolFamilias" });
+    }
+
+    /// <summary>
+    /// Transicion de las excepciones individuales de permisos: agrega una tabla sin linea base en instalaciones previas
+    /// (nace vacia: la transicion exige que siga vacia, no legitima filas escritas fuera del coordinador).
+    /// </summary>
+    public static class TransicionExcepciones
+    {
+        public static readonly IReadOnlyList<string> TablasNuevas = Array.AsReadOnly(new[] { "PersonaPatentes" });
     }
     public static void Configurar(ModelBuilder model)
     {
