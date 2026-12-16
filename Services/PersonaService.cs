@@ -505,7 +505,9 @@ namespace MecaniCar360.Services
             }
 
             persona.Activo = false;
-
+            // Una persona desactivada no conserva concesiones individuales (las denegaciones permanecen).
+            await DepuradorExcepciones.DepurarAsync(_context, _auditoria, id, usuarioSolicitanteId,
+                DepuradorExcepciones.Modo.TodasLasConcesiones, Array.Empty<string>(), "Persona desactivada.");
             _auditoria.RegistrarOperacion("PERSONA_DESACTIVADA", "Persona", persona.Id, usuarioSolicitanteId);
             await _context.SaveChangesAsync();
             await transaction.CommitAsync();
@@ -613,6 +615,14 @@ namespace MecaniCar360.Services
                     // Revocación: rotar el stamp cierra las sesiones abiertas de la cuenta afectada.
                     var cuenta = await _context.Usuarios.SingleOrDefaultAsync(u => u.PersonaId == personaId);
                     if (cuenta != null) cuenta.SecurityStamp = Guid.NewGuid().ToString("N");
+                    // Las concesiones que dejan de ser compatibles con los roles restantes se revocan (no se reactivan nunca);
+                    // las denegaciones se conservan.
+                    var restantes = (await _context.PersonaRoles.AsNoTracking()
+                        .Where(pr => pr.PersonaId == personaId && pr.RolId != rolId && pr.FechaBaja == null && pr.Rol.Activo)
+                        .Select(pr => new { pr.Rol.Nombre, pr.Rol.EsRolCliente }).ToListAsync())
+                        .Where(r => PoliticaPermisosIndividuales.EsRolOperativo(r.Nombre, r.EsRolCliente)).Select(r => r.Nombre).ToList();
+                    await DepuradorExcepciones.DepurarAsync(_context, _auditoria, personaId, actorId,
+                        DepuradorExcepciones.Modo.ConcesionesIncompatibles, restantes, $"Rol #{rolId} retirado.");
                 }
                 else
                 {
@@ -624,6 +634,10 @@ namespace MecaniCar360.Services
                     relacion.FechaBaja = null;
                     relacion.FechaAlta = DateTime.Now;
                     relacion.OtorgadoPorUsuarioId = actorId;
+                    // ADMIN posee todo: las excepciones individuales previas dejan de tener sentido y se eliminan.
+                    if (rol.Nombre == RolesSistema.ADMIN)
+                        await DepuradorExcepciones.DepurarAsync(_context, _auditoria, personaId, actorId,
+                            DepuradorExcepciones.Modo.TodasLasExcepciones, Array.Empty<string>(), "Rol ADMIN asignado.");
                 }
                 _auditoria.RegistrarOperacion(quitar ? "ROL_QUITADO" : "ROL_ASIGNADO", "Persona", personaId, actorId, $"Rol #{rolId}.");
                 await _context.SaveChangesAsync();

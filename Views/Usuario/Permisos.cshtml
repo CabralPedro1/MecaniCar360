@@ -1,14 +1,22 @@
 @model MecaniCar360.Services.ConsultaPermisosViewModel
+@using System.Security.Claims
+@inject MecaniCar360.Services.PermisosVista PermisosInd
 @{ ViewData["Title"] = "Roles y permisos"; }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Roles, familias y permisos efectivos</h1></header>
-<p>Consulta de solo lectura. La estructura (roles, familias, patentes) es fija; un usuario obtiene los permisos de las patentes de las familias de sus roles vigentes (ADMIN, además, tiene acceso total acotado a sus reglas de negocio).</p>
+<p>Consulta de solo lectura. La estructura (roles, familias, patentes) es fija; un usuario obtiene los permisos de las patentes de las familias de sus roles vigentes (ADMIN, además, tiene acceso total acotado a sus reglas de negocio). Los permisos efectivos de una persona incluyen sus excepciones individuales (concesiones y denegaciones), que se administran en «Permisos individuales».</p>
 @if (Model.Persona is { } p)
 {
 <section aria-labelledby="persona"><h2 id="persona" class="h4">@p.Nombre</h2>
 <dl class="mc-facts"><dt>Usuario</dt><dd>@(p.Usuario ?? "Sin cuenta")</dd><dt>Cuenta</dt><dd>@(p.CuentaActiva ? "Activa" : "Inactiva o inexistente")</dd>
 <dt>Roles vigentes</dt><dd>@(p.Roles.Count == 0 ? "Ninguno" : string.Join(", ", p.Roles))</dd>
-<dt>Permisos efectivos (@p.Patentes.Count)</dt><dd class="text-break">@(p.Patentes.Count == 0 ? "Ninguno" : string.Join(", ", p.Patentes))</dd></dl></section>
+<dt>Permisos efectivos (@p.Patentes.Count)</dt><dd class="text-break">@(p.Patentes.Count == 0 ? "Ninguno" : string.Join(", ", p.Patentes))</dd></dl>
+@if (User.FindFirstValue(ClaimTypes.NameIdentifier) is string uidInd && int.TryParse(uidInd, out var actorPermInd) &&
+    await PermisosInd.EsAdministradorAsync(actorPermInd) && await PermisosInd.TienePermisoAsync(actorPermInd, "USUARIO_PERMISOS_ADMINISTRAR"))
+{
+    <a asp-controller="PermisosIndividuales" asp-action="Index" asp-route-id="@p.PersonaId" class="btn btn-outline-primary">Permisos individuales</a>
+}
+</section>
 }
 <h2 class="h4">Roles del sistema</h2>
 <div class="table-responsive" role="region" aria-label="Roles, familias y patentes" tabindex="0"><table class="table mc-table">

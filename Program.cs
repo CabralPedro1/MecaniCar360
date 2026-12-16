@@ -280,6 +280,8 @@ builder.Services.AddScoped<AltaPersonalService>();
             builder.Services.AddScoped<
                 PermisoService>();
 
+            builder.Services.AddScoped<PermisosIndividualesService>();
+
             builder.Services.AddScoped<
                 ConsultaPermisosService>();
 

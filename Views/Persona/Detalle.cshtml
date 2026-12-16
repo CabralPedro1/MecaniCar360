@@ -179,6 +179,10 @@
 
         </a>
 
+        @if (await Permisos.EsAdministradorAsync(usuarioId) && await Permisos.TienePermisoAsync(usuarioId, "USUARIO_PERMISOS_ADMINISTRAR"))
+        {
+        <a asp-controller="PermisosIndividuales" asp-action="Index" asp-route-id="@Model.Id" class="btn btn-outline-primary">Permisos individuales</a>
+        }
         @if (await Personas.PuedeConsultarRolesInternosAsync(Model.Id, usuarioId))
         {
         <a asp-action="AdministrarRoles"

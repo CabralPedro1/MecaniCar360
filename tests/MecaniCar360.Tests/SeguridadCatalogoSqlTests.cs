@@ -126,7 +126,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
                 .AddDbContext<MecaniCarContext>(b => b.UseSqlServer(cs.ConnectionString).AddInterceptors(e.Contador))
                 .AddSingleton<IConfiguration>(config).AddSingleton<EmailService>(e.Correo)
                 .AddScoped<PermisoService>().AddScoped<AuditoriaService>().AddScoped<UsuarioService>()
-                .AddScoped<PersonaService>().AddScoped<AltaPersonalService>().AddScoped<ConsultaPermisosService>()
+                .AddScoped<PersonaService>().AddScoped<AltaPersonalService>().AddScoped<ConsultaPermisosService>().AddScoped<PermisosIndividualesService>()
                 .BuildServiceProvider();
             return e;
         }
@@ -262,10 +262,10 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         await using var e = Entorno.Crear();
         Assert.Equal(5, await e.Escalar<int>("SELECT COUNT(*) FROM Roles"));
         Assert.Equal(36, await e.Escalar<int>("SELECT COUNT(*) FROM Familias"));
-        Assert.Equal(80, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
+        Assert.Equal(85, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
         Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Patentes WHERE Nombre IN ({string.Join(",", Retiradas.Select(r => "'" + r + "'"))})"));
         Assert.Equal(0, await e.Escalar<int>("SELECT COUNT(*) FROM Familias WHERE Nombre IN ('ALERTAS','ENTREGA')"));
-        output.WriteLine($"Catálogo: roles=5 familias=36 patentes=80 familiaPatentes={await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes")} rolFamilias={await e.Escalar<int>("SELECT COUNT(*) FROM RolFamilias")}");
+        output.WriteLine($"Catálogo: roles=5 familias=36 patentes=85 familiaPatentes={await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes")} rolFamilias={await e.Escalar<int>("SELECT COUNT(*) FROM RolFamilias")}");
         foreach (var (tabla, indice) in new[] { ("Roles", "IX_Roles_Nombre"), ("Familias", "IX_Familias_Nombre"), ("Patentes", "IX_Patentes_Nombre") })
             Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM sys.indexes WHERE name='{indice}' AND is_unique=1 AND object_id=OBJECT_ID('{tabla}')"));
         // Duplicado por mayúsculas/minúsculas rechazado por la base (la colación del esquema es insensible).
@@ -373,15 +373,15 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         await using (var db = e.NuevoContexto())
         {
             var servicio = new PermisoService(db);
-            Assert.True(await servicio.TienePermisoAsync(usuario, "STOCK_MOVIMIENTO"));
+            Assert.True(await servicio.TienePermisoAsync(usuario, "STOCK_MOVIMIENTO_VER"));
             var pr = await db.PersonaRoles.Include(x => x.Persona).ThenInclude(p => p.Usuario)
                 .SingleAsync(x => x.Persona.Usuario!.Id == usuario);
             pr.FechaBaja = DateTime.Now;
             await db.SaveChangesAsync();   // el guardado invalida la memoria de esta instancia
-            Assert.False(await servicio.TienePermisoAsync(usuario, "STOCK_MOVIMIENTO"));
+            Assert.False(await servicio.TienePermisoAsync(usuario, "STOCK_MOVIMIENTO_VER"));
         }
         await using (var db = e.NuevoContexto())
-            Assert.False(await new PermisoService(db).TienePermisoAsync(usuario, "STOCK_MOVIMIENTO"));
+            Assert.False(await new PermisoService(db).TienePermisoAsync(usuario, "STOCK_MOVIMIENTO_VER"));
         Assert.Empty(await e.ErroresIntegridad());
     }
 
@@ -441,7 +441,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
             output.WriteLine($"{rol}: {antes[rol].Count} -> {despues.Count} permisos; retiradas efectivas: {string.Join(",", antes[rol].Intersect(Retiradas))}");
         }
         Assert.Equal(36, await e.Escalar<int>("SELECT COUNT(*) FROM Familias"));
-        Assert.Equal(80, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
+        Assert.Equal(85, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
         Assert.Equal(0, await e.Escalar<int>("SELECT COUNT(*) FROM Familias WHERE Nombre IN ('ALERTAS','ENTREGA')"));
         Assert.Empty(await e.ErroresIntegridad());
         await using (var db = e.NuevoContexto()) Assert.Empty(InicializadorBD.DiagnosticarCatalogo(db));
@@ -458,7 +458,8 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         // Estado equivalente a una base migrada: línea base de las 15 previas y las 4 nuevas sin verificadores.
         async Task LlevarAEstadoPrevio()
         {
-            await e.Sql("DELETE DigitosVerificadoresVerticales WHERE NombreEntidad IN ('Familias','Patentes','RolFamilias','FamiliaPatentes')");
+            // La etapa de excepciones individuales (posterior) tampoco puede tener línea base: se vuelve a establecer al final.
+            await e.Sql("DELETE PersonaPatentes; DELETE DigitosVerificadoresVerticales WHERE NombreEntidad IN ('Familias','Patentes','RolFamilias','FamiliaPatentes','PersonaPatentes')");
             await e.Sql("UPDATE Familias SET DVH=NULL; UPDATE Patentes SET DVH=NULL; UPDATE RolFamilias SET DVH=NULL; UPDATE FamiliaPatentes SET DVH=NULL;");
         }
         await LlevarAEstadoPrevio();
@@ -478,12 +479,20 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
 
         await using (var db = e.NuevoContexto())
             await new IntegridadService(db).TransicionarPermisosAsync(backup, true, true);
-        Assert.Empty(await e.ErroresIntegridad());
+        Assert.Equal(new[] { "PersonaPatentes:DVV_FALTANTE" }, await e.ErroresIntegridad());   // sólo falta la etapa siguiente
 
         // No se repite ni se sobrescribe.
         await using (var db = e.NuevoContexto())
             await Assert.ThrowsAsync<InvalidOperationException>(() => new IntegridadService(db).TransicionarPermisosAsync(backup, true, true));
+        Assert.Contains("PersonaPatentes:DVV_FALTANTE", await e.ErroresIntegridad());   // la etapa siguiente aún no tiene línea base
+
+        // Etapa de excepciones individuales: se establece sobre la tabla vacía y no se repite.
+        await using (var db = e.NuevoContexto())
+            await new IntegridadService(db).TransicionarExcepcionesAsync(backup, true, true);
         Assert.Empty(await e.ErroresIntegridad());
+        await using (var db = e.NuevoContexto())
+            await Assert.ThrowsAsync<InvalidOperationException>(() => new IntegridadService(db).TransicionarExcepcionesAsync(backup, true, true));
+        Assert.Equal(20, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
     }
 
     [SegSqlFact]
@@ -618,7 +627,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
             SELECT p.Nombre AS Value FROM Patentes p WHERE p.Activo=1 AND p.Id NOT IN
               (SELECT fp.PatenteId FROM r JOIN FamiliaPatentes fp ON fp.FamiliaId=r.Id)").ToListAsync();
         var esperadas = new[] { "AUDITORIA_VER", "DASHBOARD_VER", "GARANTIA_ANULAR", "NEGOCIO_CONFIGURAR",
-            "ORDEN_ASIGNAR_MECANICO", "REPORTES_VER", "ROL_CREAR", "ROL_DESACTIVAR", "ROL_MODIFICAR", "ROL_VER", "SEGURIDAD_ADMINISTRAR" };
+            "ORDEN_ASIGNAR_MECANICO", "REPORTES_VER", "ROL_CREAR", "ROL_DESACTIVAR", "ROL_MODIFICAR", "ROL_VER", "SEGURIDAD_ADMINISTRAR", "USUARIO_PERMISOS_ADMINISTRAR" };
         output.WriteLine("Sólo ADMIN: " + string.Join(", ", soloAdmin.OrderBy(x => x)));
         Assert.Equal(esperadas.OrderBy(x => x), soloAdmin.OrderBy(x => x));
 
@@ -709,7 +718,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         var q = await e.Usar(admin, sp => sp.GetRequiredService<ConsultaPermisosService>().ConsultarAsync(admin, personaMec));
         Assert.True(q.Exitoso);
         Assert.Equal(5, q.Data!.Roles.Count);
-        Assert.Equal(80, q.Data.Roles.Single(x => x.Rol == "ADMIN").Patentes.Count);
+        Assert.Equal(85, q.Data.Roles.Single(x => x.Rol == "ADMIN").Patentes.Count);
         Assert.Equal(28, q.Data.Roles.Single(x => x.Rol == "CAJA").Patentes.Count);
         Assert.False((await e.Usar(caja, sp => sp.GetRequiredService<ConsultaPermisosService>().ConsultarAsync(caja, null))).Exitoso);
     }
@@ -1050,7 +1059,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
 
         Assert.Equal(1, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes WHERE Nombre='ORDEN_CERRAR'"));
         Assert.Equal(0, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes WHERE Nombre='TURNO_CONFIRMAR'"));
-        Assert.Equal(80, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
+        Assert.Equal(85, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
         await using (var db = e.NuevoContexto())
         {
             var permisos = new PermisoService(db);
@@ -1406,28 +1415,57 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         await e.Sql($"BACKUP DATABASE [{baseDatos}] TO DISK=N'{backup}' WITH CHECKSUM, INIT, FORMAT");
         const string anterior = "20261215022703_CierreOrdenYMaterialRecuperable";
         const string actual = "20261215195312_SeguridadCatalogoIntegridad";
+        const string ultima = "20261216001840_PermisosIndividualesPersona";
         async Task Migrar(string destino) { await using var db = e.NuevoContexto(); await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db).MigrateAsync(destino); }
         async Task<bool> TieneDvh() => await e.Escalar<int>("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID('dbo.Familias') AND name='DVH'") == 1;
+        async Task<bool> ExisteTablaExcepciones() => await e.Escalar<int>("SELECT COUNT(*) FROM sys.tables WHERE name='PersonaPatentes'") == 1;
         Assert.True(await TieneDvh());
-        Assert.Equal(19, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
+        Assert.Equal(20, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
 
-        // 1) Con la línea base de las cuatro tablas, la reversión se rechaza SIN modificar el esquema.
+        // 0) Con la línea base de PersonaPatentes la reversión de la última migración se rechaza sin tocar el esquema (51002).
+        var ex0 = await Assert.ThrowsAnyAsync<Exception>(() => Migrar(actual));
+        Assert.Contains("51002", ex0.ToString());
+        Assert.True(await ExisteTablaExcepciones());
+        Assert.Empty(await e.ErroresIntegridad());
+
+        // 1) Sin línea base pero CON excepciones registradas, tampoco se descartan (51003).
+        await e.Sql("DELETE DigitosVerificadoresVerticales WHERE NombreEntidad='PersonaPatentes'");
+        if (await e.Escalar<int>("SELECT COUNT(*) FROM PersonaPatentes") > 0)
+        {
+            var ex1 = await Assert.ThrowsAnyAsync<Exception>(() => Migrar(actual));
+            Assert.Contains("51003", ex1.ToString());
+            Assert.True(await ExisteTablaExcepciones());
+            await e.Sql("DELETE PersonaPatentes");   // base descartable: se vacía para continuar el recorrido
+        }
+
+        // 2) Vacía y sin línea base: se revierte y se reaplica; la etapa de excepciones se establece de nuevo.
+        await Migrar(actual);
+        Assert.False(await ExisteTablaExcepciones());
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId='{ultima}'"));
+        await Migrar(ultima);
+        Assert.True(await ExisteTablaExcepciones());
+        await using (var db = e.NuevoContexto()) { await new IntegridadService(db).TransicionarExcepcionesAsync(backup, true, true); }
+        Assert.Empty(await e.ErroresIntegridad());
+        Assert.Equal(20, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
+
+        // 3) Más atrás: con la línea base de las cuatro tablas de permisos, la reversión se rechaza (51001) tras revertir sólo la última.
+        await e.Sql("DELETE DigitosVerificadoresVerticales WHERE NombreEntidad='PersonaPatentes'");
         var ex = await Assert.ThrowsAnyAsync<Exception>(() => Migrar(anterior));
         Assert.Contains("51001", ex.ToString());
         Assert.True(await TieneDvh());
         Assert.Contains(actual, await e.Escalar<string>($"SELECT MigrationId FROM __EFMigrationsHistory WHERE MigrationId='{actual}'") ?? "");
-        Assert.Empty(await e.ErroresIntegridad());
 
-        // 2) Antes de la transición (sin DVV de las cuatro tablas) se puede revertir; luego se reaplica y se transiciona.
+        // 4) Antes de la transición de las cuatro tablas (sin DVV) se puede revertir; luego se reaplica y se transiciona toda la cadena.
         await e.Sql("DELETE DigitosVerificadoresVerticales WHERE NombreEntidad IN ('Familias','Patentes','RolFamilias','FamiliaPatentes')");
         await Migrar(anterior);
         Assert.False(await TieneDvh());
-        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId='{actual}'"));
-        await Migrar(actual);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId IN ('{actual}','{ultima}')"));
+        await Migrar(ultima);
         Assert.True(await TieneDvh());
-        await using (var db = e.NuevoContexto()) { try { await new IntegridadService(db).TransicionarPermisosAsync(backup, true, true); } catch (IntegridadException exI) { Assert.Fail(string.Join(";", exI.Errores.Take(8).Select(x => x.Entidad + ":" + x.Tipo)) + " @ " + (exI.StackTrace ?? "").Split((char)10).FirstOrDefault()); } }
+        await using (var db = e.NuevoContexto()) { try { await new IntegridadService(db).TransicionarPermisosAsync(backup, true, true); } catch (IntegridadException exI) { Assert.Fail(string.Join(";", exI.Errores.Take(8).Select(x => x.Entidad + ":" + x.Tipo))); } }
+        await using (var db = e.NuevoContexto()) { await new IntegridadService(db).TransicionarExcepcionesAsync(backup, true, true); }
         Assert.Empty(await e.ErroresIntegridad());
-        Assert.Equal(19, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
+        Assert.Equal(20, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
     }
 
     [SegSqlFact]

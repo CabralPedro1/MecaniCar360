@@ -1,4 +1,6 @@
 ﻿@model MecaniCar360.ViewModels.AdministrarRolesViewModel
+@using System.Security.Claims
+@inject MecaniCar360.Services.PermisosVista PermisosInd
 @{
     ViewData["Title"] = "Administrar roles internos";
 }
@@ -54,6 +56,11 @@ else
         </select>
         <button type="submit" class="btn btn-primary">Asignar rol</button>
     </form>
+}
+@if (User.FindFirstValue(ClaimTypes.NameIdentifier) is string uidInd && int.TryParse(uidInd, out var actorPermInd) &&
+    await PermisosInd.EsAdministradorAsync(actorPermInd) && await PermisosInd.TienePermisoAsync(actorPermInd, "USUARIO_PERMISOS_ADMINISTRAR"))
+{
+    <a asp-controller="PermisosIndividuales" asp-action="Index" asp-route-id="@Model.PersonaId" class="btn btn-outline-primary">Permisos individuales</a>
 }
 <a asp-controller="Usuario" asp-action="PersonaCuenta" asp-route-id="@Model.PersonaId" class="btn btn-secondary">Volver a persona y cuenta</a>
 </div>
