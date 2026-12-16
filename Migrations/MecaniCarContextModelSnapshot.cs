@@ -987,6 +987,28 @@ namespace MecaniCar360.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.IntentoAcceso", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("BloqueadoHastaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Fallidos")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UltimoFalloUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("IntentosAcceso", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IntentosAcceso_Fallidos", "[Fallidos] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.InvitacionCliente", b =>
                 {
                     b.Property<int>("Id")
@@ -2753,6 +2775,17 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Turno");
 
                     b.Navigation("Vehiculo");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.IntentoAcceso", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.InvitacionCliente", b =>

@@ -271,6 +271,8 @@ builder.Services.AddScoped<AltaPersonalService>();
             builder.Services.AddScoped<
                 PersonaService>();
 
+            builder.Services.AddSingleton(BloqueoCuentaOpciones.Leer(builder.Configuration, builder.Environment));
+            builder.Services.AddScoped<BloqueoCuentaService>();
             builder.Services.AddScoped<
                 AccountService>();
 

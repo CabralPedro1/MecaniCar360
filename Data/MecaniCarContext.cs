@@ -169,6 +169,7 @@ namespace MecaniCar360.Data
 
         public DbSet<Auditoria> Auditorias { get; set; }
         public DbSet<SesionAuditoria> SesionesAuditoria { get; set; }
+        public DbSet<IntentoAcceso> IntentosAcceso { get; set; }
         public DbSet<Notificacion> Notificaciones { get; set; }
 
         // =============================
@@ -1043,6 +1044,13 @@ namespace MecaniCar360.Data
             });
 
             modelBuilder.Entity<Auditoria>().HasIndex(a => a.Fecha);
+            modelBuilder.Entity<IntentoAcceso>(e =>
+            {
+                e.HasKey(i => i.UsuarioId);
+                e.Property(i => i.UsuarioId).ValueGeneratedNever();
+                e.HasOne(i => i.Usuario).WithMany().HasForeignKey(i => i.UsuarioId).OnDelete(DeleteBehavior.Cascade);
+                e.ToTable("IntentosAcceso", t => t.HasCheckConstraint("CK_IntentosAcceso_Fallidos", "[Fallidos] >= 0"));
+            });
             modelBuilder.Entity<SesionAuditoria>(e =>
             {
                 e.HasKey(s => s.Id);

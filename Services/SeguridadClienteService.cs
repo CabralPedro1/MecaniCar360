@@ -234,6 +234,14 @@ public sealed class SeguridadClienteService(MecaniCarContext db, IdentidadClient
             u.SecurityStamp = Guid.NewGuid().ToString("N");
             enlace.FechaConsumida = DateTime.UtcNow;
             auditoria.RegistrarPasswordCliente(u.Id, agregada);
+            // SEG-04: la titularidad quedó probada por el enlace del correo; se levanta el bloqueo temporal.
+            var intentos = await db.IntentosAcceso.SingleOrDefaultAsync(i => i.UsuarioId == u.Id);
+            if (intentos != null)
+            {
+                if (intentos.BloqueadoHastaUtc > DateTime.UtcNow)
+                    AuditoriaService.RegistrarEventoCuenta(db, "CUENTA_DESBLOQUEADA", u.Id, "Bloqueo levantado por restablecimiento de contraseña con enlace verificado.");
+                db.IntentosAcceso.Remove(intentos);
+            }
             await db.SaveChangesAsync(); await tx.CommitAsync(); confirmado = true;
             return ServiceResult.Ok("Contraseña establecida. Inicie sesión nuevamente.");
         }

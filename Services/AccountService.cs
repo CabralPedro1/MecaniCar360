@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Data;
+﻿﻿using MecaniCar360.Data;
 using MecaniCar360.Helpers;
 using MecaniCar360.Models;
 using MecaniCar360.Models.Enums;
@@ -18,11 +18,13 @@ namespace MecaniCar360.Services
 
         private readonly MecaniCarContext _context;
         private readonly AuditoriaService _auditoria;
+        private readonly BloqueoCuentaService _bloqueo;
 
-        public AccountService(MecaniCarContext context, AuditoriaService auditoria)
+        public AccountService(MecaniCarContext context, AuditoriaService auditoria, BloqueoCuentaService bloqueo)
         {
             _context = context;
             _auditoria = auditoria;
+            _bloqueo = bloqueo;
         }
 
         // =====================================
@@ -43,11 +45,23 @@ namespace MecaniCar360.Services
                 return resultado;
             }
 
-            if (!VerificarPassword(password, usuario.PasswordHash))
+            // SEG-04: cuenta bloqueada temporalmente. Respuesta idéntica a una credencial incorrecta (sin enumeración) y
+            // sin evaluar la contraseña: el bloqueo no se extiende ni la contraseña correcta lo salta.
+            if (await _bloqueo.EstaBloqueadoAsync(usuario.Id))
             {
+                _ = BCrypt.Net.BCrypt.Verify(password, DummyPasswordHash);
                 resultado.Mensaje = "Usuario o contraseña incorrectos.";
                 return resultado;
             }
+
+            if (!VerificarPassword(password, usuario.PasswordHash))
+            {
+                await _bloqueo.RegistrarFalloAsync(usuario.Id);
+                resultado.Mensaje = "Usuario o contraseña incorrectos.";
+                return resultado;
+            }
+
+            await _bloqueo.RestablecerAsync(usuario.Id);
 
             var roles = usuario.Persona.Roles
                 .Where(pr =>

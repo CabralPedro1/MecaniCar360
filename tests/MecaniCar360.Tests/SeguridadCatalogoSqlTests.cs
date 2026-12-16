@@ -673,6 +673,90 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         Assert.Empty(await e.ErroresIntegridad());
     }
 
+    // ---- SEG-04: bloqueo temporal por intentos fallidos ----
+    private static async Task<LoginResult> Intentar(Entorno e, string usuario, string clave) =>
+        await e.Usar(1, sp => sp.GetRequiredService<AccountService>().LoginAsync(usuario, clave));
+
+    [SegSqlFact]
+    public async Task Bloqueo_CincoFallos_BloqueaSinExtenderseNiEnumerar_YLaClaveCorrectaNoLoSalta()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var id = await e.CrearUsuario("CAJA", "bq" + s, clave: "Correcta!9aA" + s);
+        var stamp = await e.Escalar<string>($"SELECT SecurityStamp FROM Usuarios WHERE Id={id}");
+        for (var i = 1; i <= 4; i++)
+        {
+            var r = await Intentar(e, "bq" + s, "mala" + i);
+            Assert.False(r.Exitoso);
+            Assert.Equal(i, await e.Escalar<int>($"SELECT Fallidos FROM IntentosAcceso WHERE UsuarioId={id}"));
+            Assert.Null(await e.Escalar<string>($"SELECT CONVERT(varchar(40),BloqueadoHastaUtc) FROM IntentosAcceso WHERE UsuarioId={id}"));
+        }
+        var quinto = await Intentar(e, "bq" + s, "mala5");
+        Assert.False(quinto.Exitoso);
+        var hasta = await e.Escalar<DateTime>($"SELECT BloqueadoHastaUtc FROM IntentosAcceso WHERE UsuarioId={id}");
+        Assert.InRange((hasta - DateTime.UtcNow).TotalMinutes, 14, 15.1);
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CUENTA_BLOQUEADA' AND EntidadId={id}"));
+
+        // Bloqueada: la contraseña correcta tampoco entra, el mensaje es idéntico al de una credencial incorrecta o inexistente y no se extiende.
+        var conClave = await Intentar(e, "bq" + s, "Correcta!9aA" + s);
+        var inexistente = await Intentar(e, "noexiste" + s, "x");
+        Assert.False(conClave.Exitoso);
+        Assert.Equal(inexistente.Mensaje, conClave.Mensaje);
+        Assert.Equal(quinto.Mensaje, conClave.Mensaje);
+        await Intentar(e, "bq" + s, "mala6");
+        Assert.Equal(hasta, await e.Escalar<DateTime>($"SELECT BloqueadoHastaUtc FROM IntentosAcceso WHERE UsuarioId={id}"));
+        Assert.Equal(5, await e.Escalar<int>($"SELECT Fallidos FROM IntentosAcceso WHERE UsuarioId={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CUENTA_BLOQUEADA' AND EntidadId={id}"));
+        // Sesiones existentes: el bloqueo no rota el SecurityStamp (no expulsa a quien ya tiene sesión).
+        Assert.Equal(stamp, await e.Escalar<string>($"SELECT SecurityStamp FROM Usuarios WHERE Id={id}"));
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM IntentosAcceso WHERE UsuarioId NOT IN (SELECT Id FROM Usuarios)"));
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task Bloqueo_ExitoReiniciaElContador_YElVencimientoDesbloqueaAutomaticamente()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var id = await e.CrearUsuario("STOCK", "bx" + s, clave: "Correcta!9aA" + s);
+        for (var i = 0; i < 4; i++) await Intentar(e, "bx" + s, "mala");
+        Assert.True((await Intentar(e, "bx" + s, "Correcta!9aA" + s)).Exitoso);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM IntentosAcceso WHERE UsuarioId={id}"));
+        for (var i = 0; i < 4; i++) await Intentar(e, "bx" + s, "mala");
+        Assert.Equal(4, await e.Escalar<int>($"SELECT Fallidos FROM IntentosAcceso WHERE UsuarioId={id}"));   // consecutivos: no 8
+
+        await Intentar(e, "bx" + s, "mala");                                       // quinto: bloquea
+        Assert.False((await Intentar(e, "bx" + s, "Correcta!9aA" + s)).Exitoso);
+        await e.Sql($"UPDATE IntentosAcceso SET BloqueadoHastaUtc = DATEADD(MINUTE,-1,SYSUTCDATETIME()) WHERE UsuarioId={id}");   // vence el plazo
+        Assert.True((await Intentar(e, "bx" + s, "Correcta!9aA" + s)).Exitoso);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM IntentosAcceso WHERE UsuarioId={id}"));
+
+        // Tras vencer, un fallo reinicia el conteo en 1 y deja constancia del desbloqueo.
+        for (var i = 0; i < 5; i++) await Intentar(e, "bx" + s, "mala");
+        await e.Sql($"UPDATE IntentosAcceso SET BloqueadoHastaUtc = DATEADD(MINUTE,-1,SYSUTCDATETIME()) WHERE UsuarioId={id}");
+        await Intentar(e, "bx" + s, "mala");
+        Assert.Equal(1, await e.Escalar<int>($"SELECT Fallidos FROM IntentosAcceso WHERE UsuarioId={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CUENTA_DESBLOQUEADA' AND EntidadId={id}"));
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task Bloqueo_IntentosConcurrentes_UnSoloBloqueo_YNoContabilizaInexistentesNiInactivos()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var id = await e.CrearUsuario("MECANICO", "bc" + s, clave: "Correcta!9aA" + s);
+        await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => Task.Run(() => Intentar(e, "bc" + s, "mala"))));
+        Assert.Equal(5, await e.Escalar<int>($"SELECT Fallidos FROM IntentosAcceso WHERE UsuarioId={id}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Accion='CUENTA_BLOQUEADA' AND EntidadId={id}"));
+
+        var inactivo = await e.CrearUsuario("CAJA", "bi" + s, clave: "Correcta!9aA" + s);
+        await using (var db = e.NuevoContexto()) { (await db.Usuarios.SingleAsync(u => u.Id == inactivo)).Activo = false; await db.SaveChangesAsync(); }   // por EF: conserva DVH/DVV
+        for (var i = 0; i < 6; i++) await Intentar(e, "bi" + s, "mala");
+        await Intentar(e, "fantasma" + s, "mala");
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM IntentosAcceso WHERE UsuarioId={inactivo}"));
+    }
+
     [SegSqlFact]
     public async Task Autorizacion_DeclaradaCoincideConCatalogo_YBypassAdminNoOcultaInconsistencias()
     {
@@ -1684,5 +1768,6 @@ internal static class TallerServiciosPrueba
         .AddScoped<IdentidadClienteService>().AddScoped<ClienteHabilitadoService>().AddScoped<RecepcionAgendaService>().AddScoped<StockService>()
         .AddScoped<NotificacionService>().AddScoped<AgendaService>().AddScoped<VehiculoService>().AddScoped<DominioVehicularService>()
         .AddScoped<TurnoService>().AddScoped<OrdenTrabajoService>().AddScoped<MecaniCar360.Patterns.Observer.OrdenSubject>()
-        .AddScoped<MecaniCar360.Patterns.State.OrdenStateService>().AddScoped<DiagnosticoService>().AddScoped<IngresoVehiculoService>();
+        .AddScoped<MecaniCar360.Patterns.State.OrdenStateService>().AddScoped<DiagnosticoService>().AddScoped<IngresoVehiculoService>()
+        .AddSingleton(BloqueoCuentaOpciones.Predeterminada).AddScoped<BloqueoCuentaService>().AddScoped<AccountService>();
 }

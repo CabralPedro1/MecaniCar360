@@ -53,6 +53,13 @@ namespace MecaniCar360.Services
                 "ADMIN_ENVIO_FALLIDO" or "ADMIN_ACTIVADO")) throw new ArgumentException("Evento no permitido.");
             db.Auditorias.Add(Crear(accion, "Usuario", usuarioId, null, "Activación inicial administrativa."));
         }
+        // Eventos del bloqueo temporal por intentos fallidos (SEG-04): sin actor autenticado, sólo el Id del usuario.
+        internal static void RegistrarEventoCuenta(MecaniCarContext db, string accion, int usuarioId, string descripcion)
+        {
+            if (accion is not ("CUENTA_BLOQUEADA" or "CUENTA_DESBLOQUEADA")) throw new ArgumentException("Evento no permitido.");
+            db.Auditorias.Add(Crear(accion, "Usuario", usuarioId, null, descripcion));
+        }
+
         public Task RegistrarLoginFallidoAsync() => RegistrarSesionAsync("LOGIN_FALLIDO", null);
         public Task RegistrarLogoutAsync() => CerrarSesionAuditadaAsync();
 
