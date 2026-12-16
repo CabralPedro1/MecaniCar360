@@ -183,3 +183,10 @@ Registro de ciclo de vida del autorregistro público (vencimiento, recordatorio,
 
 - Los reintegros de material son movimientos `TipoMovimientoStock.ReintegroOrdenTrabajo` (valor 3, cantidad positiva, con `OrdenTrabajoId` y desglose por lote de origen). Entran en `MovimientosStock`, ya cubierta por DVH/DVV; la restricción `CK_MovimientosStock_TipoDatos` se amplió para admitirlos. No se amplió la cobertura ni se recalculó ninguna línea base.
 - `CierresOrden`, `CierreOrdenItems`, `CierreOrdenMateriales` y la columna `Repuestos.Recuperable` **no** integran DVH/DVV (igual que OrdenesTrabajo y Presupuestos). La integridad de lo facturado y de los movimientos de stock sí se verificó (`IntegridadService.VerificarAsync`) al final de cada escenario SQL en base descartable.
+
+## Excepciones individuales de permisos (`PersonaPatentes`) — etapa 4
+
+- `PersonaPatentes` integra DVH/DVV (20 tablas protegidas). Clave `(PersonaId, PatenteId)`; DVH sobre `PersonaId, PatenteId, Efecto, Motivo, FechaUtc, OtorgadoPorUsuarioId` (el motivo forma parte del dato protegido). Restricciones de base: FK `Restrict` a Persona/Patente/Usuario, `CK_PersonaPatentes_Efecto` (1,2) y `CK_PersonaPatentes_Motivo` (≥10 caracteres con recorte).
+- **Transición** (`transicionar-excepciones`, `IntegridadService.TransicionarExcepcionesAsync`): igual que las demás etapas, exige las dos confirmaciones del operador y backup verificado, **no sobrescribe** una línea base existente y se **rechaza si la tabla ya tiene filas** (no legitima datos previos). Cadena: …→ permisos (4 tablas) → excepciones (1 tabla) = 20 DVV. `Down` de la migración `PermisosIndividualesPersona` se rechaza si existe la línea base DVV (51002) o excepciones registradas (51003).
+- El seed elimina las excepciones de patentes retiradas y las traslada al dividir una patente (nunca deja filas huérfanas); ambas operaciones pasan por el coordinador EF y se auditan.
+- Corrección de documentación: el catálogo `Patente`/`FamiliaPatente` **no** integra DVH/DVV por sí mismo en el seed; las excepciones individuales sí.

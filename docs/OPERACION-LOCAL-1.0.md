@@ -324,3 +324,13 @@ Los PDF se generan con PDFsharp y la fuente Arial de Windows (`GlobalFontSetting
 ### Limpieza del circuito de facturación
 
 `FacturacionCircuitoSqlIntegrationTests` registra las marcas de todos los datos ficticios (incluido el segundo cliente de `MC360_CIRCUITO_PENDIENTES=1`) antes de crearlos y las limpia en el `finally`, también ante una aserción fallida; luego comprueba que no queden personas, cuentas ni invitaciones. `MC360_CIRCUITO_CONSERVAR=1` omite la limpieza para inspección manual en una base descartable.
+
+## Permisos individuales — procedimiento de actualización de una base existente
+
+Sólo sobre bases descartables hasta su validación; **no** aplicar a `MecaniCar360` ni `MecaniCar360_Documentacion` sin autorización específica.
+
+1. Backup verificado y ventana exclusiva (ver `docs/backup-restore.md`).
+2. Aplicar la migración `PermisosIndividualesPersona` (crea `PersonaPatentes`, vacía y sin línea base).
+3. Iniciar la aplicación sin `Arranque:ModoAceptacion`: el seed divide `STOCK_MOVIMIENTO` y `STOCK_MODIFICAR`, crea `USUARIO_PERMISOS_ADMINISTRAR` y verifica que cada rol conserve sus operaciones (si no, revierte).
+4. Transición DVH/DVV de la etapa de excepciones: `transicionar-excepciones` de `tools/Integridad` (tabla vacía; confirmaciones explícitas).
+5. `verificar`: sin errores. El catálogo queda en 85 patentes, 36 familias, 86 asociaciones familia-patente y 22 rol-familia.
