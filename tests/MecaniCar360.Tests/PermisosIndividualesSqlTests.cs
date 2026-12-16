@@ -16,6 +16,7 @@ namespace MecaniCar360.Tests;
 
 // Opt-in (MC360_SEG_CONNECTION, base aislada MecaniCar360_Concurrency_<GUID>). Todas las escrituras pasan por servicios o por EF
 // (coordinador DVH/DVV); el SQL directo se usa sólo para LEER o para alterar a propósito un dato y restaurarlo.
+[Collection(BaseSeguridadCompartida.Nombre)]
 public sealed class PermisosIndividualesSqlTests(ITestOutputHelper output)
 {
     private sealed class Contador : DbCommandInterceptor
@@ -307,6 +308,41 @@ public sealed class PermisosIndividualesSqlTests(ITestOutputHelper output)
         await Assert.ThrowsAsync<SqlException>(() => e.Sql($"INSERT PersonaPatentes (PersonaId,PatenteId,Efecto,Motivo,FechaUtc,OtorgadoPorUsuarioId) VALUES ({c.PersonaId},(SELECT TOP 1 Id FROM Patentes),3,N'{Motivo}',SYSUTCDATETIME(),{admin})"));
         await Assert.ThrowsAsync<SqlException>(() => e.Sql($"INSERT PersonaPatentes (PersonaId,PatenteId,Efecto,Motivo,FechaUtc,OtorgadoPorUsuarioId) VALUES ({c.PersonaId},(SELECT TOP 1 Id FROM Patentes),1,N'corto',SYSUTCDATETIME(),{admin})"));
         await Assert.ThrowsAsync<SqlException>(() => e.Sql($"INSERT PersonaPatentes (PersonaId,PatenteId,Efecto,Motivo,FechaUtc,OtorgadoPorUsuarioId) VALUES (-5,(SELECT TOP 1 Id FROM Patentes),1,N'{Motivo}',SYSUTCDATETIME(),{admin})"));
+    }
+
+    [SegSqlFact]
+    public async Task Auditoria_MuestraNombreActualDeLaPersona_SinConsultasPorFila()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var admin = await e.Admin();
+        var personas = new List<(int UsuarioId, int PersonaId)>();
+        for (var i = 0; i < 4; i++)
+        {
+            var p = await e.Crear(new[] { "CAJA" }, $"au{i}{s}");
+            Assert.True((await e.Aplicar(admin, p.PersonaId, Motivo, ("PAGO_REGISTRAR", AccionPermiso.Denegar))).Exitoso);
+            personas.Add(p);
+        }
+        async Task<(int Consultas, List<MecaniCar360.Models.ViewModels.AuditoriaConsultaViewModel> Filas)> Consultar(MecaniCar360.Models.ViewModels.AuditoriaFiltroViewModel filtro)
+        {
+            var cont = new Contador();
+            await using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(e.Cs).AddInterceptors(cont).Options);
+            var r = await AuditoriaConsultaTests.Servicio(db, admin).ConsultarAsync(admin, filtro);
+            Assert.True(r.Exitoso);
+            return (cont.Consultas, r.Data!.Registros);
+        }
+        var una = await Consultar(new() { Accion = "PERMISO_INDIVIDUAL_DENEGADO", Entidad = "Persona", EntidadId = personas[0].PersonaId });
+        var varias = await Consultar(new() { Accion = "PERMISO_INDIVIDUAL_DENEGADO", Desde = DateTime.UtcNow.Date });
+        Assert.Single(una.Filas);
+        Assert.True(varias.Filas.Count(f => f.EntidadId.HasValue && personas.Any(p => p.PersonaId == f.EntidadId)) >= 4);
+        foreach (var f in varias.Filas.Where(f => f.Entidad == "Persona" && f.EntidadId.HasValue))
+        {
+            var esperado = await e.Escalar<string>($"SELECT CONCAT(Nombre,' ',Apellido) FROM Personas WHERE Id={f.EntidadId}");
+            Assert.Equal(esperado, f.PersonaNombreActual);
+            Assert.Equal("Persona", f.Entidad); // el registro histórico conserva su identificador
+        }
+        Assert.Equal(una.Consultas, varias.Consultas); // una consulta de nombres por página, sin importar el número de filas
+        output.WriteLine($"Consultas SQL: 1 fila={una.Consultas}; {varias.Filas.Count} filas={varias.Consultas}");
     }
 
     [SegSqlFact]

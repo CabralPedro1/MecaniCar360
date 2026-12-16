@@ -39,6 +39,7 @@ public sealed class SegSqlFactAttribute : FactAttribute
     }
 }
 
+[Collection(BaseSeguridadCompartida.Nombre)]
 public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
 {
     private static readonly string[] Retiradas =

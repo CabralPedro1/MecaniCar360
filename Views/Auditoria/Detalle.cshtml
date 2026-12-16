@@ -10,7 +10,7 @@
 <dt>Operación</dt><dd>@Model.Etiqueta (@Model.Accion)</dd>
 <dt>Resultado</dt><dd>@(Model.Resultado ?? "No informado (histórico)")</dd>
 <dt>Sesión</dt><dd>@if(Model.SesionAuditoriaId.HasValue){<a asp-action="Sesion" asp-route-id="@Model.SesionAuditoriaId">@Model.SesionAuditoriaId</a>}else{<span>Sin sesión registrada</span>}</dd>
-<dt>Entidad</dt><dd>@Model.Entidad #@Model.EntidadId</dd>
+<dt>Entidad</dt><dd>@Model.Entidad #@Model.EntidadId@if (Model.PersonaNombreActual != null) { <small class="d-block text-muted">Nombre actual de la persona: @Model.PersonaNombreActual (puede diferir del nombre vigente cuando ocurrió el evento; el identificador es el dato trazable).</small> }</dd>
 <dt>Descripción</dt><dd>@(Model.Descripcion ?? "Sin descripción")</dd>
 </dl>
 <a asp-action="Index">Volver a auditoría</a>

@@ -102,6 +102,7 @@ namespace MecaniCar360.Services
             var paginas = Math.Max(1, (int)Math.Ceiling(total / 25d));
             filtro.Pagina = Math.Clamp(filtro.Pagina, 1, paginas);
             var registros = await Proyectar(Paginar(query, filtro.Pagina)).ToListAsync();
+            await CompletarNombresDePersonasAsync(registros);
             return Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaPaginaViewModel>.Ok(
                 new() { Filtro = filtro, Total = total, Registros = registros });
         }
@@ -143,8 +144,23 @@ namespace MecaniCar360.Services
         {
             if (!await _permisos.TienePermisoAsync(usuarioId, "AUDITORIA_VER"))
                 return Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaConsultaViewModel>.Error("Acceso denegado.");
+            var detalle = await Proyectar(_context.Auditorias.AsNoTracking().Where(a => a.Id == id)).SingleOrDefaultAsync();
+            if (detalle != null) await CompletarNombresDePersonasAsync(new[] { detalle });
             return new Models.DTOs.ServiceResult<Models.ViewModels.AuditoriaConsultaViewModel>
-            { Exitoso = true, Data = await Proyectar(_context.Auditorias.AsNoTracking().Where(a => a.Id == id)).SingleOrDefaultAsync() };
+            { Exitoso = true, Data = detalle };
+        }
+
+        // Presentación: nombre ACTUAL de la persona afectada, en una única consulta por página (sin N+1). No toca el registro
+        // histórico ni su DVH; si la persona ya no existe, la vista conserva sólo el identificador.
+        private async Task CompletarNombresDePersonasAsync(IReadOnlyCollection<Models.ViewModels.AuditoriaConsultaViewModel> filas)
+        {
+            var ids = filas.Where(f => f.Entidad == "Persona" && f.EntidadId.HasValue).Select(f => f.EntidadId!.Value).Distinct().ToList();
+            if (ids.Count == 0) return;
+            var nombres = await _context.Personas.AsNoTracking().Where(p => ids.Contains(p.Id))
+                .Select(p => new { p.Id, p.Nombre, p.Apellido }).ToListAsync();
+            var porId = nombres.ToDictionary(p => p.Id, p => (p.Nombre + " " + p.Apellido).Trim());
+            foreach (var f in filas)
+                if (f.Entidad == "Persona" && f.EntidadId.HasValue && porId.TryGetValue(f.EntidadId.Value, out var n)) f.PersonaNombreActual = n;
         }
 
         // Campos explícitos: nunca serializar una entidad ni incluir identificadores personales del vehículo.
