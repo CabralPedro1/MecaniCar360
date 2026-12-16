@@ -1454,6 +1454,63 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         Assert.Empty(await e.ErroresIntegridad());
     }
 
+    private static async Task<int> TurnoConfirmadoAsync(Entorno e, Taller t, int indiceVehiculo)
+    {
+        await using var db = e.NuevoContexto();
+        var tu = new Turno { ClienteId = t.Cliente, VehiculoId = t.Vehiculos[indiceVehiculo], Tipo = TipoTurno.Diagnostico, FechaInicio = t.Slot, Motivo = "Superposición turno", Estado = EstadoTurno.Confirmado, CreadoPorUsuarioId = t.Admin };
+        tu.HistorialEstados.Add(new TurnoEstadoHistorial { Estado = EstadoTurno.Confirmado, UsuarioId = t.Admin, FechaCambio = DateTime.Now, Observaciones = "fixture" });
+        db.Turnos.Add(tu); await db.SaveChangesAsync();
+        return tu.Id;
+    }
+
+    private static Task<ServiceResult> Recepcion(IServiceProvider sp, Taller t, int turno, int indiceVehiculo) =>
+        sp.GetRequiredService<IngresoVehiculoService>().RegistrarIngresoYCrearOrdenAsync(new RegistrarIngresoViewModel
+        { TurnoId = turno, VehiculoId = t.Vehiculos[indiceVehiculo], Kilometraje = 100, NivelCombustible = MecaniCar360.Models.Enums.NivelCombustible.Medio,
+          EstadoExterior = EstadoExteriorRecepcion.SinDanosVisiblesDeclarados, VerificadoConCliente = true }, t.Admin)
+        .ContinueWith(x => (ServiceResult)(x.Result.Exitoso ? ServiceResult.Ok(x.Result.Mensaje) : ServiceResult.Error(x.Result.Mensaje)));
+
+    [SegSqlFact]
+    public async Task Superposicion_Turno_CancelarContraCancelar_EsperaSqlObservada_UnSoloGanador()
+    {
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        var turno = await TurnoConfirmadoAsync(e, t, 0);
+        var r = await e.Superponer(t.Admin, sp => sp.GetRequiredService<TurnoService>().CancelarAsync(turno, t.Admin, "A"),
+                                   t.Admin, sp => sp.GetRequiredService<TurnoService>().CancelarAsync(turno, t.Admin, "B"));
+        Assert.True(r.SeSuperpuso && r.BloqueoSqlObservado, "debe demostrarse el solapamiento con espera SQL real");
+        Assert.Equal(1, new[] { r.A!.Exitoso, r.B!.Exitoso }.Count(x => x));
+        Assert.Equal((int)EstadoTurno.Cancelado, await e.Escalar<int>($"SELECT Estado FROM Turnos WHERE Id={turno}"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM TurnoEstados WHERE TurnoId={turno} AND Estado={(int)EstadoTurno.Cancelado}"));
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task Superposicion_Turno_CancelarContraRecepcion_AmbosOrdenes_NuncaCanceladoConOrden()
+    {
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        // Orden 1: A = cancelación (dentro de su transacción), B = recepción.
+        var t1 = await TurnoConfirmadoAsync(e, t, 0);
+        var r1 = await e.Superponer(t.Admin, sp => sp.GetRequiredService<TurnoService>().CancelarAsync(t1, t.Admin, "A"),
+                                    t.Admin, sp => Recepcion(sp, t, t1, 0));
+        Assert.True(r1.SeSuperpuso && r1.BloqueoSqlObservado, "orden 1: solapamiento con espera SQL real");
+        Assert.Equal(1, new[] { r1.A!.Exitoso, r1.B!.Exitoso }.Count(x => x));
+        var ordenes1 = await e.Escalar<int>($"SELECT COUNT(*) FROM IngresosVehiculo WHERE TurnoId={t1}");
+        var estado1 = await e.Escalar<int>($"SELECT Estado FROM Turnos WHERE Id={t1}");
+        Assert.True((estado1 == (int)EstadoTurno.Cancelado && ordenes1 == 0) || (estado1 != (int)EstadoTurno.Cancelado && ordenes1 == 1), $"estado={estado1}, órdenes={ordenes1}");
+
+        // Orden 2: A = recepción, B = cancelación.
+        var t2 = await TurnoConfirmadoAsync(e, t, 1);
+        var r2 = await e.Superponer(t.Admin, sp => Recepcion(sp, t, t2, 1),
+                                    t.Admin, sp => sp.GetRequiredService<TurnoService>().CancelarAsync(t2, t.Admin, "B"));
+        Assert.True(r2.SeSuperpuso && r2.BloqueoSqlObservado, "orden 2: solapamiento con espera SQL real");
+        Assert.Equal(1, new[] { r2.A!.Exitoso, r2.B!.Exitoso }.Count(x => x));
+        var ordenes2 = await e.Escalar<int>($"SELECT COUNT(*) FROM IngresosVehiculo WHERE TurnoId={t2}");
+        var estado2 = await e.Escalar<int>($"SELECT Estado FROM Turnos WHERE Id={t2}");
+        Assert.True((estado2 == (int)EstadoTurno.Cancelado && ordenes2 == 0) || (estado2 != (int)EstadoTurno.Cancelado && ordenes2 == 1), $"estado={estado2}, órdenes={ordenes2}");
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
     [SegSqlFact]
     public async Task Superposicion_AsignarYQuitarRol_BloqueoSqlObservado_UnSoloGanador()
     {
