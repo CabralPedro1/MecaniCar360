@@ -110,7 +110,7 @@ namespace MecaniCar360
 
                     options.Cookie.HttpOnly = true;
                     options.Cookie.SecurePolicy =
-                        CookieSecurePolicy.SameAsRequest;
+                        MecaniCar360.Helpers.PoliticaCookies.Secure(builder.Environment);
                     options.Cookie.SameSite =
                         SameSiteMode.Lax;
 
@@ -187,6 +187,19 @@ namespace MecaniCar360
 
                 options.Cookie.IsEssential =
                     true;
+
+                options.Cookie.SecurePolicy =
+                    MecaniCar360.Helpers.PoliticaCookies.Secure(builder.Environment);
+                options.Cookie.SameSite =
+                    SameSiteMode.Lax;
+            });
+
+            builder.Services.AddAntiforgery(options =>
+            {
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = SameSiteMode.Strict;
+                options.Cookie.SecurePolicy =
+                    MecaniCar360.Helpers.PoliticaCookies.Secure(builder.Environment);
             });
 
 
