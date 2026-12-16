@@ -5,6 +5,7 @@ using MecaniCar360.Data;
 using MecaniCar360.Data.Integridad;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
+using MecaniCar360.Models.Enums;
 using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Services;
 using Microsoft.AspNetCore.Http;
@@ -128,6 +129,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
                 .AddSingleton<IConfiguration>(config).AddSingleton<EmailService>(e.Correo)
                 .AddScoped<PermisoService>().AddScoped<AuditoriaService>().AddScoped<UsuarioService>()
                 .AddScoped<PersonaService>().AddScoped<AltaPersonalService>().AddScoped<ConsultaPermisosService>().AddScoped<PermisosIndividualesService>()
+                .AgregarTaller()
                 .BuildServiceProvider();
             return e;
         }
@@ -141,6 +143,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
                 .AddSingleton<IConfiguration>(Config).AddSingleton<EmailService>(Correo)
                 .AddScoped<PermisoService>().AddScoped<AuditoriaService>().AddScoped<UsuarioService>()
                 .AddScoped<PersonaService>().AddScoped<AltaPersonalService>().AddScoped<ConsultaPermisosService>()
+                .AgregarTaller()
                 .BuildServiceProvider();
         }
 
@@ -1169,6 +1172,92 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
 
     // ---- Concurrencia EFECTIVA: A queda detenido dentro de su transacción, B se observa bloqueado en SQL (DMV de sólo lectura) ----
 
+    // Fixture mínimo del taller (como el arnés, por EF y servicios reales): admin, dos mecánicos y un cliente habilitado con vehículos.
+    private sealed record Taller(int Admin, int Mec1, int Mec2, int Cliente, int[] Vehiculos, DateTime Slot);
+    private static async Task<Taller> TallerAsync(Entorno e)
+    {
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var admin = await e.CrearUsuario("ADMIN", "tadm" + s);
+        var m1 = await e.CrearUsuario("MECANICO", "tm1" + s); var m2 = await e.CrearUsuario("MECANICO", "tm2" + s);
+        var cu = await e.CrearUsuario("CLIENTE", "tcl" + s);
+        var cliente = await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Id={cu}");
+        await using var db = e.NuevoContexto();
+        var u = await db.Usuarios.SingleAsync(x => x.Id == cu);
+        var creada = DateTime.UtcNow.AddHours(-3);
+        db.InvitacionesCliente.Add(new InvitacionCliente { PersonaId = cliente, EmailDestino = u.EmailLogin, TokenHash = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N"),
+            FechaCreacion = creada, FechaExpiracion = creada.AddHours(47), FechaConsumida = creada.AddHours(1), EmitidaPorUsuarioId = admin });
+        var marca = new Marca { Nombre = "TT" + s }; var modelo = new Modelo { Nombre = "TT" + s, Marca = marca };
+        var vehiculos = Enumerable.Range(0, 3).Select(i => new Vehiculo { Marca = marca, Modelo = modelo, Patente = "ZT" + s[..3].ToUpper() + i, Anio = 2024, Kilometraje = 100 }).ToArray();
+        foreach (var v in vehiculos) db.DominiosVehiculares.Add(new DominioVehicular { PersonaId = cliente, Vehiculo = v, FechaDesde = DateTime.Now.AddDays(-1) });
+        await db.SaveChangesAsync();
+        var slot = DateTime.Today.AddDays(60 + Random.Shared.Next(0, 600)).AddHours(10);
+        while (await db.Turnos.AnyAsync(t => t.FechaInicio.Date == slot.Date) || await db.CuposRecepcionFecha.AnyAsync(x => x.Fecha == slot.Date)) slot = slot.AddDays(1);
+        return new Taller(admin, m1, m2, cliente, vehiculos.Select(v => v.Id).ToArray(), slot);
+    }
+
+    private static async Task<int> OrdenAsync(Entorno e, Taller t)
+    {
+        int turno;
+        await using (var db = e.NuevoContexto())
+        {
+            var tu = new Turno { ClienteId = t.Cliente, VehiculoId = t.Vehiculos[0], Tipo = TipoTurno.Diagnostico, FechaInicio = t.Slot, Motivo = "Superposición OT", Estado = EstadoTurno.Confirmado, CreadoPorUsuarioId = t.Admin };
+            tu.HistorialEstados.Add(new TurnoEstadoHistorial { Estado = EstadoTurno.Confirmado, UsuarioId = t.Admin, FechaCambio = DateTime.Now, Observaciones = "fixture" });
+            db.Turnos.Add(tu); await db.SaveChangesAsync(); turno = tu.Id;
+        }
+        var ingreso = await e.Usar(t.Admin, sp => sp.GetRequiredService<IngresoVehiculoService>().RegistrarIngresoYCrearOrdenAsync(new RegistrarIngresoViewModel
+        { TurnoId = turno, VehiculoId = t.Vehiculos[0], Kilometraje = 100, NivelCombustible = MecaniCar360.Models.Enums.NivelCombustible.Medio,
+          EstadoExterior = EstadoExteriorRecepcion.SinDanosVisiblesDeclarados, VerificadoConCliente = true }, t.Admin));
+        Assert.True(ingreso.Exitoso, ingreso.Mensaje);
+        return ingreso.Data!.Id;
+    }
+
+    [SegSqlFact]
+    public async Task Superposicion_OT_TomaContraToma_EsperaSqlObservada_UnSoloGanador()
+    {
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        var ot = await OrdenAsync(e, t);
+        var r = await e.Superponer(t.Mec1, sp => sp.GetRequiredService<OrdenTrabajoService>().TomarOrdenAsync(ot, t.Mec1),
+                                   t.Mec2, sp => sp.GetRequiredService<OrdenTrabajoService>().TomarOrdenAsync(ot, t.Mec2));
+        Assert.True(r.SeSuperpuso, "A debe quedar dentro de su transacción mientras B opera (solapamiento demostrado)");
+        Assert.True(r.BloqueoSqlObservado, "B debe observarse bloqueada por SQL (sys.dm_exec_requests) mientras A mantiene la transacción");
+        Assert.True(r.A!.Exitoso); Assert.False(r.B!.Exitoso);
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Entidad='OrdenTrabajo' AND EntidadId={ot} AND Accion='ORDEN_TOMADA'"));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM OrdenesTrabajo WHERE Id={ot} AND MecanicoId IS NOT NULL"));
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task Superposicion_OT_InicioDeDiagnosticoDuplicado_EsperaSqlObservada_UnSoloInicio()
+    {
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        var ot = await OrdenAsync(e, t);
+        var asignada = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().AsignarMecanicoAsync(ot, e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Id={t.Mec1}").Result, t.Admin));
+        Assert.True(asignada.Exitoso, asignada.Mensaje);
+        var r = await e.Superponer(t.Mec1, sp => sp.GetRequiredService<DiagnosticoService>().IniciarAsync(ot, t.Mec1),
+                                   t.Mec1, sp => sp.GetRequiredService<DiagnosticoService>().IniciarAsync(ot, t.Mec1));
+        Assert.True(r.SeSuperpuso, "A debe quedar dentro de su transacción mientras B opera (solapamiento demostrado)");
+        Assert.True(r.BloqueoSqlObservado, "B debe observarse bloqueada por SQL (sys.dm_exec_requests) mientras A mantiene la transacción");
+        Assert.Equal(1, new[] { r.A!.Exitoso, r.B!.Exitoso }.Count(x => x));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Auditorias WHERE Entidad='OrdenTrabajo' AND EntidadId={ot} AND Accion='DIAGNOSTICO_INICIADO'"));
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task Superposicion_Turnos_MismoVehiculoYFranja_EsperaSqlObservada_UnSoloGanador()
+    {
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        var r = await e.Superponer(t.Admin, sp => sp.GetRequiredService<TurnoService>().CrearAsync(t.Cliente, t.Vehiculos[0], TipoTurno.Diagnostico, t.Slot, "Superposición A", t.Admin),
+                                   t.Admin, sp => sp.GetRequiredService<TurnoService>().CrearAsync(t.Cliente, t.Vehiculos[0], TipoTurno.Diagnostico, t.Slot, "Superposición B", t.Admin));
+        Assert.True(r.SeSuperpuso, "A debe quedar dentro de su transacción mientras B opera (solapamiento demostrado)");
+        Assert.True(r.BloqueoSqlObservado, "B debe observarse bloqueada por SQL (sys.dm_exec_requests) mientras A mantiene la transacción");
+        Assert.Equal(1, new[] { r.A!.Exitoso, r.B!.Exitoso }.Count(x => x));
+        Assert.Equal(1, await e.Escalar<int>($"SELECT COUNT(*) FROM Turnos WHERE VehiculoId={t.Vehiculos[0]} AND Estado NOT IN (SELECT 99)"));
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
     [SegSqlFact]
     public async Task Superposicion_AsignarYQuitarRol_BloqueoSqlObservado_UnSoloGanador()
     {
@@ -1586,4 +1675,14 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         Assert.False(r.Data.Truncada);
         Assert.Empty(await e.ErroresIntegridad());
     }
+}
+
+internal static class TallerServiciosPrueba
+{
+    // Grafo de servicios reales del taller (turnos, órdenes, recepción) para las pruebas de superposición.
+    public static IServiceCollection AgregarTaller(this IServiceCollection s) => s
+        .AddScoped<IdentidadClienteService>().AddScoped<ClienteHabilitadoService>().AddScoped<RecepcionAgendaService>().AddScoped<StockService>()
+        .AddScoped<NotificacionService>().AddScoped<AgendaService>().AddScoped<VehiculoService>().AddScoped<DominioVehicularService>()
+        .AddScoped<TurnoService>().AddScoped<OrdenTrabajoService>().AddScoped<MecaniCar360.Patterns.Observer.OrdenSubject>()
+        .AddScoped<MecaniCar360.Patterns.State.OrdenStateService>().AddScoped<DiagnosticoService>().AddScoped<IngresoVehiculoService>();
 }

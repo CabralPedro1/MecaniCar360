@@ -299,6 +299,9 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
         await using (var db = new MecaniCarContext(opciones))
             vehiculoId = await db.Vehiculos.AsNoTracking().Where(v => v.Patente == patente).Select(v => v.Id).SingleAsync();
 
+        // La atención inmediata usa la hora real y la grilla del circuito termina en 23:59:00: se evita el último minuto del día.
+        if (DateTime.Now.TimeOfDay >= new TimeSpan(23, 58, 45))
+            await Task.Delay(DateTime.Today.AddDays(1).AddSeconds(2) - DateTime.Now);
         var turno = await Usar<TurnoService, ServiceResult>(app, s => s.CrearAsync(clienteId, vehiculoId,
             TipoTurno.Servicio, null, $"Circuito {sufijo}", adminId, null, true), adminId);
         Check(turno.Exitoso, $"[{sufijo}] turno creado (atencion inmediata): {turno.Mensaje}");

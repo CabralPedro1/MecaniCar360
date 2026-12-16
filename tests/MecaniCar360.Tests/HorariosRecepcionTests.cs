@@ -78,6 +78,21 @@ public class HorariosRecepcionTests
         Assert.False(h.Admite(dia.AddHours(17), true));
         Assert.False(h.Admite(dia.AddHours(8), true));
     }
+    // Reproduce de forma determinista el borde del circuito de facturación (grilla 00:00-23:59 cada minuto): la atención inmediata
+    // se admite entre la primera y la ÚLTIMA recepción (23:59:00), regla documentada; el instante 23:59:37 queda fuera.
+    // No es un defecto del sistema sino una dependencia del reloj real en el arnés.
+    [Theory]
+    [InlineData("2026-12-15 23:58:59", true)] [InlineData("2026-12-15 23:59:00", true)] [InlineData("2026-12-15 23:59:37", false)]
+    [InlineData("2026-12-16 00:00:00", true)] [InlineData("2026-12-16 00:00:01", true)]
+    public void AtencionInmediata_GrillaDeTodoElDia_BordeDeCambioDeDia(string instante, bool admitida)
+    {
+        var h = HorarioRecepcion.Leer(Config(("HoraApertura", "00:00"), ("HoraCierre", "23:59"), ("DuracionFranjaTurnoMinutos", "1"),
+            ("MargenDespuesAperturaMinutos", "0"), ("MargenAntesCierreMinutos", "0"))).Data!;
+        var t = DateTime.Parse(instante, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal(admitida, h.Admite(t, true));
+        // La franja y el día de cupo se calculan con la misma fecha efectiva: al pasar a las 00:00 pertenece al día nuevo.
+        if (admitida) Assert.Equal(t.Date, h.InicioFranja(t).Date);
+    }
     [Fact]
     public void MigracionPendienteYConfiguracion_Inicializan24Y30()
     {
