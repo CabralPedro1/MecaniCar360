@@ -1,4 +1,4 @@
-﻿using MecaniCar360.Data;
+﻿﻿using MecaniCar360.Data;
 using MecaniCar360.Data.Integridad;
 using MecaniCar360.Helpers;
 using MecaniCar360.Models;
@@ -24,6 +24,15 @@ public class AutorregistroCicloDeVidaTests
         Assert.Equal(TimeSpan.FromHours(48), o.Vencimiento);
         Assert.Equal(TimeSpan.FromMinutes(5), o.IntervaloWorker);
         Assert.Equal(TimeSpan.FromMinutes(5), o.ReenvioMinimo);
+    }
+
+    [Fact]
+    public void TopeDeEnviosPublicos_PredeterminadoSeisYConfigurableEntreUnoYCincuenta()
+    {
+        Assert.Equal(6, AutorregistroOpciones.Leer(Config()).MaxEnviosPublicos);
+        Assert.Equal(3, AutorregistroOpciones.Leer(Config(("MaxEnviosPublicos", "3"))).MaxEnviosPublicos);
+        Assert.Throws<InvalidOperationException>(() => AutorregistroOpciones.Leer(Config(("MaxEnviosPublicos", "0"))));
+        Assert.Throws<InvalidOperationException>(() => AutorregistroOpciones.Leer(Config(("MaxEnviosPublicos", "51"))));
     }
 
     [Fact]

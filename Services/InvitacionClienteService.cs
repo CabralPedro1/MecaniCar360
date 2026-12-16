@@ -108,6 +108,10 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
                 .SingleOrDefaultAsync(a => a.PersonaId == personaId && a.FechaCierre == null);
             if (auto != null && ahora >= auto.FechaVencimiento)
                 return ServiceResult.Error("El cliente no es elegible para una invitacion.");
+            // SEG-19: un autorregistro pendiente no puede provocar correos ilimitados hacia una dirección ajena durante sus 48 h.
+            if (!actor.HasValue && auto != null &&
+                await db.InvitacionesCliente.CountAsync(i => i.PersonaId == personaId && i.EmitidaPorUsuarioId == null) >= autorregistro.MaxEnviosPublicos)
+                return ServiceResult.Ok("Solicitud recibida. Espere unos minutos antes de solicitar otra invitacion.");
             var ultima = await db.InvitacionesCliente.Where(i => i.PersonaId == personaId)
                 .MaxAsync(i => (DateTime?)i.FechaCreacion);
             if (actor.HasValue ? !EmisionCorreoCuenta.PuedeReemitir(ultima, ahora) : ultima.HasValue && ahora - ultima.Value < autorregistro.ReenvioMinimo)

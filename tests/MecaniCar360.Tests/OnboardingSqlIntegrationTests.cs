@@ -64,7 +64,7 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
             .AddDbContext<MecaniCarContext>(b => b.UseSqlServer(cs.ConnectionString))
             .AddSingleton<IConfiguration>(config).AddSingleton<IWebHostEnvironment>(new TestEnvironment())
             .AddSingleton<EmailService>(mail).AddScoped<PermisoService>().AddScoped<AuditoriaService>()
-            .AddScoped<IdentidadClienteService>().AddScoped<ClienteHabilitadoService>().AddScoped<AccountService>()
+            .AddScoped<IdentidadClienteService>().AddScoped<ClienteHabilitadoService>().AddSingleton(BloqueoCuentaOpciones.Predeterminada).AddScoped<BloqueoCuentaService>().AddScoped<AccountService>()
             .AddScoped<RegistroCompletoClienteService>()
             .AddScoped<RegistroClienteService>().AddScoped<InvitacionClienteService>().AddScoped<AltaClienteService>()
             .AddScoped<PresentacionCuentaService>().AddScoped<SeguridadClienteService>().BuildServiceProvider();
@@ -138,6 +138,25 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                     "missing URL creates no invitation and makes no email attempt");
             }
             finally { config["Invitaciones:UrlBase"] = "http://localhost:5190"; }
+
+            // SEG-19: un autorregistro pendiente no puede provocar correos ilimitados hacia una dirección ajena.
+            var emailTope = Email("tope");
+            for (var i = 0; i < 9; i++)
+            {
+                Check((await Register(emailTope)).Mensaje == RegistroClienteService.Respuesta || i > 0, "respuesta pública neutra en el intento " + i);
+                await using var dbT = new MecaniCarContext(options);
+                var personaTope = await dbT.Personas.SingleAsync(p => p.Email == emailTope);
+                foreach (var inv in await dbT.InvitacionesCliente.Where(x => x.PersonaId == personaTope.Id).ToListAsync())
+                    { inv.FechaCreacion -= TimeSpan.FromMinutes(10); inv.FechaExpiracion -= TimeSpan.FromMinutes(10); }   // sólo este fixture: vence el intervalo mínimo
+                await dbT.SaveChangesAsync();
+            }
+            await using (var dbC = new MecaniCarContext(options))
+            {
+                var personaTope = await dbC.Personas.SingleAsync(p => p.Email == emailTope);
+                Check(await dbC.InvitacionesCliente.CountAsync(x => x.PersonaId == personaTope.Id && x.EmitidaPorUsuarioId == null) == AutorregistroOpciones.MaxEnviosPredeterminado,
+                    "el autorregistro pendiente no emite más del tope de invitaciones públicas");
+                Check(await dbC.Personas.CountAsync(p => p.Email == emailTope) == 1, "los reintentos no duplican la Persona pendiente");
+            }
             // Cuenta local activada por el flujo real; conserva las regresiones de recuperación.
             var firstDni = Dni(1);
             Check((await Register(Email("g"))).Exitoso, "local fixture registration");
