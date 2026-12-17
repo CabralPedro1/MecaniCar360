@@ -1,6 +1,6 @@
 # MecaniCar360
 
-> **Estado de validación (15/12/2026, segunda revisión del PR #7):** compilación sin errores ni advertencias; 935 pruebas no SQL aprobadas (incluye la comparación modelo/snapshot); 35 escenarios SQL aprobados sobre una base descartable, con verificación de DVH/DVV y claves foráneas. No ejecutados: el arnés de concurrencia con identidad restringida, las integraciones `OnboardingSql` y `FacturacionCircuitoSql`, los recorridos en navegador y los POST HTTP reales. Detalle en [testing](docs/testing.md).
+> **Estado de validación (16/12/2026, migración consolidada):** compilación sin errores; 1018 pruebas no SQL aprobadas, 61 omitidas por requerir opt-in, 0 fallos (incluye la comparación modelo/snapshot); suite SQL completa sobre bases descartables nuevas sin fallos (la integración `FacturacionCircuitoSql` requiere un administrador activo previo). No ejecutados: el arnés de concurrencia con identidad restringida y los recorridos en navegador. Detalle en [testing](docs/testing.md).
 
 Proyecto académico de Ingeniería en Sistemas para la gestión de un taller mecánico. MecaniCar360 integra la atención al cliente, el trabajo técnico, los repuestos y el circuito administrativo en una aplicación web local.
 
@@ -71,9 +71,11 @@ El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del
 
 ### Preparación de base de datos
 
-El repositorio conserva **35 migraciones** (la primera es `InitialCreate`; la última, `20261216054617_CambioEmailClienteAutoservicio`), sus metadatos y el ModelSnapshot. La presencia en el repositorio no demuestra cuáles se aplicaron en una instalación. No deben eliminarse ni consolidarse para instalar el sistema.
+El repositorio contiene **una única migración consolidada**, `20261217012633_InitialCreate`, con su ModelSnapshot. Una instalación nueva crea el esquema completo con ella; el catálogo de seguridad lo siembra `InicializadorBD`, no la migración.
 
-Una instalación nueva requiere un procedimiento separado y autorizado: confirmar destino, aplicar las migraciones existentes mediante EF fuera del arranque web, preparar backup verificado e inicializar la línea base sobre las tablas preparadas antes del primer seed; luego ejecutar bootstrap normal y verificar integridad. Consultar la secuencia y condiciones exactas en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
+Antes de `Database.Migrate()` el arranque ejecuta un control del historial de migraciones (`Data/ControlHistorialMigraciones.cs`; se omite con `Arranque:ModoAceptacion=true`). Una base nueva migra; una base con historial de la serie anterior (`20260910030447_InitialCreate`) o ajeno se rechaza con `BaseIncompatibleException` antes de migrar, sembrar o recalcular integridad, sin modificar nada. Para usar una base anterior o recuperar la versión histórica (35 migraciones y transiciones DVH/DVV): `git checkout respaldo/pre-consolidacion-migraciones`.
+
+Instalación nueva (destino confirmado y autorizado): base vacía, migración inicial (`dotnet ef database update` o primer arranque), backup verificado, línea base con `tools/Integridad inicializar`, arranque (seed/bootstrap) y `verificar`. Secuencia exacta en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
 
 El arranque normal puede ejecutar migraciones e inicialización. La inicialización técnica `--sin-escrituras` confirma una ventana exclusiva: **no es una simulación**. No configurar `BootstrapAdmin:Password`: el bootstrap actual requiere destinatario explícito y crea ADMIN inactivo, sin contraseña utilizable. La emisión del enlace es una operación local privilegiada separada.
 

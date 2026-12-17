@@ -2,7 +2,7 @@
 
 ## Alcance y límites
 
-Tabla de cobertura actualizada desde `RegistroEntidadesProtegidas.Todas` (rama `refactor/optimizacion-seguridad`): **19 conjuntos**. Se incorporan `Familias`, `Patentes`, `RolFamilias` y `FamiliaPatentes` (las tablas que determinan los permisos efectivos); `Roles` y `PersonaRoles` ya estaban protegidas. Los campos y verificadores de las quince tablas previas no cambian. El texto histórico de este documento que menciona «doce» o «quince» conjuntos describe el estado en su fecha; el vigente es 19.
+Cobertura vigente (`RegistroEntidadesProtegidas.Todas`): **20 conjuntos**, entre ellos `Familias`, `Patentes`, `RolFamilias`, `FamiliaPatentes`, `Roles`, `PersonaRoles` y `PersonaPatentes`. El texto histórico de este documento que menciona «doce» o «quince» conjuntos describe el estado en su fecha; el vigente es 20.
 
 ### Contrato transaccional del circuito de presupuesto
 
@@ -68,14 +68,12 @@ Un fallo revierte toda la transacción, incluida una transacción del caller, y 
 
 El mutex serializa también transacciones EF de módulos no protegidos. Operaciones largas (por ejemplo SMTP dentro de una transacción) pueden causar esperas y timeout. No se permiten escrituras SQL directas, ExecuteUpdate o ExecuteDelete sobre tablas protegidas como vía alternativa de mantenimiento: se detectarán en una verificación posterior. La verificación no es vigilancia continua; se ejecuta al arrancar, técnicamente a demanda y antes de escribir las tablas afectadas. Una alteración externa posterior al startup puede verse en una lectura antes de su detección.
 
-## Instalación e inicialización histórica
+## Instalación e inicialización
 
-La migración `20261005195845_AgregarIntegridadDVHDVV` agrega solamente las columnas, checks y tabla de verificadores. No certifica los datos históricos. La herramienta independiente `tools/Integridad` no ejecuta el startup web, seed ni migraciones.
+El esquema (incluidas las columnas DVH, los checks y la tabla de verificadores) lo crea la migración consolidada `20261217012633_InitialCreate`. No certifica datos. La herramienta independiente `tools/Integridad` no ejecuta el startup web, seed ni migraciones. Una instalación nueva usa un único procedimiento, con aplicación y otros escritores detenidos:
 
-Procedimiento operativo, con aplicación y otros escritores detenidos:
-
-1. Preservar y verificar un backup FULL con CHECKSUM de la base destino según BLOQUE 10. Conservar también evidencias físicas cuando corresponda. La ventana sin escrituras comprende backup, migración e inicialización.
-2. Aplicar la migración aprobada mediante EF, fuera del arranque web. La factoría de diseño evita ejecutar el seed.
+1. Preservar y verificar un backup FULL con CHECKSUM de la base destino según BLOQUE 10. La ventana sin escrituras comprende backup, migración e inicialización.
+2. Aplicar la migración inicial mediante EF (o el primer arranque, ver [operación local](OPERACION-LOCAL-1.0.md)). La factoría de diseño evita ejecutar el seed.
 3. Ejecutar la inicialización explícita con la misma configuración externa y entorno de la aplicación:
 
    ```powershell
@@ -87,41 +85,13 @@ Procedimiento operativo, con aplicación y otros escritores detenidos:
 
 La herramienta exige un único backup FULL con CHECKSUM cuyo nombre de base coincida, y ejecuta RESTORE VERIFYONLY. Los flags son una confirmación del operador, no una prueba de que todos los escritores externos estén detenidos. No se pasan contraseñas por argumentos. User Secrets sólo se cargan con `ASPNETCORE_ENVIRONMENT=Development`; las variables de entorno conservan precedencia. El operador debe comprobar la base efectiva antes de ejecutar.
 
-La inicialización requiere tabla DVV vacía y todas las columnas DVH sin inicializar. Lee todo el esquema requerido antes de escribir; crea los doce DVV, verifica y confirma dentro de una transacción. Rechaza una línea base existente o parcial. No existe endpoint web de recálculo. En una instalación sin datos se aplica el mismo procedimiento: inicializar tablas vacías antes del primer seed.
+La inicialización requiere tabla DVV vacía y todas las columnas DVH sin inicializar. Lee todo el esquema requerido antes de escribir; crea los DVV de las 20 tablas protegidas, verifica y confirma dentro de una transacción. Rechaza una línea base existente o parcial. No existe endpoint web de recálculo. Debe ejecutarse sobre tablas vacías antes del primer seed. `--sin-escrituras` confirma la ventana exclusiva; no es una simulación. Sin línea base el sistema responde 503; no usar el arranque como mecanismo para crearla.
 
-La base de desarrollo no fue migrada ni inicializada por esta implementación. El nuevo binario responderá 503 sobre el esquema anterior hasta realizar este procedimiento. No usar su arranque como mecanismo de actualización de la línea base.
+## Cambio de columnas protegidas y transiciones (esquema anterior)
 
-## Transición de versión: cuando cambia la lista de columnas protegidas
+El DVH se calcula sobre la **lista de campos** declarada en `RegistroEntidadesProtegidas`. Agregar una columna a una entidad ya protegida invalida el verificador de sus filas históricas, y la inicialización no sirve para repararlo: rechaza una línea base existente, a propósito.
 
-El DVH se calcula sobre la **lista de campos** declarada en `RegistroEntidadesProtegidas`. Agregarle una columna a una entidad ya protegida invalida el verificador de todas sus filas históricas, y la inicialización no sirve para repararlo: rechaza una línea base existente, a propósito.
-
-La migración `CategoriasComprasDescuentosYNegocio` es el primer caso. Agrega columnas a `Facturas`, `Pagos` y `Repuestos`, y suma dos entidades nuevas (`OrdenesCompra`, `OrdenCompraItems`) que todavía no tienen línea base. Para eso existe `transicionar`.
-
-`RegistroEntidadesProtegidas.TransicionCompras` conserva **cómo estaban definidas esas entidades antes del cambio**. Sin ese dato no habría forma de probar que una fila histórica no fue adulterada antes de recalcular su verificador.
-
-El procedimiento, con la aplicación y los demás escritores detenidos, es el mismo que el de inicialización salvo el tercer paso:
-
-1. Backup FULL con CHECKSUM verificado de la base destino.
-2. Aplicar **todas** las migraciones pendientes mediante EF, fuera del arranque web.
-3. Ejecutar la transición y verificar:
-
-   ```powershell
-   dotnet run --project tools/Integridad/Integridad.csproj -- transicionar --proyecto . --backup "<ruta del backup>" --confirmar-transicion --sin-escrituras
-   dotnet run --project tools/Integridad/Integridad.csproj -- verificar --proyecto .
-   ```
-
-4. Sólo habilitar la aplicación con `INTEGRIDAD=Valida` y código de salida 0.
-
-**El orden importa:** primero todas las migraciones, después la transición. Una migración que escribe en una tabla protegida —`DatosHistoricosDeFacturasYPagos` rellena subtotales y limpia `PagaCon`— cambia valores sin tocar el DVH, así que la transición tiene que correr después de la última.
-
-La operación, en orden:
-
-1. Exige que ya exista una línea base. Una instalación nueva usa `inicializar`, no esto.
-2. **Verifica toda la historia con la definición anterior.** Lo único tolerado es que las dos tablas nuevas no tengan DVV todavía. Si una fila no cierra, aborta sin escribir nada: no sirve para tapar una adulteración.
-3. Recalcula DVH y DVV de las entidades cambiadas y crea la línea base de las nuevas.
-4. Vuelve a verificar con la definición vigente y sólo entonces confirma la transacción.
-
-Una versión futura que vuelva a cambiar columnas protegidas debe declarar su propia definición previa de la misma forma. La prueba `Transicion_NoDejaAfueraNingunaEntidadQueHayaCambiado` falla si alguien lo olvida.
+Los comandos `transicionar`, `transicionar-auditoria`, `transicionar-permisos` y `transicionar-excepciones` (y sus servicios `IntegridadService.Transicionar*`) siguen en la herramienta, pero **sólo aplican a bases del esquema anterior a la consolidación** (cadena 12 → 14 → 15 → 19 → 20 DVV). Verifican toda la historia con la definición previa, no sobrescriben una línea base existente, exigen backup FULL CHECKSUM verificado, confirmaciones del operador y ventana exclusiva, y revierten ante cualquier fallo. En una instalación nueva no se usan. Procedimiento histórico completo: ver tag `respaldo/pre-consolidacion-migraciones`. Una versión futura que cambie columnas protegidas debe declarar su propia definición previa; la prueba `Transicion_NoDejaAfueraNingunaEntidadQueHayaCambiado` falla si se olvida.
 
 ## Startup, bloqueo e incidentes
 
@@ -154,26 +124,9 @@ Altas y bajas efectivas registran COMPATIBILIDAD_REPUESTO_AGREGADA / COMPATIBILI
 
 **Limitación aceptada:** una modificación SQL directa de esta relación NO será detectada por DVH/DVV, ni existe obligación criptográfica entre sus filas y la auditoría. FK/PK, autorización, auditoría y backup no equivalen a esa detección. No recalcular la línea base para incorporar esta tabla. La atomicidad real y las carreras de alta/baja requieren una validación SQL aislada autorizada; las pruebas no SQL no las acreditan.
 
-## Evolución de auditoría por sesión (validada y aplicada localmente)
+## Auditoría por sesión y tablas de permisos
 
-La migración `20261204231347_AuditoriaPorSesionYOperacion` requiere una transición **distinta** de la de compras. `Auditorias` agrega tres campos protegidos opcionales; `SesionesAuditoria` agrega un conjunto protegido. La definición vigente contiene 15 conjuntos. El GUID usa representación canónica N; las representaciones de los tipos anteriores y la versión del algoritmo permanecen intactas.
-
-`IntegridadService.TransicionarAuditoriaAsync` y el comando técnico `transicionar-auditoria` se validaron en SQL aislado y se ejecutaron sobre la base local autorizada el 05/12/2026 (27 migraciones, 15 conjuntos válidos). No repetirlos en una base ya transicionada. Exigen respaldo FULL con CHECKSUM verificado de la misma base, confirmación, ventana sin escrituras y contexto limpio. Verifican todos los conjuntos anteriores y Auditorias con su definición previa; rechazan sesiones/metadatos nuevos o una transición ya realizada. Bajo el bloqueo global, recalculan sólo Auditorias e inicializan el DVV de la tabla de sesiones vacía, verifican la nueva cobertura y confirman atómicamente. Un fallo revierte la transición; no se recurre a inicializar para ocultarlo.
-
-No iniciar la aplicación nueva entre migración y transición. El Down rechaza datos nuevos o DVV de sesiones; después de la transición no constituye una reversión válida. Consultar el [procedimiento de validación aislada](auditoria-sesiones.md) antes de cualquier autorización de ejecución. Los resultados SQL históricos anteriores no validan esta evolución.
-
-## Tablas de permisos (SEG-03, rama `refactor/optimizacion-seguridad`)
-
-La migración `SeguridadCatalogoIntegridad` agrega la columna `DVH` y su CHECK a `Familias`, `Patentes`, `RolFamilias` y `FamiliaPatentes`, y crea índices únicos sobre `Nombre` de `Roles`, `Familias` y `Patentes` (las asociaciones ya eran únicas por su clave primaria compuesta). Es una migración incremental; **no** consolida las anteriores.
-
-- **Instalación nueva:** con todas las migraciones actuales, `inicializar` cubre 20 tablas, incluida `PersonaPatentes`.
-- **Base existente:** requiere una transición **distinta** y explícita, `IntegridadService.TransicionarPermisosAsync` / comando `transicionar-permisos`. Exige backup FULL con CHECKSUM de la misma base, confirmación, ventana sin escrituras y contexto limpio. Antes de escribir verifica que las otras 15 tablas sigan intactas con su definición vigente (sólo tolera la falta de DVV de las cuatro nuevas), rechaza una línea base previa o parcial de esas tablas, calcula DVH/DVV **del estado actual** (no legitima ninguna otra modificación) y confirma atómicamente. Un fallo revierte todo.
-- **Transiciones encadenadas.** Las cuatro etapas comparten la misma lógica. Cada una verifica la historia con la definición **vigente en ese estado histórico** (las tablas cuya lista de campos cambió en etapas todavía pendientes conservan su definición previa; las tablas nacidas en etapas pendientes no se verifican porque no tienen línea base), rechaza si alguna tabla de la etapa o de las siguientes ya tiene DVV (no se admiten líneas parciales), tolera únicamente `DVV_FALTANTE` de esas tablas y exige que lo demás verifique intacto; luego escribe sólo los verificadores de su etapa. Resultados históricos hasta la etapa de permisos (15/12/2026): desde antes de compras 12 → 14 → 15 → 19 DVV; desde antes de auditoría 14 → 15 → 19; desde antes de permisos 15 → 19; integridad válida en los tres casos. Los comandos intermedios terminan con código 1 porque la verificación posterior informa las etapas aún pendientes; es lo esperado. Con una alteración previa en una tabla protegida el comando se rechaza y no escribe.
-- **Orden operativo vigente.** Con respaldo FULL verificado y ventana exclusiva, aplicar las migraciones y completar las etapas pendientes en orden de compras, auditoría, permisos y excepciones. Completar `transicionar-permisos` deja 19 DVV. Ejecutar `transicionar-excepciones` y comprobar los 20 DVV con `verificar` antes de iniciar la aplicación. Ver el [procedimiento de actualización](OPERACION-LOCAL-1.0.md#permisos-individuales--procedimiento-de-actualización-de-una-base-existente).
-- **Resultado verificado de la transición (base descartable con el catálogo anterior, 15/12/2026):** antes de transicionar el comando rechaza la ejecución sin confirmación y con una alteración previa en las 15 tablas ya protegidas (0 DVV escritos); la ejecución real escribió 19 DVV y dejó la integridad válida; una segunda ejecución se rechaza (ya hay línea base). Con el arranque normal posterior se incorporó `ORDEN_CERRAR` (a CAJA y ADMIN, que es la única diferencia de permisos efectivos), se retiraron las patentes/familias obsoletas y se conservaron usuarios y roles. Las altas del catálogo y los retiros pasan por el coordinador y mantienen DVH/DVV.
-- **Comando comprobado y significado de `--sin-escrituras`:** `dotnet run --project tools/Integridad/Integridad.csproj --configuration CierreB -- transicionar-permisos --proyecto . --backup "<bak FULL con CHECKSUM accesible para SQL Server>" --confirmar-transicion --sin-escrituras`, con la cadena de conexión de la base descartable en `ConnectionStrings__DefaultConnection`. `--sin-escrituras` **no** es una simulación: es la confirmación del operador de que existe una ventana exclusiva sin otros escritores (el servicio lo exige junto con `--confirmar-transicion`) y la ejecución **sí persiste** los DVH/DVV de las tablas nuevas (19 DVV en la prueba). Sin ambos indicadores el comando se rechaza sin escribir.
-- **Retiro de patentes/familias obsoletas:** al iniciar sin `Arranque:ModoAceptacion`, `InicializadorBD.InicializarSeguridad` retira las patentes sin verificación en el código y las familias que quedan vacías. Esas escrituras pasan por el coordinador: mantienen DVH/DVV. Por eso la transición debe hacerse **antes** de ese arranque.
-- **Alcance:** DVH/DVV detecta modificaciones, altas y bajas directas en SQL de estas tablas cuando se verifica. No es una firma autenticada: quien controle la base y recalcule los verificadores puede eludirlo. No sustituye permisos SQL, auditoría ni backups.
+La definición vigente comprende 20 conjuntos protegidos: incluye `SesionesAuditoria`, los campos de sesión/operación de `Auditorias`, las tablas de catálogo de seguridad (`Familias`, `Patentes`, `RolFamilias`, `FamiliaPatentes`, con columna `DVH` y CHECK) y `PersonaPatentes`. El GUID de sesión usa representación canónica N. La migración consolidada crea todo esto; una instalación nueva inicializa los 20 conjuntos con `inicializar`. Las transiciones por etapas que llevaban una base anterior a esa cobertura quedan como procedimiento histórico (tag `respaldo/pre-consolidacion-migraciones`; ver [auditoría de sesiones](auditoria-sesiones.md)).
 
 ## AutorregistroCliente (fuera de DVH/DVV)
 
@@ -184,12 +137,13 @@ Registro de ciclo de vida del autorregistro público (vencimiento, recordatorio,
 - Los reintegros de material son movimientos `TipoMovimientoStock.ReintegroOrdenTrabajo` (valor 3, cantidad positiva, con `OrdenTrabajoId` y desglose por lote de origen). Entran en `MovimientosStock`, ya cubierta por DVH/DVV; la restricción `CK_MovimientosStock_TipoDatos` se amplió para admitirlos. No se amplió la cobertura ni se recalculó ninguna línea base.
 - `CierresOrden`, `CierreOrdenItems`, `CierreOrdenMateriales` y la columna `Repuestos.Recuperable` **no** integran DVH/DVV (igual que OrdenesTrabajo y Presupuestos). La integridad de lo facturado y de los movimientos de stock sí se verificó (`IntegridadService.VerificarAsync`) al final de cada escenario SQL en base descartable.
 
-## Excepciones individuales de permisos (`PersonaPatentes`) — etapa 4
+## Excepciones individuales de permisos (`PersonaPatentes`)
 
 - `PersonaPatentes` integra DVH/DVV (20 tablas protegidas). Clave `(PersonaId, PatenteId)`; DVH sobre `PersonaId, PatenteId, Efecto, Motivo, FechaUtc, OtorgadoPorUsuarioId` (el motivo forma parte del dato protegido). Restricciones de base: FK `Restrict` a Persona/Patente/Usuario, `CK_PersonaPatentes_Efecto` (1,2) y `CK_PersonaPatentes_Motivo` (≥10 caracteres con recorte).
-- **Transición** (`transicionar-excepciones`, `IntegridadService.TransicionarExcepcionesAsync`): igual que las demás etapas, exige las dos confirmaciones del operador y backup verificado, **no sobrescribe** una línea base existente y se **rechaza si la tabla ya tiene filas** (no legitima datos previos). Cadena: …→ permisos (4 tablas) → excepciones (1 tabla) = 20 DVV. `Down` de la migración `PermisosIndividualesPersona` se rechaza si existe la línea base DVV (51002) o excepciones registradas (51003).
+- Con `InicializadorBD.InicializarSeguridad`, el arranque normal sin `Arranque:ModoAceptacion` retira patentes sin verificación en el código y familias que quedan vacías; esas escrituras pasan por el coordinador y mantienen DVH/DVV. Por eso la línea base debe existir **antes** de ese arranque.
+- `transicionar-excepciones` sólo aplica a bases del esquema anterior (rechaza si la tabla ya tiene filas). El `Down` de la migración consolidada se rechaza (THROW 51001/51002) si hay líneas base DVV o cuentas.
 - El seed elimina las excepciones de patentes retiradas y las traslada al dividir una patente (nunca deja filas huérfanas); ambas operaciones pasan por el coordinador EF y se auditan.
-- Corrección de documentación: el catálogo `Patente`/`FamiliaPatente` **no** integra DVH/DVV por sí mismo en el seed; las excepciones individuales sí.
+- El catálogo `Patente`/`FamiliaPatente` **no** se siembra con DVH/DVV propio por la migración; lo siembra `InicializadorBD`. Las excepciones individuales sí integran DVH/DVV.
 
 ## Garantías y limitaciones del mecanismo (SEG-13)
 
@@ -205,7 +159,7 @@ El algoritmo vigente se mantiene: DVH = SHA-256 de la fila serializada de forma 
 
 ## Medición de rendimiento de la verificación (SEG-15)
 
-Medición local en bases descartables (una máquina, SQL Server local, sin carga concurrente; instalación limpia con todas las migraciones). Filas sintéticas generadas por el coordinador (DVH/DVV mantenidos por el sistema). El arranque de la aplicación **no** forma parte de estas cifras.
+Medición local en bases descartables (una máquina, SQL Server local, sin carga concurrente; instalación limpia con la migración consolidada). Filas sintéticas generadas por el coordinador (DVH/DVV mantenidos por el sistema). El arranque de la aplicación **no** forma parte de estas cifras.
 
 | Filas protegidas (20 tablas) | Verificación completa (3 corridas, ms) | Lectura SQL + materialización (ms) | Cálculo DVH + DVV (ms) | Asignación por verificación (MB) |
 |---|---|---|---|---|
