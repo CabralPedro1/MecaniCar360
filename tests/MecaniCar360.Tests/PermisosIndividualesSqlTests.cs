@@ -107,6 +107,46 @@ public sealed class PermisosIndividualesSqlTests(ITestOutputHelper output)
     private const string Motivo = "Ajuste operativo autorizado por la jefatura";
 
     [SegSqlFact]
+    public async Task Detalle_CoincideConConsulta_AlHabilitarClienteYDesactivarCuenta()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var admin = await e.Admin();
+        var cliente = await e.Crear(new[] { "CLIENTE" }, "cli" + s);
+        var stock = await e.Crear(new[] { "STOCK" }, "stk" + s);
+
+        async Task Comparar(int personaId, string patente, bool efectiva)
+        {
+            await using var db = e.Ctx();
+            var detalle = await new PermisoService(db).ResolverDetalleAsync(personaId);
+            var consulta = await new ConsultaPermisosService(db, new PermisoService(db)).ConsultarAsync(admin, personaId);
+            Assert.NotNull(detalle);
+            Assert.Contains(patente, detalle.Heredadas.Keys);
+            Assert.Equal(efectiva, detalle.Efectivas.Contains(patente));
+            Assert.True(detalle.Efectivas.SetEquals(consulta.Data!.Persona!.Patentes));
+        }
+
+        await Comparar(cliente.PersonaId, "CLIENTE_TURNO_VER", false);
+        await Comparar(stock.PersonaId, "STOCK_VER", true);
+        await using (var db = e.Ctx())
+        {
+            var usuario = await db.Usuarios.SingleAsync(u => u.Id == cliente.UsuarioId);
+            var ahora = DateTime.UtcNow;
+            db.InvitacionesCliente.Add(new InvitacionCliente
+            {
+                PersonaId = cliente.PersonaId, EmailDestino = usuario.EmailLogin,
+                TokenHash = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32)),
+                FechaCreacion = ahora.AddMinutes(-1), FechaExpiracion = ahora.AddHours(1), FechaConsumida = ahora
+            });
+            (await db.Usuarios.SingleAsync(u => u.Id == stock.UsuarioId)).Activo = false;
+            await db.SaveChangesAsync();
+        }
+        await Comparar(cliente.PersonaId, "CLIENTE_TURNO_VER", true);
+        await Comparar(stock.PersonaId, "STOCK_VER", false);
+        Assert.Empty(await e.Errores());
+    }
+
+    [SegSqlFact]
     public async Task Stock_A_SoloIngresos_B_SoloSalidas_ServidorYSesion()
     {
         await using var e = Entorno.Crear();

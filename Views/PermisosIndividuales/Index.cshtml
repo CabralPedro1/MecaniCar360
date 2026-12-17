@@ -6,6 +6,7 @@
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 <p>Ajusta, para esta persona, las patentes que hereda de sus roles. Una <strong>denegación</strong> prevalece siempre sobre lo heredado y lo concedido; una <strong>concesión</strong> sólo es posible en las patentes que la política admite para sus roles. Las reglas de rol, titularidad y negocio siguen aplicándose en cada operación.</p>
 <dl class="mc-facts"><dt>Roles vigentes</dt><dd>@(Model.Roles.Count == 0 ? "Ninguno" : string.Join(", ", Model.Roles))</dd>
+<dt>Cuenta</dt><dd>@(Model.CuentaActiva ? "Activa" : "Inactiva o inexistente")</dd>
 <dt>Permisos efectivos</dt><dd>@Model.TotalEfectivas</dd><dt>Excepciones individuales</dt><dd>@Model.TotalExcepciones</dd></dl>
 @if (Model.NoAdmiteExcepciones != null) { <div class="alert alert-info" role="status">@Model.NoAdmiteExcepciones Se muestran los permisos efectivos sólo a modo de consulta.</div> }
 <form method="get" class="row g-2 mb-3" aria-label="Filtros">

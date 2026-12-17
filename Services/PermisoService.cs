@@ -261,13 +261,11 @@ namespace MecaniCar360.Services
 
             var memorizar = PuedeMemorizar;
             var heredadas = new Dictionary<string, (SortedSet<string> Roles, SortedSet<string> Familias)>(StringComparer.OrdinalIgnoreCase);
-            var todos = new List<IComponentePermiso>();
-            foreach (var rol in roles.Where(r => !r.EsRolCliente && !r.Nombre.Equals(RolesSistema.ADMIN, StringComparison.OrdinalIgnoreCase)))
+            foreach (var rol in roles.Where(r => !r.Nombre.Equals(RolesSistema.ADMIN, StringComparison.OrdinalIgnoreCase)))
             {
                 var raices = await _context.RolFamilias.AsNoTracking().Where(rf => rf.RolId == rol.RolId)
                     .Select(rf => rf.FamiliaId).Distinct().ToListAsync();
                 var componentes = await ConstruirDesdeRaicesAsync(raices, memorizar);
-                todos.AddRange(componentes);
                 foreach (var (patente, familias) in RecorridoPermisos.ObtenerOrigenes(componentes))
                 {
                     if (!heredadas.TryGetValue(patente, out var h))
@@ -276,15 +274,14 @@ namespace MecaniCar360.Services
                     foreach (var f in familias) h.Familias.Add(f);
                 }
             }
-            var filas = await CargarExcepcionesAsync(personaId);
             var excepciones = (await _context.PersonaPatentes.AsNoTracking().Where(x => x.PersonaId == personaId)
                 .Select(x => new { x.Patente.Nombre, x.Efecto, x.Motivo, x.FechaUtc, x.OtorgadoPorUsuarioId }).ToListAsync())
                 .Select(x => new ExcepcionDetalle(x.Nombre, x.Efecto, x.Motivo, x.FechaUtc, x.OtorgadoPorUsuarioId))
                 .OrderBy(x => x.Patente, StringComparer.Ordinal).ToList();
-            var efectivas = incompatible ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : esAdmin
-                ? (await _context.Patentes.AsNoTracking().Where(p => p.Activo).Select(p => p.Nombre).ToListAsync())
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase)
-                : Combinar(todos, operativos, filas);
+            // La configuración se conserva aunque la persona no tenga acceso a la aplicación.
+            var efectivas = persona.Usuario == null
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                : (await ObtenerPatentesAsync(persona.Usuario.Id)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             return new DetallePermisosPersona(personaId, persona.Usuario?.Id, persona.Activo, persona.Usuario?.Activo == true,
                 esAdmin, soloCliente, detalleRoles,
                 heredadas.ToDictionary(k => k.Key, v => new OrigenPatente(v.Value.Roles.ToList(), v.Value.Familias.ToList()), StringComparer.OrdinalIgnoreCase),

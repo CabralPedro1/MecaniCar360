@@ -70,7 +70,7 @@ namespace MecaniCar360.Controllers
                 Filas = sel.ToList(), Modulos = modulos, FiltroModulo = modulo, FiltroEstado = filtroEstado,
                 TotalEfectivas = d.Efectivas.Count, TotalExcepciones = d.Excepciones.Count,
                 NoAdmiteExcepciones = d.CombinacionIncompatible ? "La persona posee una combinación de roles incompatible (CLIENTE con roles internos): no se le otorgan permisos y debe regularizarse antes de administrar excepciones."
-                    : d.EsAdmin ? "Un administrador no admite excepciones individuales: posee todos los permisos."
+                    : d.EsAdmin ? "Un administrador no admite excepciones individuales."
                     : d.SoloCliente ? "Un cliente no admite permisos individuales."
                     : !d.PersonaActiva ? "La persona está desactivada: no admite permisos individuales."
                     : d.RolesOperativos.Count == 0 ? "La persona no posee ningún rol interno operativo vigente."
