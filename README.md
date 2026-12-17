@@ -53,7 +53,7 @@ docs/                              # Operación, seguridad, integridad, pruebas 
 
 ## Requisitos y ejecución local
 
-Se necesita el SDK .NET 8, SQL Server accesible y una base preparada con el esquema y la integridad correspondientes. Los procedimientos PowerShell y el harness documentados están orientados al entorno Windows local. Se requiere acceso al origen de paquetes para restaurar dependencias cuando no estén disponibles localmente.
+Se necesita el SDK .NET 8 (`net8.0`, EF Core 8.0.2; no hay `global.json`), SQL Server accesible y una base preparada con el esquema y la integridad correspondientes. Los procedimientos PowerShell y el harness documentados están orientados al entorno Windows local. Se requiere acceso al origen de paquetes para restaurar dependencias cuando no estén disponibles localmente.
 
 1. Obtener el repositorio y abrir una terminal en su raíz.
 2. Revisar [OPERACION-LOCAL-1.0.md](docs/OPERACION-LOCAL-1.0.md) y confirmar el destino de `ConnectionStrings:DefaultConnection`. Configurar valores privados mediante User Secrets en Development o variables de entorno, nunca en Git.
@@ -71,7 +71,7 @@ El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del
 
 ### Preparación de base de datos
 
-El repositorio conserva **31 migraciones**, sus metadatos y el ModelSnapshot. La presencia en el repositorio no demuestra cuáles se aplicaron en una instalación. No deben eliminarse ni consolidarse para instalar el sistema.
+El repositorio conserva **35 migraciones** (la primera es `InitialCreate`; la última, `20261216054617_CambioEmailClienteAutoservicio`), sus metadatos y el ModelSnapshot. La presencia en el repositorio no demuestra cuáles se aplicaron en una instalación. No deben eliminarse ni consolidarse para instalar el sistema.
 
 Una instalación nueva requiere un procedimiento separado y autorizado: confirmar destino, aplicar las migraciones existentes mediante EF fuera del arranque web, preparar backup verificado e inicializar la línea base sobre las tablas preparadas antes del primer seed; luego ejecutar bootstrap normal y verificar integridad. Consultar la secuencia y condiciones exactas en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
 
