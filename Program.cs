@@ -349,6 +349,11 @@ builder.Services.AddScoped<AltaPersonalService>();
                         .GetRequiredService<
                             MecaniCarContext>();
 
+                // Control previo (sólo lectura): detiene el arranque ante una base con historial anterior o desconocido.
+                // En modo aceptación no se migra ni se siembra, por lo que no se exige.
+                if (!builder.Configuration.GetValue<bool>("Arranque:ModoAceptacion"))
+                    MecaniCar360.Data.ControlHistorialMigraciones.ExigirCompatible(context);
+
                 ArranqueIntegridad.EjecutarAsync(
                     scope.ServiceProvider.GetRequiredService<IntegridadService>(),
                     scope.ServiceProvider.GetRequiredService<EstadoIntegridad>(),

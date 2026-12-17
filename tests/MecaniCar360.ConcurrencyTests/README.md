@@ -416,41 +416,13 @@ consola real de `BOOK-JKTL5UI49E\MC360Runner`, distinta de la preparadora, sin a
 a MecaniCar360 ni privilegios administrativos. No se utiliza DefaultConnection,
 User Secrets, el host web, SMTP ni datos copiados de la base principal.
 
-### Modos explícitos y operaciones previstas
+### Modos explícitos
 
-El comando histórico `prepare --confirm-create-isolated` conserva su comportamiento.
-Se agregan solamente estos modos explícitos, que exigen los dos opt-ins en `0`:
-
-- `prepare-catalogos --confirm-create-isolated`: crea una base nueva; migra hasta
-  el esquema anterior; inserta una marca, un modelo, un vehículo y un repuesto
-  ficticios antes de la actualización. Esos INSERT de preparación usan ADO porque
-  el modelo EF actual contiene columnas que aún no existen. El repuesto se crea
-  antes de la primera inicialización de integridad; no se modifica una línea base.
-  Genera FULL COPY_ONLY/CHECKSUM/VERIFYONLY del esquema anterior y sus fixtures;
-  inicializa DVH/DVV **una sola vez**. Captura todas las columnas originales y sus
-  filas, incluidos IDs, relaciones, DVH/DVV, excluyendo sólo __EFMigrationsHistory.
-  Aplica únicamente la migración objetivo; exige digest idéntico de esas columnas,
-  IDs exactos de migraciones, CHECK/FK/índices activos y confiables, e integridad.
-  Después ejecuta el seed ficticio habitual del harness, verifica bootstrap
-  pendiente y establece las marcas habituales más `MC360_Concurrency_Purpose=CATALOGOS`.
-  Crea el claim vacío; no lo consume.
-- `rollback-catalogos --confirm-create-isolated`: utiliza OTRA base nueva y repite
-  la preparación anterior. Sin compatibilidades ni textos manuales, ejecuta Down
-  hasta la migración anterior, comprueba datos e integridad y reaplica Up.
-  Prepara un repuesto y una compatibilidad ficticios y exige que Down falle con
-  SQL 51000 y el mensaje específico, manteniendo todas las filas, esquema e historia.
-  **Elimina exclusivamente esa relación de fixture mediante EF** (operación
-  prevista para independizar los casos, registrada en `fixture-removal.json`);
-  conserva el repuesto. Agrega un vehículo manual y prueba el rechazo separado.
-  No borra bases ni limpia el resto de los datos. Devuelve `ROLLBACK_VALIDATED`;
-  no instala marcas/claim de runner y no debe concederse acceso a MC360Runner.
-
-Los datos iniciales usan etiqueta `TEST_MIGRATION_<GUID>`, patentes `ZZ999ZZ` y,
-para rollback, `ZZ998ZZ`, exclusivas dentro de cada base nueva. El repuesto anterior
-usa SKU `LEGACY-MIGRATION`. Las pruebas funcionales reutilizan los fixtures
-`TEST_CONCURRENCY_<GUID aleatorio>`, cuentas example.invalid, lotes y OT independientes.
-La conservación de datos anteriores se verifica antes del seed: éste puede agregar
-catálogos ficticios adicionales, pero no forma parte del digest de la migración.
+El comando `prepare --confirm-create-isolated` crea una base nueva con el esquema consolidado completo.
+`prepare-catalogos --confirm-create-isolated` hace lo mismo y marca la base con `MC360_Concurrency_Purpose=CATALOGOS`;
+exige los dos opt-ins en `0`. Los modos históricos de actualización y reversión entre migraciones
+(`rollback-catalogos` y la preparación sobre el esquema anterior) se retiraron con la consolidación de migraciones:
+su código está en la etiqueta Git `respaldo/pre-consolidacion-migraciones`.
 
 ### Comandos de preparación propuestos (identidad preparadora)
 
@@ -480,22 +452,9 @@ $env:MC360_INTEGRATION_12C1 = '0'
 dotnet tests/MecaniCar360.ConcurrencySetup/bin/CierreB/net8.0/MecaniCar360.ConcurrencySetup.dll prepare-catalogos --confirm-create-isolated
 $codigoPreparacion = $LASTEXITCODE
 if ($codigoPreparacion -ne 0) { throw "Preparación fallida ($codigoPreparacion). No repetir." }
-# Exigir PREPARED, evidencia upgrade PASS, 23 IDs de migración y claim 0.
+# Exigir PREPARED y claim 0.
 ```
 
-```powershell
-# Preparadora; base separada para reversión, NO usar el GUID funcional.
-if ([Security.Principal.WindowsIdentity]::GetCurrent().Name -ine 'BOOK-JKTL5UI49E\cabra') { throw 'Identidad preparadora inesperada' }
-$env:MC360_CONCURRENCY_RUN_ID = 'f496d76a68ba42c3ba6c37c285cb7265'
-$base = 'MecaniCar360_Concurrency_' + $env:MC360_CONCURRENCY_RUN_ID
-$env:MC360_CONCURRENCY_CONNECTION = "Server=BOOK-JKTL5UI49E\CABRALPEDRO;Database=$base;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Enlist=False;MultipleActiveResultSets=False"
-$env:MC360_CONCURRENCY_EXECUTE = '0'
-$env:MC360_INTEGRATION_12C1 = '0'
-dotnet tests/MecaniCar360.ConcurrencySetup/bin/CierreB/net8.0/MecaniCar360.ConcurrencySetup.dll rollback-catalogos --confirm-create-isolated
-$codigoRollback = $LASTEXITCODE
-if ($codigoRollback -ne 0) { throw "Validación de reversión fallida ($codigoRollback). No repetir." }
-# Exigir ROLLBACK_VALIDATED y los tres registros rollback-*.json PASS.
-```
 
 ### Permisos y despliegue, posteriores a la preparación y con autorización
 

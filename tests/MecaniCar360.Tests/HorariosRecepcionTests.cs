@@ -97,18 +97,5 @@ public class HorariosRecepcionTests
         // La franja y el día de cupo se calculan con la misma fecha efectiva: al pasar a las 00:00 pertenece al día nuevo.
         if (admitida) Assert.Equal(t.Date, h.InicioFranja(t).Date);
     }
-    [Fact]
-    public void MigracionPendienteYConfiguracion_Inicializan24Y30()
-    {
-        var op = Assert.Single(new MecaniCar360.Migrations.ConfigurarCuposRecepcion().UpOperations
-            .OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.InsertDataOperation>());
-        Assert.Equal(24, op.Values[0, Array.IndexOf(op.Columns, "CupoDiario")]);
-        Assert.Equal(30, op.Values[0, Array.IndexOf(op.Columns, "ToleranciaMinutos")]);
-        var json = System.Text.Json.JsonDocument.Parse(CalificacionEntregaTests.Fuente("appsettings.json"));
-        var c = json.RootElement.GetProperty("ConfiguracionTaller");
-        Assert.Equal(45, c.GetProperty("DuracionFranjaTurnoMinutos").GetInt32());
-        Assert.Equal(30, c.GetProperty("MargenDespuesAperturaMinutos").GetInt32());
-        Assert.Equal(60, c.GetProperty("MargenAntesCierreMinutos").GetInt32());
-        Assert.Equal(2, c.GetProperty("TurnosPorFranja").GetInt32());
-    }
+
 }

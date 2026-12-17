@@ -46,18 +46,7 @@ public class StockIdempotenciaTests
         Assert.NotEqual(clave, controller.ViewData["Clave" + accion]);
     }
 
-    [Fact]
-    public void Migracion_SoloCreaTablaTecnicaEIndices()
-    {
-        var migracion = new MecaniCar360.Migrations.AgregarIdempotenciaMovimientosStock();
-        var operaciones = migracion.UpOperations;
-        var tabla = Assert.Single(operaciones.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateTableOperation>());
-        Assert.Equal("OperacionesStockIdempotentes", tabla.Name);
-        Assert.Equal(2, tabla.ForeignKeys.Count);
-        Assert.All(tabla.ForeignKeys, fk => Assert.Equal(Microsoft.EntityFrameworkCore.Migrations.ReferentialAction.NoAction, fk.OnDelete));
-        Assert.Equal(2, operaciones.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateIndexOperation>().Count());
-        Assert.Equal(3, operaciones.Count);
-    }
+
 
     private static byte[] Huella(params object?[] campos) => (byte[])typeof(StockService)
         .GetMethod("HuellaMovimiento", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, campos)!;
