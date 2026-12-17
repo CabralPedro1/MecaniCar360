@@ -461,7 +461,7 @@ Validación final de esta intervención: recompilación de aplicación y compila
 
 ## Validación del retiro del estado de anulación de factura — 12/12/2026
 
-Cambio local posterior a `51f8bea`, sin commit ni publicación. [Contrato y control previo de datos](CASOS-DE-USO.md#estados-de-factura-vigentes--12122026). Se conservan todas las evidencias históricas anteriores, que no se reatribuyen a esta modificación.
+Cambio local posterior a `51f8bea`, sin commit ni publicación. Contrato y control previo de datos. Se conservan todas las evidencias históricas anteriores, que no se reatribuyen a esta modificación.
 
 - `dotnet build MecaniCar360.sln --configuration Debug --no-restore -p:UseAppHost=false -v:q`: aprobado, 0 errores y 0 advertencias.
 - `dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration Debug --no-restore -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests' -v:q`: 893 aprobadas, 0 fallidas, 0 omitidas. Incluye comparación modelo/snapshot sin conexión SQL.

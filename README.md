@@ -105,7 +105,6 @@ Las dos discrepancias P1 de asignacion y decision de presupuestos estan corregid
 
 | Documento | Contenido |
 |---|---|
-| [Casos de uso](docs/CASOS-DE-USO.md) | Catálogo, actores, implementación y trazabilidad |
 | [Operación local](docs/OPERACION-LOCAL-1.0.md) | Configuración, arranque y diagnóstico |
 | [Seguridad y autorización](docs/seguridad-autorizacion.md) | Patentes, restricciones y evidencia disponible |
 
