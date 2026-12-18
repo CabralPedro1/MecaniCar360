@@ -75,7 +75,7 @@ El repositorio contiene **una única migración consolidada**, `20261217012633_I
 
 Antes de `Database.Migrate()` el arranque ejecuta un control del historial de migraciones (`Data/ControlHistorialMigraciones.cs`; se omite con `Arranque:ModoAceptacion=true`). Una base nueva migra; una base con historial de la serie anterior (`20260910030447_InitialCreate`) o ajeno se rechaza con `BaseIncompatibleException` antes de migrar, sembrar o recalcular integridad, sin modificar nada. Para usar una base anterior o recuperar la versión histórica (35 migraciones y transiciones DVH/DVV): `git checkout respaldo/pre-consolidacion-migraciones`.
 
-Instalación nueva (destino confirmado y autorizado): base vacía, migración inicial (`dotnet ef database update` o primer arranque), backup verificado, línea base con `tools/Integridad inicializar`, arranque (seed/bootstrap) y `verificar`. Secuencia exacta en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
+Instalación nueva (destino confirmado y autorizado): base vacía, migración inicial con `dotnet ef database update` (el primer arranque **no** crea el esquema: la verificación de integridad previa exige tablas y línea base), backup verificado, línea base con `tools/Integridad inicializar`, y recién entonces arranque (seed/bootstrap) y `verificar`. Secuencia exacta en [operación local](docs/OPERACION-LOCAL-1.0.md), [integridad DVH/DVV](docs/integridad-dvh-dvv.md) y [backup/restore](docs/backup-restore.md). No usar los comandos de aceptación como instalador de una base vacía.
 
 El arranque normal puede ejecutar migraciones e inicialización. La inicialización técnica `--sin-escrituras` confirma una ventana exclusiva: **no es una simulación**. No configurar `BootstrapAdmin:Password`: el bootstrap actual requiere destinatario explícito y crea ADMIN inactivo, sin contraseña utilizable. La emisión del enlace es una operación local privilegiada separada.
 
@@ -86,7 +86,7 @@ Los datos de cualquier instalación existente deben preservarse. Las menciones h
 Desde la raíz, ejecutar la suite principal excluyendo expresamente la integración SQL:
 
 ```powershell
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests' -v:q
 git diff --check
 ```
 

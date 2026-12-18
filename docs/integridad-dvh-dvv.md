@@ -73,7 +73,7 @@ El mutex serializa también transacciones EF de módulos no protegidos. Operacio
 El esquema (incluidas las columnas DVH, los checks y la tabla de verificadores) lo crea la migración consolidada `20261217012633_InitialCreate`. No certifica datos. La herramienta independiente `tools/Integridad` no ejecuta el startup web, seed ni migraciones. Una instalación nueva usa un único procedimiento, con aplicación y otros escritores detenidos:
 
 1. Preservar y verificar un backup FULL con CHECKSUM de la base destino según BLOQUE 10. La ventana sin escrituras comprende backup, migración e inicialización.
-2. Aplicar la migración inicial mediante EF (o el primer arranque, ver [operación local](OPERACION-LOCAL-1.0.md)). La factoría de diseño evita ejecutar el seed.
+2. Aplicar la migración inicial mediante `dotnet ef database update` (el primer arranque no crea el esquema; ver [operación local](OPERACION-LOCAL-1.0.md)). La factoría de diseño evita ejecutar el seed.
 3. Ejecutar la inicialización explícita con la misma configuración externa y entorno de la aplicación:
 
    ```powershell

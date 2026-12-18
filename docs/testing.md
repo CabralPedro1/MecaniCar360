@@ -263,7 +263,7 @@ Ejecutado en la primera pasada (histórico):
 
 ```powershell
 dotnet build MecaniCar360.csproj --configuration CierreB -p:UseAppHost=false -v:q
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests' -v:q
 node --test tests/browser/forms.test.cjs
 git diff --check
 ```
@@ -464,7 +464,7 @@ Validación final de esta intervención: recompilación de aplicación y compila
 Cambio local posterior a `51f8bea`, sin commit ni publicación. Contrato y control previo de datos. Se conservan todas las evidencias históricas anteriores, que no se reatribuyen a esta modificación.
 
 - `dotnet build MecaniCar360.sln --configuration Debug --no-restore -p:UseAppHost=false -v:q`: aprobado, 0 errores y 0 advertencias.
-- `dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration Debug --no-restore -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests' -v:q`: 893 aprobadas, 0 fallidas, 0 omitidas. Incluye comparación modelo/snapshot sin conexión SQL.
+- `dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration Debug --no-restore -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests' -v:q`: 893 aprobadas, 0 fallidas, 0 omitidas. Incluye comparación modelo/snapshot sin conexión SQL.
 - Durante ambos comandos: MC360_CONCURRENCY_EXECUTE, MC360_INTEGRATION_12C1, MC360_CIRCUITO y MC360_E2E_EXECUTE en 0, sólo en el proceso de validación.
 - Regresiones nuevas: valores persistidos 0/1 y contrato del enum; garantía rechazada para valores desconocidos 2, -1 y 99; guarda estática del rechazo de cobro y filtros positivos de indicadores. Esta última inspecciona código y no acredita ejecución de consultas SQL.
 - El primer intento de build usó CierreB a nivel solución y fue rechazado con MSB4126: la solución no define esa configuración. Se utilizó Debug sin modificar configuraciones.

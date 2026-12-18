@@ -158,7 +158,7 @@ La terminación forzada aparecerá como ejecución abortada, nunca como suite ap
 ```powershell
 dotnet build tests/MecaniCar360.ConcurrencySetup/MecaniCar360.ConcurrencySetup.csproj --configuration CierreB -p:UseAppHost=false
 dotnet build tests/MecaniCar360.ConcurrencyTests/MecaniCar360.ConcurrencyTests.csproj --configuration CierreB -p:UseAppHost=false
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests'
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests'
 git diff --check
 ```
 
