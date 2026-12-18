@@ -57,7 +57,7 @@ El encabezado mantiene nombre y notificaciones. **Mi cuenta** agrupa Mis datos p
 Comprobar con Tab, Enter, flechas y Escape el desplegable en escritorio y móvil. La revisión de marcado y los tests no sustituyen esta aceptación en navegador.
 
 ```powershell
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~SqlTests&FullyQualifiedName!~SqlIntegrationTests' -v:q
 git diff --check
 ```
 
@@ -194,7 +194,7 @@ vigentes: una reserva debe satisfacer ambos límites. Las excepciones por fecha 
 ser cero; eliminarlas restaura el valor diario predeterminado. Una reducción conserva
 las reservas y advierte si exceden el nuevo cupo. Reprogramar dentro de la misma fecha
 no incrementa su ocupación diaria, pero debe satisfacer el límite del horario destino.
-La atención inmediata consume la franja en la que ocurre y se admite desde la primera recepción hasta el límite de recepción (cierre menos margen; 17:00 con la configuración predeterminada), aunque su hora no coincida con una franja programada; sigue sujeta a cupo diario, capacidad de la franja y demás validaciones.
+La atención inmediata consume la franja en la que ocurre y se admite desde la primera recepción hasta el límite de recepción (cierre menos margen; 17:00 con la configuración predeterminada), aunque su hora no coincida con una franja programada; sigue sujeta a cupo diario, capacidad de la franja y demás validaciones. Además de `TURNO_CREAR`, el servidor exige la patente efectiva `INGRESO_REGISTRAR` (denegaciones individuales incluidas); la reserva propia del cliente (`CLIENTE_TURNO_CREAR`) sólo admite turnos programados y no acepta el indicador de atención inmediata.
 `ConfiguracionTaller` conserva apertura/cierre y capacidad e incorpora márgenes configurables
 `MargenDespuesAperturaMinutos=30` y `MargenAntesCierreMinutos=60`. La grilla parte de
 08:30 y no supera 17:00, por lo que su última recepción es 16:45. No hay pausa al mediodía.

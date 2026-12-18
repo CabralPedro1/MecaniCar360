@@ -414,10 +414,10 @@ namespace MecaniCar360.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken, Permiso("CLIENTE_TURNO_CREAR")]
-        public async Task<IActionResult> CrearPropio(int? vehiculoId, TipoTurno tipo, DateTime? fechaInicio, string motivo, string? observaciones, bool atencionInmediata = false)
+        public async Task<IActionResult> CrearPropio(int? vehiculoId, TipoTurno tipo, DateTime? fechaInicio, string motivo, string? observaciones)
         {
             if (!ModelState.IsValid) return BadRequest("Datos inválidos.");
-            var resultado = await _turnoService.CrearPropioAsync(SolicitanteId(), vehiculoId, tipo, fechaInicio, motivo, observaciones, atencionInmediata);
+            var resultado = await _turnoService.CrearPropioAsync(SolicitanteId(), vehiculoId, tipo, fechaInicio, motivo, observaciones);
             return resultado.Exitoso ? Ok(resultado) : BadRequest(resultado.Mensaje);
         }
 

@@ -86,9 +86,11 @@ Los datos de cualquier instalación existente deben preservarse. Las menciones h
 Desde la raíz, ejecutar la suite principal excluyendo expresamente la integración SQL:
 
 ```powershell
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~SqlTests&FullyQualifiedName!~SqlIntegrationTests' -v:q
 git diff --check
 ```
+
+El filtro excluye por convención de nombre: toda clase que abra SQL debe terminar en `SqlTests` o `SqlIntegrationTests`.
 
 La suite combina validaciones unitarias, contratos, marcado, HTTP en memoria y metadatos EF, incluida la comparación modelo/snapshot sin abrir SQL. No habilitar variables opt-in de integración ni ejecutar indiscriminadamente todos los proyectos.
 
