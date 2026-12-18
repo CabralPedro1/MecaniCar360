@@ -223,6 +223,17 @@ namespace MecaniCar360.Services
                     "No posee permisos para crear turnos.");
             }
 
+            // La atención inmediata es una operación interna: equivale a una recepción sin reserva previa y exige
+            // también INGRESO_REGISTRAR. Se resuelve con la misma autorización efectiva que usa la recepción
+            // (denegaciones individuales incluidas) y antes de consultar agenda, cupos o abrir transacciones.
+            if (atencionInmediata && !await _permisoService.TienePermisoAsync(
+                usuarioId,
+                "INGRESO_REGISTRAR"))
+            {
+                return ServiceResult.Error(
+                    "No posee permisos para registrar una atención inmediata.");
+            }
+
             return await CrearInternoAsync(
                 clienteId,
                 vehiculoId,
@@ -240,8 +251,7 @@ namespace MecaniCar360.Services
             TipoTurno tipo,
             DateTime? fechaInicio,
             string motivo,
-            string? observaciones = null,
-            bool atencionInmediata = false)
+            string? observaciones = null)
         {
             if (!await _permisoService.TienePermisoAsync(
                 usuarioId,
@@ -275,7 +285,7 @@ namespace MecaniCar360.Services
                 motivo,
                 usuarioId,
                 observaciones,
-                atencionInmediata);
+                atencionInmediata: false); // el cliente sólo reserva turnos programados
         }
 
         private async Task<ServiceResult> CrearInternoAsync(
