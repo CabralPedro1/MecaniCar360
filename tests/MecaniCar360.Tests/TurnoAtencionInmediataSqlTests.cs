@@ -148,6 +148,45 @@ public sealed class TurnoAtencionInmediataSqlTests
             return (turnos, historial, auditorias);
         }
 
+        public async Task<int?> CupoExcepcion(DateTime dia)
+        {
+            await using var db = Ctx();
+            return await db.CuposRecepcionFecha.AsNoTracking().Where(x => x.Fecha == dia.Date)
+                .Select(x => (int?)x.Cupo).SingleOrDefaultAsync();
+        }
+
+        // Aplica una excepción de cupo para el día y, pase lo que pase, deja ese día como estaba: restaura el cupo previo
+        // si existía una excepción, o elimina la que creó la prueba si no la había.
+        public async Task ConCupo(int admin, DateTime dia, int cupo, Func<Task> accion)
+        {
+            var previo = await CupoExcepcion(dia);
+            var aplicado = await Usar(admin, sp => sp.GetRequiredService<RecepcionAgendaService>().GuardarAsync(admin, cupo, 30, dia));
+            Assert.True(aplicado.Exitoso, aplicado.Mensaje);
+            ServiceResult restaurado;
+            try { await accion(); }
+            finally
+            {
+                restaurado = await Usar(admin, sp => sp.GetRequiredService<RecepcionAgendaService>()
+                    .GuardarAsync(admin, previo ?? 0, 30, dia, eliminar: previo == null));
+            }
+            Assert.True(restaurado.Exitoso, restaurado.Mensaje);
+            Assert.Equal(previo, await CupoExcepcion(dia));
+        }
+
+        // Día futuro sin turnos ni excepción de cupo, para no depender de datos de otras pruebas ni alterarlos.
+        public async Task<DateTime> DiaLibre(int desde)
+        {
+            await using var db = Ctx();
+            for (var intento = 0; intento < 50; intento++)
+            {
+                var dia = DateTime.Today.AddDays(desde + Random.Shared.Next(0, 300));
+                var hasta = dia.AddDays(1);
+                if (!await db.Turnos.AnyAsync(t => t.FechaInicio >= dia && t.FechaInicio < hasta)
+                    && !await db.CuposRecepcionFecha.AnyAsync(c => c.Fecha == dia)) return dia;
+            }
+            throw new InvalidOperationException("No se encontró un día libre para la prueba.");
+        }
+
         public Task<ServiceResult> Crear(int actor, int cliente, int? vehiculo, DateTime? fecha, string motivo, bool inmediata) =>
             Usar(actor, sp => sp.GetRequiredService<TurnoService>()
                 .CrearAsync(cliente, vehiculo, TipoTurno.Diagnostico, fecha, motivo, actor, null, inmediata));
@@ -226,7 +265,7 @@ public sealed class TurnoAtencionInmediataSqlTests
     }
 
     [SegSqlFact]
-    public async Task Cliente_NoPuedeSolicitarAtencionInmediata_PorServicioNiPorPeticionManipulada_SinEfectos()
+    public async Task Cliente_NoPuedeSolicitarAtencionInmediata_NiPorLaOperacionInternaNiReservandoSinFecha_SinEfectos()
     {
         await using var e = await Entorno.CrearAsync(TodoElDia);
         var s = Sufijo();
@@ -238,8 +277,10 @@ public sealed class TurnoAtencionInmediataSqlTests
         var directo = await e.Crear(cliente.UsuarioId, cliente.PersonaId, cliente.Vehiculos[0], null, "Intento directo", true);
         Assert.False(directo.Exitoso);
 
-        // Petición manipulada (atencionInmediata=true sin fecha) contra la acción del cliente: el parámetro ya no existe, se descarta
-        // y la reserva programada exige fecha.
+        // Reserva propia sin fecha (lo que quedaría de una petición con atencionInmediata=true): el servicio la rechaza porque
+        // la reserva programada exige fecha. Alcance: sólo servicio. Que MVC descarte el campo adicional del POST a
+        // Turno/CrearPropio lo cubre por contrato AtencionInmediataAutorizacionTests; la prueba HTTP extremo a extremo
+        // (cliente autenticado, antiforgery válido, 400 sin efectos) queda pendiente.
         var manipulada = await e.Usar(cliente.UsuarioId, sp => sp.GetRequiredService<TurnoService>()
             .CrearPropioAsync(cliente.UsuarioId, cliente.Vehiculos[0], TipoTurno.Diagnostico, null, "Intento manipulado"));
         Assert.False(manipulada.Exitoso);
@@ -283,21 +324,14 @@ public sealed class TurnoAtencionInmediataSqlTests
         var admin = await e.Admin(s);
         var caja = await e.Usuario("CAJA", "cajac" + s);
         var cliente = await e.ClienteHabilitado(s);
-        var hoy = DateTime.Today;
-        var cupo = await e.Usar(admin, sp => sp.GetRequiredService<RecepcionAgendaService>().GuardarAsync(admin, 0, 30, hoy));
-        Assert.True(cupo.Exitoso, cupo.Mensaje);
-        try
+        // La atención inmediata usa la fecha del servidor: el día no se puede elegir, por eso se restaura su configuración previa.
+        await e.ConCupo(admin, DateTime.Today, 0, async () =>
         {
             var r = await e.Crear(caja.UsuarioId, cliente.PersonaId, cliente.Vehiculos[0], null, "Sin cupo", true);
             Assert.False(r.Exitoso);
             Assert.Equal("No hay cupo de recepción para esa fecha.", r.Mensaje);
             Assert.Equal((0, 0, 0), await e.Huella(cliente.PersonaId, caja.UsuarioId));
-        }
-        finally
-        {
-            var limpiar = await e.Usar(admin, sp => sp.GetRequiredService<RecepcionAgendaService>().GuardarAsync(admin, 0, 30, hoy, eliminar: true));
-            Assert.True(limpiar.Exitoso, limpiar.Mensaje);
-        }
+        });
         Assert.Empty(await e.Errores());
     }
 
@@ -309,20 +343,21 @@ public sealed class TurnoAtencionInmediataSqlTests
         var admin = await e.Admin(s);
         var caja = await e.Usuario("CAJA", "cajag" + s);
         var cliente = await e.ClienteHabilitado(s);
-        var dia = DateTime.Today.AddDays(700 + Random.Shared.Next(0, 300));
+        var dia = await e.DiaLibre(700);
 
         var fuera = await e.Crear(caja.UsuarioId, cliente.PersonaId, cliente.Vehiculos[0], dia.AddHours(10).AddMinutes(10), "Fuera de grilla", false);
         Assert.False(fuera.Exitoso);
         Assert.Equal((0, 0, 0), await e.Huella(cliente.PersonaId, caja.UsuarioId));
 
-        var cupo = await e.Usar(admin, sp => sp.GetRequiredService<RecepcionAgendaService>().GuardarAsync(admin, 1, 30, dia));
-        Assert.True(cupo.Exitoso, cupo.Mensaje);
-        var primera = await e.Crear(caja.UsuarioId, cliente.PersonaId, cliente.Vehiculos[0], dia.AddHours(10), "Primera", false);
-        Assert.True(primera.Exitoso, primera.Mensaje);
-        var segunda = await e.Crear(caja.UsuarioId, cliente.PersonaId, cliente.Vehiculos[1], dia.AddHours(10), "Segunda", false);
-        Assert.False(segunda.Exitoso);
-        Assert.Equal("No hay cupo de recepción para esa fecha.", segunda.Mensaje);
-        Assert.Equal((1, 1, 1), await e.Huella(cliente.PersonaId, caja.UsuarioId));
+        await e.ConCupo(admin, dia, 1, async () =>
+        {
+            var primera = await e.Crear(caja.UsuarioId, cliente.PersonaId, cliente.Vehiculos[0], dia.AddHours(10), "Primera", false);
+            Assert.True(primera.Exitoso, primera.Mensaje);
+            var segunda = await e.Crear(caja.UsuarioId, cliente.PersonaId, cliente.Vehiculos[1], dia.AddHours(10), "Segunda", false);
+            Assert.False(segunda.Exitoso);
+            Assert.Equal("No hay cupo de recepción para esa fecha.", segunda.Mensaje);
+            Assert.Equal((1, 1, 1), await e.Huella(cliente.PersonaId, caja.UsuarioId));
+        });
         Assert.Empty(await e.Errores());
     }
 }
