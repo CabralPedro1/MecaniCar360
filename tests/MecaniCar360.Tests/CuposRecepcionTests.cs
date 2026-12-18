@@ -73,15 +73,5 @@ public class CuposRecepcionTests
         Assert.Contains("ValidarAtencionInmediataAsync", alta);
     }
 
-    [Fact]
-    public void Migracion_AditivaSinModificarTurnosHistoricos()
-    {
-        var ops = new MecaniCar360.Migrations.ConfigurarCuposRecepcion().UpOperations;
-        Assert.Equal(2, ops.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateTableOperation>().Count());
-        var inicial = Assert.Single(ops.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.InsertDataOperation>());
-        Assert.Equal("ConfiguracionRecepcion", inicial.Table);
-        Assert.Single(ops.OfType<Microsoft.EntityFrameworkCore.Migrations.Operations.CreateIndexOperation>());
-        Assert.Equal(4, ops.Count);
-        Assert.Equal("Recepcionado", MecaniCar360.Helpers.PresentacionTurno.Estado(EstadoTurno.Finalizado));
-    }
+
 }

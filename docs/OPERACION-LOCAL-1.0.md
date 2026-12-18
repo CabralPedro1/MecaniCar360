@@ -1,6 +1,6 @@
 # MecaniCar360 1.0 — operación local y aceptación
 
-> Alcance vigente — 11/12/2026: Google OAuth retirado definitivamente. Se conservan autorregistro por correo, invitaciones de CAJA, activación y recuperación/cambio de contraseña locales. Seguridad: `/SeguridadCliente/Cuenta`. La migración `RetirarIdentidadesExternasGoogle` elimina únicamente la tabla de identidades externas; aplicada y verificada en la base local de desarrollo durante esta limpieza (28 migraciones y 15 conjuntos DVV válidos). Esto no acredita su aplicación en otras instalaciones. Las referencias OAuth históricas no son funcionalidades ni pruebas pendientes actuales. Las migraciones históricas permanecen intactas.
+> Alcance vigente: Google OAuth retirado definitivamente. Se conservan autorregistro por correo, invitaciones de CAJA, activación y recuperación/cambio de contraseña locales. Seguridad: `/SeguridadCliente/Cuenta`. El esquema vigente lo crea la migración consolidada `20261217012633_InitialCreate` (ver [Instalación desde cero](#instalación-desde-cero--secuencia-explícita-no-ejecutada-en-esta-revisión)).
 
 
 Revisión vigente: 25/11/2026 sobre `c10d0ee`. Los resultados fechados de octubre se conservan como antecedentes, no como estado del entorno actual. Guía preparada por inspección y pruebas no SQL; no acredita una instalación nueva, restore ni aceptación manual ejecutados.
@@ -12,7 +12,7 @@ Requiere SDK capaz de compilar .NET 8, runtime ASP.NET Core 8 y SQL Server acces
 | Clave | Uso / precaución |
 |---|---|
 | `ConnectionStrings:DefaultConnection` | Confirmar servidor/base efectivos antes de arrancar; no imprimir la cadena. Destino elegido y autorizado por cada instalación; sobrescribir externamente la referencia local incluida en appsettings antes de ejecutar |
-| `Arranque:ModoAceptacion` | `true` evita migraciones/seed/bootstrap/catálogo; por defecto false. No impide escrituras de negocio |
+| `Arranque:ModoAceptacion` | `true` evita el control de historial, migraciones/seed/bootstrap/catálogo; por defecto false. No impide escrituras de negocio |
 | `BootstrapAdmin:Email` | Destinatario explícito de la activación inicial ADMIN; no se deduce de Smtp:User ni modifica cuentas existentes |
 | `BootstrapAdmin:OperadorSid` | SID Windows del operador autorizado para emitir/reemitir localmente; además requiere consola elevada |
 | `Smtp:Host`, `Port`, `User`, `Password`, `EnableSsl` | EmailService usa User como remitente y autenticación; TLS por defecto true. No enviar correo real sin autorización |
@@ -46,33 +46,9 @@ Esperado: 200 y formulario Login. El middleware permite continuar sólo con inte
 
 ## Pruebas seguras y diagnóstico
 
-### Retiro definitivo de Google y migración 28
+### Retiro definitivo de Google
 
-Identificador: `20261211235813_RetirarIdentidadesExternasGoogle`. Script para revisión: [SQL de la migración](../scripts/20261211235813_RetirarIdentidadesExternasGoogle.sql).
-
-No configurar proveedor, callback ni cookie externa. Los endpoints anteriores devuelven 404.
-El modelo conserva Persona, Usuario, invitaciones y enlaces de contraseña locales.
-La nueva migración elimina únicamente `IdentidadesExternas`; no cambia los 15 conjuntos DVH/DVV.
-
-**Estado histórico (11/12/2026), aplicada y verificada en la base local autorizada: 28 migraciones y 15 conjuntos DVV válidos.** El repositorio contiene hoy 35 migraciones y 20 conjuntos DVV. Antes de actualizar otra instalación o recrear una base, comprobar instancia,
-nombre, entorno y respaldo; solicitar confirmación explícita. No iniciar la aplicación para
-aplicar implícitamente la migración. No tocar bases E2E, Concurrency, compartidas o producción.
-Antes de migrar, verificar que cada cuenta vinculada tenga una credencial BCrypt local y una
-invitación consumida de la misma persona para su correo de acceso actual. Una cuenta creada
-con Google puede haber agregado contraseña sin pasar por esa invitación. En ese caso perdería
-el acceso al portal y a la recuperación de contraseña.
-
-La migración y el script detienen el borrado con el error 51001 si falta alguno
-de esos requisitos. Conservar los vínculos y resolver la verificación de titularidad con el
-responsable de la instalación antes de reintentar. No fabricar invitaciones consumidas ni
-vincular usuarios por coincidencia de correo. Si la migración 28 ya se aplicó, el control
-no se ejecuta retroactivamente. Ante cuentas afectadas, revisar el respaldo previo y solicitar
-autorización para la recuperación.
-
-`Up` elimina la tabla y sus identidades. `Down` recrea la estructura vacía, no recupera
-los vínculos eliminados. Recuperar datos requiere un respaldo verificado.
-Se conservan las 27 migraciones anteriores (cifras de esa fecha; ver el total actual en la sección de instalación).
-No recalcular DVH/DVV: la tabla retirada nunca perteneció a su cobertura.
+No configurar proveedor, callback ni cookie externa. Los endpoints anteriores devuelven 404. El modelo conserva Persona, Usuario, invitaciones y enlaces de contraseña locales; la tabla de identidades externas ya no existe en el esquema consolidado y no pertenece a la cobertura DVH/DVV. Procedimiento histórico de la migración que la retiró (control 51001, vínculos): ver tag `respaldo/pre-consolidacion-migraciones`.
 
 ### Menú personal
 
@@ -81,11 +57,11 @@ El encabezado mantiene nombre y notificaciones. **Mi cuenta** agrupa Mis datos p
 Comprobar con Tab, Enter, flechas y Escape el desplegable en escritorio y móvil. La revisión de marcado y los tests no sustituyen esta aceptación en navegador.
 
 ```powershell
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests' -v:q
 git diff --check
 ```
 
-No habilitar opt-in de integración ni ejecutar todos los proyectos indiscriminadamente. Resultado vigente (15/12/2026): build sin errores ni advertencias; 935 pruebas no SQL aprobadas, con modelo/snapshot alineados; 35 escenarios SQL aprobados en una base descartable. El arnés con identidad restringida y las integraciones con opt-in no se ejecutaron.
+No habilitar opt-in de integración ni ejecutar todos los proyectos indiscriminadamente. Resultado vigente (16/12/2026, migración consolidada): build sin errores; 1018 pruebas no SQL aprobadas (61 omitidas por opt-in, 0 fallos), con modelo/snapshot alineados; suite SQL completa aprobada sobre bases descartables nuevas. El arnés de concurrencia con identidad restringida no se ejecutó.
 
 | Síntoma | Comprobación mínima | Qué evitar |
 |---|---|---|
@@ -130,7 +106,7 @@ No se ejecutó preparación, backup, migraciones ni ninguno de esos casos en est
 
 ## Instalación nueva, backup y recuperación
 
-Una instalación nueva es una operación de base autorizada aparte: confirmar destino y versión → aplicar migraciones existentes → backup verificado y baseline según [integridad](integridad-dvh-dvv.md) → bootstrap normal → verificación. No usar este procedimiento para reinicializar desarrollo. `--sin-escrituras` confirma ventana exclusiva, no dry run.
+Una instalación nueva es una operación de base autorizada aparte: confirmar destino y versión → aplicar la migración inicial → backup verificado y baseline según [integridad](integridad-dvh-dvv.md) → bootstrap normal → verificación. No usar este procedimiento para reinicializar desarrollo. `--sin-escrituras` confirma ventana exclusiva, no dry run.
 
 Seguir [backup-restore.md](backup-restore.md) para scripts y permisos. Custodiar por separado SQL, evidencias físicas, código/versiones, configuración externa, claves Data Protection y certificados. SQL solo no recupera los archivos. Ante incidente conservar logs sanitizados y backups; no restaurar encima de MecaniCar360 sin autorización. Validar una recuperación en destino aislado cuando se autorice; no se declara ensayada por leer la guía.
 
@@ -208,12 +184,7 @@ como permiso para borrar o reinicializar la base de la defensa.
 
 ## Recepción con cupos diarios y ausencias automáticas
 
-La versión de turnos requiere la migración `20261116192945_ConfigurarCuposRecepcion`
-(posición 22 de las 35 migraciones actuales). Su presencia en código no demuestra aplicación en una instalación. Antes de iniciar esta versión,
-respaldar y verificar la base, revisar el script y autorizar por separado su aplicación.
-No ejecutar seeds ni recalcular la línea base DVH/DVV para incorporar esta configuración.
-La migración crea dos tablas, su configuración inicial y un índice de Turnos; no actualiza
-ni elimina reservas históricas. La configuración queda fuera del registro actual DVH/DVV;
+Las tablas de configuración de cupos y su valor inicial forman parte del esquema creado por la migración consolidada. No ejecutar seeds ni recalcular la línea base DVH/DVV para incorporar esta configuración. La configuración queda fuera del registro actual DVH/DVV;
 sus cambios administrativos generan auditorías protegidas por el coordinador existente.
 
 ADMIN efectivo accede a **Cupos de recepción**. Valor inicial: 24 recepciones por día
@@ -246,8 +217,7 @@ No cambiar el reloj para probarla: utilizar datos nuevos y horarios controlados.
 
 El servidor debe mantener el reloj sincronizado y el desplazamiento de la zona de la
 agenda; una discrepancia detiene el procesamiento en lugar de marcar ausencias con otra
-hora. El proceso periódico omite trabajo con migraciones pendientes; esto no reemplaza
-la aplicación previa de la migración para utilizar los formularios nuevos. Un salto
+hora. El proceso periódico omite trabajo con migraciones pendientes. Un salto
 incorrecto del reloj del sistema sigue siendo un riesgo operativo.
 
 Los indicadores ADMIN separan trabajo técnico pendiente, reparación finalizada,
@@ -270,18 +240,18 @@ Aplicar sólo a una instalación nueva autorizada; no reutilizar bases E2E, Conc
 1. Instalar SDK .NET 8 y SQL Server accesible. Restaurar con `dotnet restore MecaniCar360.csproj` y compilar CierreB. Requisitos: SDK .NET 8 (`net8.0`; no hay `global.json`), EF Core 8.0.2 y SQL Server. `CierreB` no está declarada en `MecaniCar360.sln` (sólo Debug/Release): compilar siempre el `.csproj` (`dotnet build MecaniCar360.csproj --configuration CierreB -p:UseAppHost=false`); `dotnet build MecaniCar360.sln -c CierreB` produce el aviso MSB4126 (configuración de solución inexistente). Para herramientas EF usar `dotnet ef --version`; si falta, instalar explícitamente una versión compatible, por ejemplo `dotnet tool install --global dotnet-ef --version 8.0.2`. No actualizar herramientas existentes a ciegas.
 2. Configurar externamente `ConnectionStrings:DefaultConnection` con la instancia y base nuevas autorizadas. Usar User Secrets en Development o `ConnectionStrings__DefaultConnection` temporal. La configuración versionada contiene una referencia de equipo local que **no debe usarse como destino predeterminado por un colaborador**. Nunca pegar conexiones privadas ni claves SMTP en documentación, commits o capturas. Configurar el destinatario ADMIN y SID reales según la sección de activación; consultar `whoami /user`. No existe contraseña ADMIN inicial.
 3. Verificar el certificado: `dotnet dev-certs https --check --trust`. Si no está disponible/confiado, su instalación o confianza requiere intervención local explícita (`dotnet dev-certs https --trust`). No omitir validaciones HTTPS para resolverlo. Puerto 7175 libre; `localhost` sólo sirve en ese equipo.
-4. Con la aplicación detenida, confirmar instancia/base con el operador SQL y que el destino nuevo no contiene datos. Fijar `$env:ASPNETCORE_ENVIRONMENT = 'Development'` si se usan User Secrets. `Data/MecaniCarContextDesignFactory.cs` carga configuración sin iniciar MVC/seed. Revisar y aplicar sólo el objetivo actual:
+4. Con la aplicación detenida, confirmar instancia/base con el operador SQL y que el destino es una base vacía o inexistente. Fijar `$env:ASPNETCORE_ENVIRONMENT = 'Development'` si se usan User Secrets. `Data/MecaniCarContextDesignFactory.cs` carga configuración sin iniciar MVC/seed. Opcionalmente revisar el script y luego aplicar la migración inicial con EF (paso obligatorio: el primer arranque no crea el esquema de una base vacía, porque la verificación de integridad previa exige tablas y línea base):
 
 ```powershell
-dotnet ef migrations script 0 20261216054617_CambioEmailClienteAutoservicio --project MecaniCar360.csproj --startup-project MecaniCar360.csproj --configuration CierreB --output "$env:TEMP/MC360-instalacion-revision.sql"
+dotnet ef migrations script --project MecaniCar360.csproj --startup-project MecaniCar360.csproj --configuration CierreB --output "$env:TEMP/MC360-instalacion-revision.sql"
 # Después de revisar el script, confirmar destino y autorizar la escritura:
-dotnet ef database update 20261216054617_CambioEmailClienteAutoservicio --project MecaniCar360.csproj --startup-project MecaniCar360.csproj --configuration CierreB
+dotnet ef database update --project MecaniCar360.csproj --startup-project MecaniCar360.csproj --configuration CierreB
 ```
 
-No reutilizar/sobrescribir un script de revisión anterior: elegir otra ruta si ya existe. Las migraciones son 35 (incrementales, desde `InitialCreate`) y la última es `20261216054617_CambioEmailClienteAutoservicio`; el objetivo del comando debe coincidir con ella (`ls Migrations`). No generar una nueva ni eliminar las históricas. El comando EF escribe exclusivamente en el destino de la configuración efectiva, por lo que la comprobación del paso 4 es obligatoria.
+No reutilizar/sobrescribir un script de revisión anterior: elegir otra ruta si ya existe. Existe una única migración, `20261217012633_InitialCreate` (`ls Migrations`); no generar otra ni editarla. El comando EF escribe exclusivamente en el destino de la configuración efectiva, por lo que la comprobación de este paso es obligatoria. El esquema completo lo crea la migración; el catálogo de seguridad (roles, familias, patentes y asociaciones) lo siembra `InicializadorBD`, no la migración. Su `Down` rechaza el retroceso (THROW 51001/51002) si existen líneas base DVV o cuentas.
 
 5. Antes del primer seed: ejecutar `scripts/backup.ps1` con `-ConnectionString` SecureString y `-ServerBackupDirectory` del servidor, siguiendo [backup-restore.md](backup-restore.md). El script usa COPY_ONLY/CHECKSUM y VERIFYONLY; conservar ruta, tamaño, SHA-256 y copia adicional verificada. No incluir el `.bak` en Git.
-6. Inicializar una única línea base sobre el esquema nuevo completo (las 35 migraciones; cubre las 20 tablas protegidas, incluida `PersonaPatentes`). No usar `transicionar*` en una instalación nueva: esas transiciones son sólo para bases existentes (orden: `transicionar`, `transicionar-auditoria`, `transicionar-permisos`, `transicionar-excepciones`, luego `verificar`). La inicialización requiere backup ya verificado y ventana exclusiva. Estos comandos son operaciones autorizables, **no diagnósticos sin escritura**:
+6. Inicializar una única línea base sobre el esquema creado por la migración consolidada (cubre las 20 tablas protegidas, incluida `PersonaPatentes`). No usar `transicionar*` en una instalación nueva: esos comandos siguen en la herramienta pero sólo aplican a bases del esquema anterior (procedimiento histórico: tag `respaldo/pre-consolidacion-migraciones`). La inicialización requiere backup ya verificado y ventana exclusiva. Estos comandos son operaciones autorizables, **no diagnósticos sin escritura**:
 
 ```powershell
 dotnet run --project tools/Integridad/Integridad.csproj -- inicializar --proyecto . --backup '<ruta del backup accesible para SQL Server>' --confirmar-linea-base --sin-escrituras
@@ -290,14 +260,18 @@ dotnet run --project tools/Integridad/Integridad.csproj -- verificar --proyecto 
 
 Exigir código 0 e integridad válida. Si hay baseline previa/parcial o error, detenerse; no recalcular ni reparar automáticamente.
 
-7. Con todas las migraciones aplicadas y la integridad válida, iniciar una vez el bootstrap normal autorizado: `dotnet run --no-build --project MecaniCar360.csproj --configuration CierreB --launch-profile https -- --Arranque:ModoAceptacion=false`. Este arranque puede migrar y crear seguridad, ADMIN pendiente y catálogo inicial; **no es sólo lectura**. Confirmar esquema objetivo antes de invocarlo. Verificar integridad posterior y ADMIN pendiente, luego detener este host con Ctrl+C y volver al arranque de aceptación. No hay garantía de atomicidad de todo el seed como una única operación; ante fallo conservar estado y diagnosticar.
+7. Con la migración aplicada por EF (paso 4), el backup verificado (paso 5), la línea base inicializada (paso 6) y la integridad válida, iniciar una vez el bootstrap normal autorizado: `dotnet run --no-build --project MecaniCar360.csproj --configuration CierreB --launch-profile https -- --Arranque:ModoAceptacion=false`. Este arranque puede migrar y crear seguridad, ADMIN pendiente y catálogo inicial; **no es sólo lectura**. Confirmar esquema objetivo antes de invocarlo. Verificar integridad posterior y ADMIN pendiente, luego detener este host con Ctrl+C y volver al arranque de aceptación. No hay garantía de atomicidad de todo el seed como una única operación; ante fallo conservar estado y diagnosticar.
 8. Emitir el enlace ADMIN desde la consola elevada autorizada mediante el comando documentado arriba; activa SMTP real sólo con autorización. Completar navegador y login sin registrar token/contraseña. Después crear cuentas y datos por formularios normales, con autorización por escenario.
 
-El arranque normal (paso 7) ejecuta `Database.Migrate()` en `InicializadorBD` salvo `Arranque:ModoAceptacion=true`, por lo que migrar antes con EF y preparar la línea base es lo que evita que el seed corra sin ella. La instalación desde cero con las 35 migraciones sobre una base descartable se probó en las revisiones SEGURIDAD-13/14 (informes externos, no incluidos en el repositorio); esta guía y su secuencia exacta **no se ejecutaron en esta revisión documental (NO EJECUTADO)**. No se probó una instalación nueva de un colaborador. Tampoco se verificaron servidor, certificado, permisos, respaldo ni estado de una base. Para actualizar una instalación existente: backup previo de datos y evidencias, script entre migraciones efectivamente aplicadas y objetivo, revisión de compatibilidad y ejecución autorizada; no seguir la inicialización de baseline de una instalación nueva.
+El arranque normal (paso 7) ejecuta primero el control del historial de migraciones (`Data/ControlHistorialMigraciones.cs`, que lee sólo `__EFMigrationsHistory`) y luego `Database.Migrate()` en `InicializadorBD`, salvo `Arranque:ModoAceptacion=true`; migrar antes con EF y preparar la línea base es lo que evita que el seed corra sin ella. Clasificación del control: base nueva (sin tablas o inexistente) migra; base consolidada (historial sólo con la migración consolidada) continúa; base con historial de la serie anterior (`20260910030447_InitialCreate`) o ajeno/mezclado/tablas sin historial no migra: se lanza `BaseIncompatibleException` con diagnóstico en español y se detiene el arranque antes de migrar, sembrar o recalcular integridad, sin modificar la base.
+
+**Base con historial anterior.** No se migra ni se transforma automáticamente. Opciones: usar una base nueva, o recuperar la versión histórica con `git checkout respaldo/pre-consolidacion-migraciones` (tag con las 35 migraciones; ahí rige el procedimiento previo de actualización y las transiciones DVH/DVV `transicionar*`). Esta guía no documenta una migración de datos entre ambas series.
+
+Esta guía y su secuencia exacta **no se ejecutaron en esta revisión documental (NO EJECUTADO)**; tampoco se verificaron servidor, certificado, permisos, respaldo ni estado de una base.
 
 ### Actualización del catálogo de seguridad y modo aceptación
 
-`Arranque:ModoAceptacion=true` omite migraciones, seed y bootstrap: una base sembrada con una versión anterior conserva su catálogo (por ejemplo, sin `ORDEN_CERRAR`) aunque el binario sea nuevo. No es un defecto del control de acceso (falla cerrado): para aplicar la actualización hay que iniciar **una vez** sin ese modo, con instancia/base confirmadas y respaldo previo. Desde la rama `refactor/optimizacion-seguridad` el arranque registra advertencias de sólo lectura (`CatalogoSeguridad`) si faltan patentes obligatorias o quedan patentes/familias obsoletas. En bases existentes con DVH/DVV, completar antes del arranque el [procedimiento de actualización](#permisos-individuales--procedimiento-de-actualización-de-una-base-existente).
+`Arranque:ModoAceptacion=true` omite migraciones, seed y bootstrap: una base sembrada con una versión anterior conserva su catálogo (por ejemplo, sin `ORDEN_CERRAR`) aunque el binario sea nuevo. No es un defecto del control de acceso (falla cerrado): para aplicar la actualización hay que iniciar **una vez** sin ese modo, con instancia/base confirmadas y respaldo previo. Desde la rama `refactor/optimizacion-seguridad` el arranque registra advertencias de sólo lectura (`CatalogoSeguridad`) si faltan patentes obligatorias o quedan patentes/familias obsoletas. En bases existentes con DVH/DVV, ver [bases del esquema anterior](#permisos-individuales--bases-del-esquema-anterior).
 
 
 ## Pruebas SQL en bases descartables (rama `refactor/optimizacion-seguridad`)
@@ -325,13 +299,6 @@ Los PDF se generan con PDFsharp y la fuente Arial de Windows (`GlobalFontSetting
 
 `FacturacionCircuitoSqlIntegrationTests` registra las marcas de todos los datos ficticios (incluido el segundo cliente de `MC360_CIRCUITO_PENDIENTES=1`) antes de crearlos y las limpia en el `finally`, también ante una aserción fallida; luego comprueba que no queden personas, cuentas ni invitaciones. `MC360_CIRCUITO_CONSERVAR=1` omite la limpieza para inspección manual en una base descartable.
 
-## Permisos individuales — procedimiento de actualización de una base existente
+## Permisos individuales — bases del esquema anterior
 
-Sólo sobre bases descartables hasta su validación; **no** aplicar a `MecaniCar360` ni `MecaniCar360_Documentacion` sin autorización específica.
-
-1. Confirmar la base de destino, detener los escritores y verificar un respaldo FULL con CHECKSUM de esa base. Mantener la ventana exclusiva durante la actualización. Ver [respaldo y restauración](backup-restore.md).
-2. Aplicar las migraciones pendientes hasta `PermisosIndividualesPersona`. La nueva tabla `PersonaPatentes` debe estar vacía y sin línea base.
-3. Con `tools/Integridad`, completar sólo las [transiciones pendientes](integridad-dvh-dvv.md) en este orden: `transicionar`, `transicionar-auditoria`, `transicionar-permisos`, `transicionar-excepciones`. Si la base ya tiene los 19 DVV de la etapa de permisos, ejecutar únicamente la última. Cada transición requiere `--backup "<ruta del respaldo>" --confirmar-transicion --sin-escrituras`. El último indicador confirma la ventana exclusiva y la operación escribe verificadores.
-4. Ejecutar `verificar` y exigir integridad válida para las 20 tablas antes de iniciar la aplicación. Si falta el DVV de `PersonaPatentes`, la verificación previa impide el seed y las peticiones reciben HTTP 503.
-5. Iniciar la aplicación sin `Arranque:ModoAceptacion`. El seed divide `STOCK_MOVIMIENTO` y `STOCK_MODIFICAR`, crea `USUARIO_PERMISOS_ADMINISTRAR` y comprueba que cada rol conserve sus operaciones.
-6. Volver a ejecutar `verificar` y comprobar el catálogo de 85 patentes, 36 familias, 86 asociaciones familia-patente y 22 rol-familia.
+El procedimiento de actualización de una base existente con transiciones encadenadas (`transicionar`, `transicionar-auditoria`, `transicionar-permisos`, `transicionar-excepciones`) ya no aplica al esquema consolidado: los comandos permanecen en `tools/Integridad` pero sólo sirven para bases del esquema anterior. Procedimiento histórico: ver tag `respaldo/pre-consolidacion-migraciones`. En una instalación nueva, tras `inicializar` y el primer arranque, ejecutar `verificar` y comprobar el catálogo sembrado (85 patentes, 36 familias, 86 asociaciones familia-patente y 22 rol-familia) y las 20 tablas protegidas.

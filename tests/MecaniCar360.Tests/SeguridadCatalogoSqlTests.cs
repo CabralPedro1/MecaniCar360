@@ -1896,74 +1896,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         Assert.DoesNotContain(visto, e.Correo.Destinos);
     }
 
-    [SegSqlFact]
-    public async Task Migracion_Down_SeRechazaConLineaBaseYPermiteRevertirYReaplicarAntesDeLaTransicion()
-    {
-        await using var e = Entorno.Crear();
-        var baseDatos = new SqlConnectionStringBuilder(e.Cs).InitialCatalog;
-        var backup = $@"C:\SQLData\Backup\{baseDatos}_down_{Guid.NewGuid():N}.bak";
-        await e.Sql($"BACKUP DATABASE [{baseDatos}] TO DISK=N'{backup}' WITH CHECKSUM, INIT, FORMAT");
-        const string anterior = "20261215022703_CierreOrdenYMaterialRecuperable";
-        const string actual = "20261215195312_SeguridadCatalogoIntegridad";
-        const string ultima = "20261216001840_PermisosIndividualesPersona";
-        async Task Migrar(string? destino) { await using var db = e.NuevoContexto(); await Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>(db).MigrateAsync(destino); }
-        async Task<bool> TieneDvh() => await e.Escalar<int>("SELECT COUNT(*) FROM sys.columns WHERE object_id=OBJECT_ID('dbo.Familias') AND name='DVH'") == 1;
-        async Task<bool> ExisteTablaExcepciones() => await e.Escalar<int>("SELECT COUNT(*) FROM sys.tables WHERE name='PersonaPatentes'") == 1;
-        Assert.True(await TieneDvh());
-        Assert.Equal(20, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
 
-        // 0) Con la línea base de PersonaPatentes la reversión de la última migración se rechaza sin tocar el esquema (51002).
-        var ex0 = await Assert.ThrowsAnyAsync<Exception>(() => Migrar(actual));
-        Assert.Contains("51002", ex0.ToString());
-        Assert.True(await ExisteTablaExcepciones());
-        Assert.Empty(await e.ErroresIntegridad());
-
-        // 1) Sin línea base pero CON excepciones registradas, tampoco se descartan (51003).
-        await e.Sql("DELETE DigitosVerificadoresVerticales WHERE NombreEntidad='PersonaPatentes'");
-        if (await e.Escalar<int>("SELECT COUNT(*) FROM PersonaPatentes") > 0)
-        {
-            var ex1 = await Assert.ThrowsAnyAsync<Exception>(() => Migrar(actual));
-            Assert.Contains("51003", ex1.ToString());
-            Assert.True(await ExisteTablaExcepciones());
-            await e.Sql("DELETE PersonaPatentes");   // base descartable: se vacía para continuar el recorrido
-        }
-
-        // 2) Vacía y sin línea base: se revierte y se reaplica; la etapa de excepciones se establece de nuevo.
-        await Migrar(actual);
-        Assert.False(await ExisteTablaExcepciones());
-        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId='{ultima}'"));
-        await Migrar(ultima);
-        Assert.True(await ExisteTablaExcepciones());
-        await using (var db = e.NuevoContexto()) { await new IntegridadService(db).TransicionarExcepcionesAsync(backup, true, true); }
-        Assert.Empty(await e.ErroresIntegridad());
-        Assert.Equal(20, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
-
-        // 3) Más atrás: con la línea base de las cuatro tablas de permisos, la reversión se rechaza (51001) tras revertir sólo la última.
-        await e.Sql("DELETE DigitosVerificadoresVerticales WHERE NombreEntidad='PersonaPatentes'");
-        var ex = await Assert.ThrowsAnyAsync<Exception>(() => Migrar(anterior));
-        Assert.Contains("51001", ex.ToString());
-        Assert.True(await TieneDvh());
-        Assert.Contains(actual, await e.Escalar<string>($"SELECT MigrationId FROM __EFMigrationsHistory WHERE MigrationId='{actual}'") ?? "");
-
-        // 4) Antes de la transición de las cuatro tablas (sin DVV) se puede revertir; luego se reaplica y se transiciona toda la cadena.
-        await e.Sql("DELETE DigitosVerificadoresVerticales WHERE NombreEntidad IN ('Familias','Patentes','RolFamilias','FamiliaPatentes')");
-        await Migrar(anterior);
-        Assert.False(await TieneDvh());
-        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId IN ('{actual}','{ultima}')"));
-        await Migrar(ultima);
-        Assert.True(await TieneDvh());
-        await using (var db = e.NuevoContexto()) { try { await new IntegridadService(db).TransicionarPermisosAsync(backup, true, true); } catch (IntegridadException exI) { Assert.Fail(string.Join(";", exI.Errores.Take(8).Select(x => x.Entidad + ":" + x.Tipo))); } }
-        await using (var db = e.NuevoContexto()) { await new IntegridadService(db).TransicionarExcepcionesAsync(backup, true, true); }
-        Assert.Empty(await e.ErroresIntegridad());
-        Assert.Equal(20, await e.Escalar<int>("SELECT COUNT(*) FROM DigitosVerificadoresVerticales"));
-
-        // 5) Reponer las migraciones posteriores (BloqueoTemporalCuenta, CambioEmailClienteAutoservicio): revertir "la última" de esta
-        // prueba también las deshace. Las tablas que crean no son protegidas, por lo que el recorrido anterior no depende de ellas.
-        await Migrar(null);
-        Assert.Equal(1, await e.Escalar<int>("SELECT COUNT(*) FROM sys.tables WHERE name='IntentosAcceso'"));
-        Assert.Equal(1, await e.Escalar<int>("SELECT COUNT(*) FROM sys.tables WHERE name='CambiosEmailCliente'"));
-        Assert.Empty(await e.ErroresIntegridad());
-    }
 
     [SegSqlFact]
     public async Task ExportarAuditoria_EscrituraConcurrenteEntreIndicadoresYFilas_DevuelveUnaVistaConsistente()

@@ -21,6 +21,7 @@ public class ProgramArranqueConexionTests
             @"scope\.ServiceProvider\.GetRequiredService<IntegridadService>\(\),\s*" +
             @"scope\.ServiceProvider\.GetRequiredService<EstadoIntegridad>\(\),\s*" +
             @"\(\)\s*=>\s*InicializadorBD\.Inicializar\(context,\s*builder\.Configuration\),\s*" +
-            "omitirInicializacion:\\s*builder\\.Configuration\\.GetValue<bool>\\(\"Arranque:ModoAceptacion\"\\)\\s*\\)", source);
+            "omitirInicializacion:\\s*builder\\.Configuration\\.GetValue<bool>\\(\"Arranque:ModoAceptacion\"\\),\\s*" +
+            @"controlPrevio:\s*exigirControl\s*\?\s*\(\)\s*=>\s*MecaniCar360\.Data\.ControlHistorialMigraciones\.ExigirCompatible\(context\)\s*:\s*null\s*\)", source);
     }
 }

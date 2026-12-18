@@ -7,7 +7,7 @@
 | Compilación completa (`CierreB`, `-t:Rebuild`) | Sin errores ni advertencias |
 | Suite no SQL (`MecaniCar360.Tests`, excluidas las integraciones SQL con opt-in) | 935 aprobadas, 0 fallidas; incluye la comparación modelo/snapshot |
 | SQL sobre base descartable `MecaniCar360_Concurrency_<GUID>` (autorregistro, cierre de órdenes, ampliaciones, facturación y entrega) | 25 escenarios aprobados; DVH/DVV y claves foráneas verificados al finalizar cada uno; la base se eliminó |
-| Migraciones nuevas (Up/Down/Up en base descartable) | Aprobadas, con conservación de datos; el `Down` de `CierreOrdenYMaterialRecuperable` no es seguro tras usar las funciones nuevas |
+| Migraciones nuevas (Up/Down/Up en base descartable; resultados previos a la consolidación) | Aprobadas, con conservación de datos; el `Down` de `CierreOrdenYMaterialRecuperable` no es seguro tras usar las funciones nuevas |
 | Arnés de concurrencia con identidad restringida (28 escenarios) | No ejecutado |
 | `OnboardingSqlIntegrationTests` y `FacturacionCircuitoSqlIntegrationTests` | No ejecutados (requieren opt-in y base preparada) |
 | Recorridos en navegador y POST HTTP reales | No ejecutados |
@@ -263,7 +263,7 @@ Ejecutado en la primera pasada (histórico):
 
 ```powershell
 dotnet build MecaniCar360.csproj --configuration CierreB -p:UseAppHost=false -v:q
-dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests' -v:q
+dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests' -v:q
 node --test tests/browser/forms.test.cjs
 git diff --check
 ```
@@ -321,7 +321,7 @@ Implementaci?n en `StockService.Idempotencia.cs`, `StockService.Lotes.cs`, `Stoc
 
 `OperacionesStockIdempotentes` registra s?lo resultados exitosos, asociados al usuario, operaci?n, huella SHA-256 determinista de los par?metros efectivos y movimiento ?nico. La consulta protegida de clave ocurre dentro de `EjecutarStockAsync`, despu?s del bloqueo global de integridad y antes de OT/inventario. Un reintento coincidente devuelve el mensaje original sin repetir movimiento, lote, auditor?a o notificaci?n; otra identidad/operaci?n/huella se rechaza. Se revalida permiso vigente incluso para recuperar resultados. Un rollback elimina conjuntamente el movimiento y el registro t?cnico; no se almacena un estado pendiente ni se borran claves autom?ticamente. No se modific? el consumo incremental de presupuestos.
 
-Migraci?n generada `20261103234453_AgregarIdempotenciaMovimientosStock`: crea una tabla vac?a con PK de clave, ?ndice ?nico de movimiento, ?ndice de usuario y FKs sin cascada; no modifica datos hist?ricos. **No aplicada.** No iniciar la aplicaci?n para aplicarla: el arranque normal puede migrar/ejecutar seed. Su aplicaci?n futura requiere autorizaci?n y procedimiento controlado.
+Registro histórico: la tabla técnica de idempotencia de movimientos de stock (clave, índice único de movimiento, índice de usuario y FKs sin cascada) forma hoy parte del esquema de la migración consolidada.
 
 La tabla t?cnica queda fuera de DVH/DVV conforme a la cobertura explícita de tablas descrita en `integridad-dvh-dvv.md`. No se cambia el registro ni la l?nea base. Movimientos, lotes, repuestos y auditor?as conservan su protecci?n transaccional. Una alteraci?n directa de la nueva tabla no se detecta mediante DVH/DVV; la huella de solicitud no es un verificador de integridad de dicha tabla.
 
@@ -417,13 +417,13 @@ escenarios originales ni la aceptación integral.
 
 `CuposRecepcionTests` verifica reglas de conteo, límites temporales, exclusión de ingresos,
 autorización, traducción relacional sin conexión, coincidencia modelo/snapshot y carácter
-aditivo de la migración `20261116192945_ConfigurarCuposRecepcion`. Se mantienen las pruebas
+aditivo de la configuración de cupos. Se mantienen las pruebas
 previas. Las comprobaciones estructurales no acreditan por sí solas exclusión mutua SQL.
 
 Se agregaron ocho variantes SQL en `SqlConcurrencyTests.CuposRecepcion.cs` utilizando el
 harness existente, **sin ejecutarlas**. Detalle y filtro en el
 [README del harness](../tests/MecaniCar360.ConcurrencyTests/README.md#cupos-de-recepción-casos-pendientes).
-Requieren una base aislada nueva con las 22 migraciones y autorización independiente;
+Requieren una base aislada nueva con la migración consolidada y autorización independiente;
 no reutilizar bases ni claims de campañas cerradas. Los cierres SEC y ADMINACT anteriores
 no acreditan este rediseño. B1 y la aceptación manual permanecen pendientes.
 
@@ -440,7 +440,7 @@ de esquema. La suite existente sigue verificando ausencias y exclusión de recep
 
 ## Catálogos ADMIN y excepciones de vehículo — validación pendiente de aplicación
 
-Migración preparada: `20261120023415_ExcepcionesVehiculoCompatibilidadRepuestos`, posterior a `20261116192945_ConfigurarCuposRecepcion`. No aplicada por esta intervención. Script de revisión: `scripts/20261120023415_ExcepcionesVehiculoCompatibilidadRepuestos.sql`.
+Registro histórico de la migración que introdujo las excepciones de vehículo y compatibilidad de repuestos (hoy incorporada al esquema consolidado; el script por migración ya no existe, ver tag `respaldo/pre-consolidacion-migraciones`).
 
 Antes de generarla se ejecutó la comparación modelo/snapshot existente (PASS) y una comparación de operaciones que permitió sólo dos FK nullable en Vehiculos, dos columnas manuales, el CHECK de combinaciones y la tabla/índice de compatibilidad. No hay seed, cargas, reinterpretación de textos ni cambios a la cobertura DVH/DVV. El Up conserva los IDs existentes, agrega campos nullable y la tabla vacía. El Down está bloqueado si existen compatibilidades o referencias manuales: no sustituye NULL por IDs ficticios ni borra información de esta funcionalidad. Un rollback posterior al uso requiere un procedimiento de preservación aprobado.
 
@@ -464,7 +464,7 @@ Validación final de esta intervención: recompilación de aplicación y compila
 Cambio local posterior a `51f8bea`, sin commit ni publicación. Contrato y control previo de datos. Se conservan todas las evidencias históricas anteriores, que no se reatribuyen a esta modificación.
 
 - `dotnet build MecaniCar360.sln --configuration Debug --no-restore -p:UseAppHost=false -v:q`: aprobado, 0 errores y 0 advertencias.
-- `dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration Debug --no-restore -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests' -v:q`: 893 aprobadas, 0 fallidas, 0 omitidas. Incluye comparación modelo/snapshot sin conexión SQL.
+- `dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration Debug --no-restore -p:UseAppHost=false --filter 'FullyQualifiedName!~OnboardingSqlIntegrationTests&FullyQualifiedName!~FacturacionCircuitoSqlIntegrationTests&FullyQualifiedName!~ControlHistorialMigracionesSqlTests&FullyQualifiedName!~PermisosIndividualesSqlTests&FullyQualifiedName!~SeguridadCatalogoSqlTests' -v:q`: 893 aprobadas, 0 fallidas, 0 omitidas. Incluye comparación modelo/snapshot sin conexión SQL.
 - Durante ambos comandos: MC360_CONCURRENCY_EXECUTE, MC360_INTEGRATION_12C1, MC360_CIRCUITO y MC360_E2E_EXECUTE en 0, sólo en el proceso de validación.
 - Regresiones nuevas: valores persistidos 0/1 y contrato del enum; garantía rechazada para valores desconocidos 2, -1 y 99; guarda estática del rechazo de cobro y filtros positivos de indicadores. Esta última inspecciona código y no acredita ejecución de consultas SQL.
 - El primer intento de build usó CierreB a nivel solución y fue rechazado con MSB4126: la solución no define esa configuración. Se utilizó Debug sin modificar configuraciones.

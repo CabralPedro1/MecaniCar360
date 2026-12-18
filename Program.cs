@@ -349,11 +349,17 @@ builder.Services.AddScoped<AltaPersonalService>();
                         .GetRequiredService<
                             MecaniCarContext>();
 
+                // Control previo (sólo lectura): detiene el arranque ante una base con historial anterior o desconocido
+                // (BaseIncompatibleException); un fallo de conexión compromete la integridad (503). En modo aceptación
+                // no se migra ni se siembra, por lo que no se exige.
+                var exigirControl = !builder.Configuration.GetValue<bool>("Arranque:ModoAceptacion");
+
                 ArranqueIntegridad.EjecutarAsync(
                     scope.ServiceProvider.GetRequiredService<IntegridadService>(),
                     scope.ServiceProvider.GetRequiredService<EstadoIntegridad>(),
                     () => InicializadorBD.Inicializar(context, builder.Configuration),
-                    omitirInicializacion: builder.Configuration.GetValue<bool>("Arranque:ModoAceptacion")).GetAwaiter().GetResult();
+                    omitirInicializacion: builder.Configuration.GetValue<bool>("Arranque:ModoAceptacion"),
+                    controlPrevio: exigirControl ? () => MecaniCar360.Data.ControlHistorialMigraciones.ExigirCompatible(context) : null).GetAwaiter().GetResult();
 
                 // Diagnóstico de sólo lectura del catálogo de seguridad (también en modo aceptación).
                 try

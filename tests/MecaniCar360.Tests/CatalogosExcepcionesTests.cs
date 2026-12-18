@@ -198,22 +198,7 @@ public class CatalogosExcepcionesTests
         Assert.DoesNotContain("RepuestoModelosCompatibles", f("Services/PresupuestoService.cs"));
     }
 
-    [Fact]
-    public void Migracion_NoModificaDatosExistentesYProtegeReversion()
-    {
-        using var db = Contexto();
-        var assembly = db.GetService<IMigrationsAssembly>();
-        var tipo = assembly.Migrations.Single(m => m.Key.EndsWith("_ExcepcionesVehiculoCompatibilidadRepuestos")).Value;
-        var migracion = assembly.CreateMigration(tipo, db.Database.ProviderName!);
-        Assert.DoesNotContain(migracion.UpOperations, o => o is DropColumnOperation or DropTableOperation or DeleteDataOperation or UpdateDataOperation or InsertDataOperation or SqlOperation);
-        Assert.Equal(2, migracion.UpOperations.OfType<AlterColumnOperation>().Count());
-        Assert.All(migracion.UpOperations.OfType<AlterColumnOperation>(), o => { Assert.Equal("Vehiculos", o.Table); Assert.True(o.IsNullable); });
-        var tabla = Assert.Single(migracion.UpOperations.OfType<CreateTableOperation>());
-        Assert.Equal("RepuestoModeloCompatible", tabla.Name); Assert.Equal(2, tabla.ForeignKeys.Count);
-        Assert.Equal(new[] { "RepuestoId", "ModeloId" }, tabla.PrimaryKey!.Columns);
-        var guardia = Assert.IsType<SqlOperation>(migracion.DownOperations.First());
-        Assert.Contains("THROW", guardia.Sql); Assert.Contains("RepuestoModeloCompatible", guardia.Sql); Assert.Contains("MarcaManual", guardia.Sql);
-    }
+
 
     [Fact]
     public void Compatibilidad_EnTransaccionConAuditoriaSinCambiarConsumidores()

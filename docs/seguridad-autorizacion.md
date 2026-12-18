@@ -12,7 +12,7 @@ La administración de empleados y `PersonaService.AsignarRolAsync/QuitarRolAsync
 
 Regresión no SQL: `SeguridadEstructuralTests` invoca todas las acciones estructurales con identidades simuladas de los cinco perfiles y los servicios sin dependencias de persistencia, comprobando rechazo y conservación de las entradas. Esto acredita rechazo previo al acceso a dependencias; no sustituye pruebas HTTP con sesiones reales ni pruebas de persistencia SQL. La aceptación de alta/baja de empleados, asignación de roles y consultas con cuentas reales continúa pendiente.
 
-Revisión de código y pruebas en memoria. Las familias actuales de CAJA se conservaron por confirmación del usuario. No se ejecutó el seed ni se modificó la base de la aplicación. No se agregaron migraciones en esta tarea; la migración de Facturación pertenece al trabajo anterior.
+Revisión de código y pruebas en memoria. Las familias actuales de CAJA se conservaron por confirmación del usuario. No se ejecutó el seed ni se modificó la base de la aplicación. No se agregaron migraciones en esta tarea.
 
 ## Matriz de acciones
 

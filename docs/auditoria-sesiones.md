@@ -25,32 +25,15 @@ Las fechas nuevas se muestran explícitamente en UTC; las anteriores, en su hora
 
 Dashboard no consulta ni muestra auditorías; mantiene los indicadores y el acceso autorizado al módulo. El GUID de correlación es visible sólo con permiso de auditoría y no se acepta como credencial del navegador.
 
-## Persistencia y transición
+## Persistencia
 
-[Script Up para revisión](../scripts/20261204231347_AuditoriaPorSesionYOperacion.sql). Migración preparada: `20261204231347_AuditoriaPorSesionYOperacion` (Up aditivo; columnas opcionales, tabla vacía, FK, CHECK e índices). Fue validada en copia SQL aislada y aplicada al entorno local autorizado el 05/12/2026, junto con la transición de 14 a 15 conjuntos. No debe repetirse en una base ya actualizada.
+Las columnas opcionales de `Auditorias`, la tabla `SesionesAuditoria`, sus FK, CHECK e índices forman parte del esquema creado por la migración consolidada `20261217012633_InitialCreate`. El CHECK de cierre exige fecha/motivo juntos y cierre no anterior al inicio. El CHECK del evento exige usuario/fecha UTC cuando hay sesión; Resultado admite Exito, Rechazado, Fallo o NULL histórico. El `Down` de la migración consolidada rechaza (THROW 51001/51002) si existen líneas base DVV o cuentas, para impedir pérdida de evidencia.
 
-El CHECK de cierre exige fecha/motivo juntos y cierre no anterior al inicio. El CHECK del evento exige usuario/fecha UTC cuando hay sesión; Resultado admite Exito, Rechazado, Fallo o NULL histórico. Down rechaza sesiones, metadatos nuevos o DVV de sesiones para impedir pérdida de evidencia o una definición de integridad incompatible.
+La cobertura DVH/DVV de sesiones se crea con `inicializar` en una instalación nueva ([integridad](integridad-dvh-dvv.md)). La transición `transicionar-auditoria` sigue en la herramienta pero sólo aplica a bases del esquema anterior; el procedimiento histórico de actualización y validación aislada (migración 26→27, transición 14→15) está en el tag `respaldo/pre-consolidacion-migraciones`.
 
-La transición de [integridad](integridad-dvh-dvv.md) sólo sirve sobre el esquema anterior de 26 migraciones, con transición de compras ya completada y verificable. Nunca ejecutarla contra otra etapa histórica ni usar inicializar como reparación.
+## Verificación manual sugerida (requiere autorización separada)
 
-## Procedimiento reproducible para otros entornos (requiere autorización separada)
-
-1. Elegir una base **nueva independiente**, GUID propio y conexión explícita que no sea MecaniCar360, E2E ni ninguna campaña cerrada. Confirmar servidor/base/identidades antes de escribir; no reutilizar el harness ni claims anteriores automáticamente.
-2. Preparar el esquema anterior `20261201020604_RestringeBorradoEnCascadaDeCompras` con binarios anteriores y datos ficticios de auditoría, usuarios y negocio. Verificar su DVH/DVV válido, conservar inventarios y un FULL COPY_ONLY CHECKSUM con VERIFYONLY y copia/hash. Detener host y escritores.
-3. Revisar el script generado entre esa migración y la nueva. Aplicar **sólo** ésta en la base independiente; comparar IDs, valores históricos y nuevas columnas NULL. No iniciar el host aún.
-4. Obtener otro backup FULL CHECKSUM verificado del esquema actualizado; ejecutar la transición explícita desde una consola técnica autorizada con conexión **aislada** temporal. Comandos de referencia (requieren destino y respaldo verificados; no ejecutar sobre una base ya transicionada):
-
-```powershell
-# Variables y rutas deben confirmarse previamente; nunca usar una conexión implícita de desarrollo.
-$env:ASPNETCORE_ENVIRONMENT = 'Production'
-$env:ConnectionStrings__DefaultConnection = $ConexionAisladaVerificada
-dotnet run --project tools/Integridad/Integridad.csproj --configuration CierreB --no-build -- transicionar-auditoria --proyecto $RaizProyecto --backup $BackupAisladoVerificado --confirmar-transicion --sin-escrituras
-dotnet run --project tools/Integridad/Integridad.csproj --configuration CierreB --no-build -- verificar --proyecto $RaizProyecto
-```
-
-5. Comprobar conservación histórica y los 15 DVV. Con dos navegadores/sesiones del mismo usuario, ejecutar acciones distintas, renovar cookie y cerrar una: la otra permanece independiente. Probar filtros/paginación/detalle, acceso denegado sin patente y dashboard sin eventos.
-6. Validar FK/CHECK, carrera acción/logout, ausencia de duplicados y rollback de evento/negocio/verificadores ante fallo inyectado **en la base aislada**. Verificar integridad tras cada escenario y conservar evidencias, sin reintentos automáticos.
-7. Ensayar Down sólo en otra copia independiente anterior a la transición y sin metadatos; comprobar el rechazo con datos nuevos y después de la transición. La recuperación posterior requiere restauración explícitamente autorizada, binarios compatibles y aceptación del punto de recuperación: no hay limpieza automática.
+Sobre una base **nueva independiente** (GUID propio, conexión explícita que no sea MecaniCar360, E2E ni una campaña cerrada), con migración inicial, línea base y arranque normal: con dos navegadores/sesiones del mismo usuario, ejecutar acciones distintas, renovar cookie y cerrar una (la otra permanece independiente); probar filtros/paginación/detalle, acceso denegado sin patente y dashboard sin eventos; verificar integridad tras cada escenario y conservar evidencias, sin reintentos automáticos. La recuperación ante un fallo requiere restauración explícitamente autorizada: no hay limpieza automática.
 
 ## Evidencia y alcance de las pruebas
 
@@ -69,8 +52,6 @@ Archivos de esta intervención (los cambios previos de decimales se conservan):
 - `Data/Integridad/SerializadorCanonico.cs`
 - `Data/Integridad/ValidacionSesionesAuditoria.cs`
 - `Data/MecaniCarContext.cs`
-- `Migrations/20261204231347_AuditoriaPorSesionYOperacion.Designer.cs`
-- `Migrations/20261204231347_AuditoriaPorSesionYOperacion.cs`
 - `Migrations/MecaniCarContextModelSnapshot.cs`
 - `Models/Clases/Auditoria.cs`
 - `Models/Clases/SesionAuditoria.cs`
@@ -98,7 +79,6 @@ Archivos de esta intervención (los cambios previos de decimales se conservan):
 - `docs/auditoria-sesiones.md`
 - `docs/integridad-dvh-dvv.md`
 - `docs/seguridad-autorizacion.md`
-- `scripts/20261204231347_AuditoriaPorSesionYOperacion.sql`
 - `tests/MecaniCar360.Tests/AuditoriaRazorTests.cs`
 - `tests/MecaniCar360.Tests/AuditoriaSesionesTests.cs`
 - `tests/MecaniCar360.Tests/CatalogosExcepcionesTests.cs`
@@ -106,7 +86,7 @@ Archivos de esta intervención (los cambios previos de decimales se conservan):
 - `tests/MecaniCar360.Tests/StockIdempotenciaTests.cs`
 - `tools/Integridad/Program.cs`
 
-## Cierre verificado del 05/12/2026
+## Cierre verificado del 05/12/2026 (registro histórico, esquema de 27 migraciones previo a la consolidación)
 
 - Validación SQL aislada: 18 escenarios aprobados y 57 regresiones focalizadas aprobadas; migración 26→27, transición 14→15, concurrencia, rollback y recuperación. No demuestra observación directa de esperas por bloqueo SQL ni conservación de historia económica ausente en la copia inicial.
 - Aplicación local autorizada: 27 migraciones, 15 conjuntos DVV válidos y 42 auditorías históricas conservadas, con respaldos previos e intermedio FULL COPY_ONLY CHECKSUM y VERIFYONLY. No se ejecutaron seeds. El hash físico del respaldo no se obtuvo por restricciones NTFS; VERIFYONLY no sustituye una restauración.
