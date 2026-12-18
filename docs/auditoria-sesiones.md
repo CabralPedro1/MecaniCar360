@@ -95,7 +95,6 @@ Archivos de esta intervención (los cambios previos de decimales se conservan):
 - `Views/Auditoria/_Eventos.cshtml`
 - `Views/Auditoria/_Navegacion.cshtml`
 - `Views/Dashboard/Index.cshtml`
-- `docs/CASOS-DE-USO.md`
 - `docs/auditoria-sesiones.md`
 - `docs/integridad-dvh-dvv.md`
 - `docs/seguridad-autorizacion.md`
