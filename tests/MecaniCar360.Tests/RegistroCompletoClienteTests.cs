@@ -86,19 +86,7 @@ public class RegistroCompletoClienteTests
         Assert.True(RegistroCompletoCliente.DatosValidos(vm));
     }
 
-    [Fact]
-    public void MigracionProtegeHistoricosAntesDeCrearIndice()
-    {
-        var m = new MecaniCar360.Migrations.UnicidadDniPersona();
-        Assert.Equal(2, m.UpOperations.Count);
-        var sql = Assert.IsType<SqlOperation>(m.UpOperations[0]).Sql;
-        Assert.Contains("HAVING COUNT(*) > 1", sql); Assert.Contains("TRY_CONVERT", sql);
-        Assert.Contains("THROW 51012", sql); Assert.Contains("THROW 51013", sql);
-        Assert.DoesNotContain("UPDATE ", sql); Assert.DoesNotContain("DELETE ", sql);
-        var i = Assert.IsType<CreateIndexOperation>(m.UpOperations[1]);
-        Assert.True(i.IsUnique); Assert.Equal("[Dni] IS NOT NULL", i.Filter); Assert.Equal("Personas", i.Table);
-        Assert.IsType<DropIndexOperation>(Assert.Single(m.DownOperations));
-    }
+
 
     [Fact]
     public void ModeloAlineadoSinConectarALaBase()

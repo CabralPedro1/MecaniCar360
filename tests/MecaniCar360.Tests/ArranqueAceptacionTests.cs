@@ -92,6 +92,31 @@ public sealed class ArranqueAceptacionTests : IDisposable
         Assert.Equal(CondicionIntegridad.Comprometida, estado.Resultado.Estado);
     }
 
+    [Fact]
+    public async Task ControlPrevio_FalloDeConexion_CompremeteIntegridad_SinVerificarNiInicializar()
+    {
+        var estado = Estado();
+        var pasos = new List<string>();
+        await ArranqueIntegridad.EjecutarAsync(() => { pasos.Add("verificar"); return Task.FromResult(Resultado(true)); },
+            estado, () => pasos.Add("inicializar"), false, () => throw new TimeoutException("timeout simulado"));
+        Assert.Empty(pasos);
+        Assert.Equal(CondicionIntegridad.Comprometida, estado.Resultado.Estado);
+        Assert.NotNull(estado.Resultado.IncidenteId);
+    }
+
+    [Fact]
+    public async Task ControlPrevio_BaseIncompatible_DetieneElArranqueConSuDiagnostico()
+    {
+        var estado = Estado();
+        var pasos = new List<string>();
+        var r = new MecaniCar360.Data.ResultadoControlHistorial(MecaniCar360.Data.EstadoHistorialMigraciones.HistorialAnterior, "diagnostico");
+        var ex = await Assert.ThrowsAsync<MecaniCar360.Data.BaseIncompatibleException>(() => ArranqueIntegridad.EjecutarAsync(
+            () => { pasos.Add("verificar"); return Task.FromResult(Resultado(true)); },
+            estado, () => pasos.Add("inicializar"), false, () => throw new MecaniCar360.Data.BaseIncompatibleException(r)));
+        Assert.Equal("diagnostico", ex.Message);
+        Assert.Empty(pasos);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(directorio)) Directory.Delete(directorio, true);

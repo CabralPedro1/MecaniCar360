@@ -12,8 +12,8 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace MecaniCar360.Migrations
 {
     [DbContext(typeof(MecaniCarContext))]
-    [Migration("20261005025342_AgregarReferenciaRecursoNotificacion")]
-    partial class AgregarReferenciaRecursoNotificacion
+    [Migration("20261217012633_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -38,6 +38,10 @@ namespace MecaniCar360.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<string>("Descripcion")
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
@@ -55,6 +59,16 @@ namespace MecaniCar360.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETDATE()");
 
+                    b.Property<DateTime?>("FechaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Resultado")
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<Guid?>("SesionAuditoriaId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int?>("UsuarioId")
                         .HasColumnType("int");
 
@@ -64,7 +78,74 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("UsuarioId");
 
-                    b.ToTable("Auditorias");
+                    b.HasIndex("SesionAuditoriaId", "UsuarioId");
+
+                    b.HasIndex("Accion", "FechaUtc", "Id");
+
+                    b.HasIndex("SesionAuditoriaId", "FechaUtc", "Id");
+
+                    b.ToTable("Auditorias", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Auditorias_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+
+                            t.HasCheckConstraint("CK_Auditorias_Resultado", "[Resultado] IS NULL OR [Resultado] IN ('Exito','Rechazado','Fallo')");
+
+                            t.HasCheckConstraint("CK_Auditorias_Sesion", "[SesionAuditoriaId] IS NULL OR ([UsuarioId] IS NOT NULL AND [FechaUtc] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.AutorregistroCliente", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("EmailNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .UseCollation("Latin1_General_100_CI_AS");
+
+                    b.Property<DateTime?>("FechaCierre")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaRecordatorioEnviado")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaReservaRecordatorio")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaSolicitud")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaVencimiento")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MotivoCierre")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("PersonaId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmailNormalizado")
+                        .IsUnique()
+                        .HasFilter("[FechaCierre] IS NULL");
+
+                    b.HasIndex("PersonaId")
+                        .IsUnique()
+                        .HasFilter("[FechaCierre] IS NULL");
+
+                    b.HasIndex("FechaCierre", "FechaVencimiento");
+
+                    b.ToTable("AutorregistrosCliente", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AutorregistrosCliente_Vencimiento", "[FechaVencimiento] > [FechaSolicitud]");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.CalificacionTrabajo", b =>
@@ -103,6 +184,276 @@ namespace MecaniCar360.Migrations
                     b.ToTable("Calificaciones", null, t =>
                         {
                             t.HasCheckConstraint("CK_Calificaciones_Puntuacion", "[Puntuacion] >= 1 AND [Puntuacion] <= 5");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CambioEmailCliente", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FechaConsumida")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaExpiracion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaInvalidacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("NuevoEmail")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("StampHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("UsuarioId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("CambiosEmailCliente", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CambiosEmailCliente_Vigencia", "[FechaExpiracion] > [FechaCreacion]");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.Categoria", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Descripcion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Categorias");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CierreOrden", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Detalle")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("EstadoAnterior")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EstadoResultante")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Motivo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrdenTrabajoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Resultado")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrdenTrabajoId")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("CierresOrden");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CierreOrdenItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CantidadRealizada")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CierreOrdenId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PresupuestoVersionItemId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PresupuestoVersionItemId");
+
+                    b.HasIndex("CierreOrdenId", "PresupuestoVersionItemId")
+                        .IsUnique();
+
+                    b.ToTable("CierreOrdenItems", t =>
+                        {
+                            t.HasCheckConstraint("CK_CierreOrdenItems_Cantidad", "[CantidadRealizada] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CierreOrdenMaterial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CantidadComprometida")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CantidadReintegrada")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CantidadUtilizada")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CierreOrdenId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RepuestoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RepuestoId");
+
+                    b.HasIndex("CierreOrdenId", "RepuestoId")
+                        .IsUnique();
+
+                    b.ToTable("CierreOrdenMateriales", t =>
+                        {
+                            t.HasCheckConstraint("CK_CierreOrdenMateriales_Cantidades", "[CantidadComprometida] >= 0 AND [CantidadUtilizada] >= 0 AND [CantidadReintegrada] >= 0 AND [CantidadUtilizada] + [CantidadReintegrada] <= [CantidadComprometida]");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.ConfiguracionNegocio", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Cuit")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Direccion")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("FechaActualizacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("Logo")
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<string>("LogoTipoContenido")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Telefono")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ConfiguracionNegocio");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.ConfiguracionRecepcion", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CupoDiario")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ToleranciaMinutos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ZonaHoraria")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ConfiguracionRecepcion", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ConfiguracionRecepcion_Cupo", "[CupoDiario] >= 0");
+
+                            t.HasCheckConstraint("CK_ConfiguracionRecepcion_Tolerancia", "[ToleranciaMinutos] BETWEEN 0 AND 1440");
+
+                            t.HasCheckConstraint("CK_ConfiguracionRecepcion_Unica", "[Id] = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CupoDiario = 24,
+                            ToleranciaMinutos = 30,
+                            ZonaHoraria = "Argentina Standard Time"
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CupoRecepcionFecha", b =>
+                {
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Cupo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Fecha");
+
+                    b.ToTable("CuposRecepcionFecha", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CuposRecepcionFecha_Cupo", "[Cupo] >= 0");
                         });
                 });
 
@@ -189,6 +540,38 @@ namespace MecaniCar360.Migrations
                     b.ToTable("DiagnosticoHistorialEvidencias");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.DigitoVerificadorVertical", b =>
+                {
+                    b.Property<string>("NombreEntidad")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<long>("CantidadRegistros")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("FechaActualizacionUtc")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Valor")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("VersionAlgoritmo")
+                        .HasColumnType("int");
+
+                    b.HasKey("NombreEntidad");
+
+                    b.ToTable("DigitosVerificadoresVerticales", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DVV_Cantidad", "[CantidadRegistros] >= 0");
+
+                            t.HasCheckConstraint("CK_DVV_Valor", "DATALENGTH([Valor]) = 64 AND [Valor] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%'");
+
+                            t.HasCheckConstraint("CK_DVV_Version", "[VersionAlgoritmo] > 0");
+                        });
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.DominioVehicular", b =>
                 {
                     b.Property<int>("Id")
@@ -220,6 +603,55 @@ namespace MecaniCar360.Migrations
                         .HasFilter("[FechaHasta] IS NULL");
 
                     b.ToTable("DominiosVehiculares");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.EnlacePasswordCliente", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EmailHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime?>("FechaConsumida")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaExpiracion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaInvalidacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Finalidad")
+                        .HasColumnType("int");
+
+                    b.Property<string>("StampHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("TeniaPassword")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("UsuarioId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.ToTable("EnlacesPasswordCliente", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_EnlacesPasswordCliente_Vigencia", "[Finalidad] IN (1,2,3) AND [FechaExpiracion] > [FechaCreacion]");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.EvidenciaTrabajo", b =>
@@ -268,6 +700,13 @@ namespace MecaniCar360.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<decimal>("DescuentoValor")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("Estado")
                         .HasColumnType("int");
 
@@ -278,6 +717,9 @@ namespace MecaniCar360.Migrations
 
                     b.Property<string>("LinkPago")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("MontoDescuento")
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("NumeroFactura")
                         .IsRequired()
@@ -299,6 +741,12 @@ namespace MecaniCar360.Migrations
                     b.Property<string>("QRPago")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal>("Subtotal")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("TipoDescuento")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("Total")
                         .HasColumnType("decimal(18,2)");
 
@@ -314,7 +762,10 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("PresupuestoVersionOrigenId");
 
-                    b.ToTable("Facturas");
+                    b.ToTable("Facturas", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Facturas_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.FacturaItem", b =>
@@ -327,6 +778,10 @@ namespace MecaniCar360.Migrations
 
                     b.Property<int>("Cantidad")
                         .HasColumnType("int");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("Descripcion")
                         .IsRequired()
@@ -342,7 +797,10 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("FacturaId");
 
-                    b.ToTable("FacturaItems");
+                    b.ToTable("FacturaItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FacturaItems_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Familia", b =>
@@ -355,6 +813,10 @@ namespace MecaniCar360.Migrations
 
                     b.Property<bool>("Activo")
                         .HasColumnType("bit");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("Descripcion")
                         .HasMaxLength(250)
@@ -372,7 +834,13 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("FamiliaPadreId");
 
-                    b.ToTable("Familias");
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Familias", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Familias_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.FamiliaPatente", b =>
@@ -383,11 +851,18 @@ namespace MecaniCar360.Migrations
                     b.Property<int>("PatenteId")
                         .HasColumnType("int");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.HasKey("FamiliaId", "PatenteId");
 
                     b.HasIndex("PatenteId");
 
-                    b.ToTable("FamiliaPatentes");
+                    b.ToTable("FamiliaPatentes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_FamiliaPatentes_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Garantia", b =>
@@ -451,45 +926,6 @@ namespace MecaniCar360.Migrations
                     b.HasIndex("GarantiaId");
 
                     b.ToTable("GarantiaItems");
-                });
-
-            modelBuilder.Entity("MecaniCar360.Models.IdentidadExterna", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("FechaVinculacion")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("IdentificadorExterno")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
-                        .UseCollation("Latin1_General_100_BIN2");
-
-                    b.Property<int>("Proveedor")
-                        .HasColumnType("int");
-
-                    b.Property<int>("UsuarioId")
-                        .HasColumnType("int");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Proveedor", "IdentificadorExterno")
-                        .IsUnique();
-
-                    b.HasIndex("UsuarioId", "Proveedor")
-                        .IsUnique();
-
-                    b.ToTable("IdentidadesExternas", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_IdentidadesExternas_Identificador", "LEN(LTRIM(RTRIM([IdentificadorExterno]))) > 0");
-
-                            t.HasCheckConstraint("CK_IdentidadesExternas_Proveedor", "[Proveedor] = 1");
-                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.IngresoVehiculo", b =>
@@ -597,6 +1033,28 @@ namespace MecaniCar360.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.IntentoAcceso", b =>
+                {
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("BloqueadoHastaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Fallidos")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UltimoFalloUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("UsuarioId");
+
+                    b.ToTable("IntentosAcceso", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_IntentosAcceso_Fallidos", "[Fallidos] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.InvitacionCliente", b =>
                 {
                     b.Property<int>("Id")
@@ -611,7 +1069,7 @@ namespace MecaniCar360.Migrations
                         .HasColumnType("nvarchar(100)")
                         .UseCollation("Latin1_General_100_CI_AS");
 
-                    b.Property<int>("EmitidaPorUsuarioId")
+                    b.Property<int?>("EmitidaPorUsuarioId")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("FechaConsumida")
@@ -648,7 +1106,7 @@ namespace MecaniCar360.Migrations
 
                     b.ToTable("InvitacionesCliente", null, t =>
                         {
-                            t.HasCheckConstraint("CK_InvitacionesCliente_Vigencia", "[FechaExpiracion] = DATEADD(hour, 48, [FechaCreacion])");
+                            t.HasCheckConstraint("CK_InvitacionesCliente_Vigencia", "[FechaExpiracion] > [FechaCreacion] AND [FechaExpiracion] <= DATEADD(hour, 48, [FechaCreacion])");
                         });
                 });
 
@@ -670,6 +1128,10 @@ namespace MecaniCar360.Migrations
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<DateTime>("FechaIngreso")
                         .HasColumnType("datetime2");
@@ -693,13 +1155,15 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("RepuestoId", "FechaIngreso", "Id");
 
-                    b.ToTable("LotesRepuesto", t =>
+                    b.ToTable("LotesRepuesto", null, t =>
                         {
                             t.HasCheckConstraint("CK_LotesRepuesto_CantidadDisponible", "[CantidadDisponible] >= 0 AND [CantidadDisponible] <= [CantidadIngresada]");
 
                             t.HasCheckConstraint("CK_LotesRepuesto_CantidadIngresada", "[CantidadIngresada] > 0");
 
                             t.HasCheckConstraint("CK_LotesRepuesto_CodigoLote", "LEN(LTRIM(RTRIM([CodigoLote]))) > 0");
+
+                            t.HasCheckConstraint("CK_LotesRepuesto_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
 
                             t.HasCheckConstraint("CK_LotesRepuesto_PrecioCompra", "[PrecioCompra] > 0");
                         });
@@ -777,6 +1241,10 @@ namespace MecaniCar360.Migrations
                     b.Property<int>("Cantidad")
                         .HasColumnType("int");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<DateTime>("Fecha")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetime2")
@@ -811,11 +1279,13 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("RepuestoId");
 
-                    b.ToTable("MovimientosStock", t =>
+                    b.ToTable("MovimientosStock", null, t =>
                         {
                             t.HasCheckConstraint("CK_MovimientosStock_Cantidad", "[Cantidad] <> 0");
 
-                            t.HasCheckConstraint("CK_MovimientosStock_TipoDatos", "([Tipo] = 0 AND [Cantidad] > 0 AND [ProveedorRepuestoId] IS NOT NULL) OR ([Tipo] = 1 AND [Cantidad] < 0 AND [OrdenTrabajoId] IS NOT NULL) OR ([Tipo] = 2 AND [Cantidad] <> 0)");
+                            t.HasCheckConstraint("CK_MovimientosStock_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+
+                            t.HasCheckConstraint("CK_MovimientosStock_TipoDatos", "([Tipo] = 0 AND [Cantidad] > 0 AND [ProveedorRepuestoId] IS NOT NULL) OR ([Tipo] = 1 AND [Cantidad] < 0 AND [OrdenTrabajoId] IS NOT NULL) OR ([Tipo] = 2 AND [Cantidad] <> 0) OR ([Tipo] = 3 AND [Cantidad] > 0 AND [OrdenTrabajoId] IS NOT NULL)");
                         });
                 });
 
@@ -830,13 +1300,19 @@ namespace MecaniCar360.Migrations
                     b.Property<int>("Cantidad")
                         .HasColumnType("int");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.HasKey("MovimientoStockId", "LoteRepuestoId");
 
                     b.HasIndex("LoteRepuestoId");
 
-                    b.ToTable("MovimientosStockLote", t =>
+                    b.ToTable("MovimientosStockLote", null, t =>
                         {
                             t.HasCheckConstraint("CK_MovimientosStockLote_Cantidad", "[Cantidad] > 0");
+
+                            t.HasCheckConstraint("CK_MovimientosStockLote_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
                         });
                 });
 
@@ -882,6 +1358,140 @@ namespace MecaniCar360.Migrations
                     b.ToTable("Notificaciones");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.OperacionStockIdempotente", b =>
+                {
+                    b.Property<Guid>("Clave")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("FechaConfirmacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("HuellaSolicitud")
+                        .IsRequired()
+                        .HasColumnType("binary(32)");
+
+                    b.Property<string>("MensajeResultado")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("MovimientoStockId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TipoOperacion")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Clave");
+
+                    b.HasIndex("MovimientoStockId")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("OperacionesStockIdempotentes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OperacionStock_Clave", "[Clave] <> '00000000-0000-0000-0000-000000000000'");
+
+                            t.HasCheckConstraint("CK_OperacionStock_Tipo", "[TipoOperacion] IN ('Ingreso','Salida','Ajuste')");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.OrdenCompra", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaConfirmacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Observaciones")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ProveedorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RegistradaPorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TipoDocumento")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Total")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProveedorId");
+
+                    b.HasIndex("RegistradaPorUsuarioId");
+
+                    b.ToTable("OrdenesCompra", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OrdenesCompra_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.OrdenCompraItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("OrdenCompraId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("PrecioCompra")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("PrecioVenta")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("RepuestoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrdenCompraId");
+
+                    b.HasIndex("RepuestoId");
+
+                    b.ToTable("OrdenCompraItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OrdenCompraItems_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.OrdenTrabajo", b =>
                 {
                     b.Property<int>("Id")
@@ -919,9 +1529,6 @@ namespace MecaniCar360.Migrations
 
                     b.Property<string>("Observaciones")
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("Urgencia")
-                        .HasColumnType("int");
 
                     b.HasKey("Id");
 
@@ -974,6 +1581,13 @@ namespace MecaniCar360.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<decimal?>("Cambio")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<int>("Estado")
                         .HasColumnType("int");
 
@@ -991,6 +1605,9 @@ namespace MecaniCar360.Migrations
                     b.Property<decimal>("Monto")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("PagaCon")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("RegistradoPorUsuarioId")
                         .HasColumnType("int");
 
@@ -1000,7 +1617,10 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("RegistradoPorUsuarioId");
 
-                    b.ToTable("Pagos");
+                    b.ToTable("Pagos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Pagos_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Patente", b =>
@@ -1014,6 +1634,10 @@ namespace MecaniCar360.Migrations
                     b.Property<bool>("Activo")
                         .HasColumnType("bit");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<string>("Descripcion")
                         .HasMaxLength(250)
                         .HasColumnType("nvarchar(250)");
@@ -1025,7 +1649,13 @@ namespace MecaniCar360.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Patentes");
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Patentes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Patentes_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Persona", b =>
@@ -1042,6 +1672,10 @@ namespace MecaniCar360.Migrations
                     b.Property<string>("Apellido")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<string>("Dni")
                         .HasMaxLength(15)
@@ -1061,7 +1695,56 @@ namespace MecaniCar360.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Personas");
+                    b.HasIndex("Dni")
+                        .IsUnique()
+                        .HasFilter("[Dni] IS NOT NULL");
+
+                    b.ToTable("Personas", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Personas_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.PersonaPatente", b =>
+                {
+                    b.Property<int>("PersonaId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PatenteId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<byte>("Efecto")
+                        .HasColumnType("tinyint");
+
+                    b.Property<DateTime>("FechaUtc")
+                        .HasColumnType("datetime2(7)");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<int>("OtorgadoPorUsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("PersonaId", "PatenteId");
+
+                    b.HasIndex("OtorgadoPorUsuarioId");
+
+                    b.HasIndex("PatenteId");
+
+                    b.ToTable("PersonaPatentes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PersonaPatentes_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+
+                            t.HasCheckConstraint("CK_PersonaPatentes_Efecto", "[Efecto] IN (1, 2)");
+
+                            t.HasCheckConstraint("CK_PersonaPatentes_Motivo", "LEN(LTRIM(RTRIM([Motivo]))) >= 10");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.PersonaRol", b =>
@@ -1071,6 +1754,10 @@ namespace MecaniCar360.Migrations
 
                     b.Property<int>("RolId")
                         .HasColumnType("int");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<DateTime>("FechaAlta")
                         .HasColumnType("datetime2");
@@ -1087,7 +1774,10 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("RolId");
 
-                    b.ToTable("PersonaRoles");
+                    b.ToTable("PersonaRoles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PersonaRoles_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Presupuesto", b =>
@@ -1396,9 +2086,16 @@ namespace MecaniCar360.Migrations
                     b.Property<bool>("Activo")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("CategoriaId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Compatibilidad")
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<DateTime>("FechaCreacion")
                         .ValueGeneratedOnAdd()
@@ -1421,6 +2118,9 @@ namespace MecaniCar360.Migrations
                     b.Property<decimal>("PrecioVenta")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<bool>("Recuperable")
+                        .HasColumnType("bit");
+
                     b.Property<string>("SKU")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -1434,15 +2134,34 @@ namespace MecaniCar360.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoriaId");
+
                     b.HasIndex("SKU")
                         .IsUnique();
 
-                    b.ToTable("Repuestos", t =>
+                    b.ToTable("Repuestos", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Repuestos_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+
                             t.HasCheckConstraint("CK_Repuestos_StockActual", "[StockActual] >= 0");
 
                             t.HasCheckConstraint("CK_Repuestos_StockMinimo", "[StockMinimo] >= 0");
                         });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.RepuestoModeloCompatible", b =>
+                {
+                    b.Property<int>("RepuestoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ModeloId")
+                        .HasColumnType("int");
+
+                    b.HasKey("RepuestoId", "ModeloId");
+
+                    b.HasIndex("ModeloId");
+
+                    b.ToTable("RepuestoModeloCompatible", (string)null);
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Rol", b =>
@@ -1455,6 +2174,10 @@ namespace MecaniCar360.Migrations
 
                     b.Property<bool>("Activo")
                         .HasColumnType("bit");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
 
                     b.Property<bool>("EsRolCliente")
                         .HasColumnType("bit");
@@ -1469,7 +2192,13 @@ namespace MecaniCar360.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Roles");
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Roles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Roles_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.RolFamilia", b =>
@@ -1480,11 +2209,57 @@ namespace MecaniCar360.Migrations
                     b.Property<int>("FamiliaId")
                         .HasColumnType("int");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.HasKey("RolId", "FamiliaId");
 
                     b.HasIndex("FamiliaId");
 
-                    b.ToTable("RolFamilias");
+                    b.ToTable("RolFamilias", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RolFamilias_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.SesionAuditoria", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CierreUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("InicioUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MotivoCierre")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("RolesInicio")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "InicioUtc");
+
+                    b.ToTable("SesionesAuditoria", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SesionesAuditoria_Cierre", "([CierreUtc] IS NULL AND [MotivoCierre] IS NULL) OR ([CierreUtc] IS NOT NULL AND [CierreUtc] >= [InicioUtc] AND [MotivoCierre] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SesionesAuditoria_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Turno", b =>
@@ -1533,6 +2308,8 @@ namespace MecaniCar360.Migrations
 
                     b.HasIndex("VehiculoId");
 
+                    b.HasIndex("FechaInicio", "Estado");
+
                     b.ToTable("Turnos");
                 });
 
@@ -1579,6 +2356,10 @@ namespace MecaniCar360.Migrations
                     b.Property<bool>("Activo")
                         .HasColumnType("bit");
 
+                    b.Property<string>("DVH")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<string>("EmailLogin")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -1623,6 +2404,8 @@ namespace MecaniCar360.Migrations
                     b.ToTable("Usuarios", null, t =>
                         {
                             t.HasCheckConstraint("CK_Usuarios_CredencialLocal", "[PasswordHash] IS NULL OR LEN(LTRIM(RTRIM([PasswordHash]))) > 0");
+
+                            t.HasCheckConstraint("CK_Usuarios_DVH", "[DVH] IS NULL OR (DATALENGTH([DVH]) = 64 AND [DVH] COLLATE Latin1_General_100_BIN2 NOT LIKE '%[^0-9A-F]%')");
                         });
                 });
 
@@ -1652,11 +2435,19 @@ namespace MecaniCar360.Migrations
                     b.Property<int?>("Kilometraje")
                         .HasColumnType("int");
 
-                    b.Property<int>("MarcaId")
+                    b.Property<int?>("MarcaId")
                         .HasColumnType("int");
 
-                    b.Property<int>("ModeloId")
+                    b.Property<string>("MarcaManual")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("ModeloId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ModeloManual")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("Motor")
                         .HasMaxLength(50)
@@ -1688,7 +2479,10 @@ namespace MecaniCar360.Migrations
                         .IsUnique()
                         .HasFilter("[Vin] IS NOT NULL");
 
-                    b.ToTable("Vehiculos");
+                    b.ToTable("Vehiculos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Vehiculos_ReferenciaCatalogoManual", "([MarcaId] IS NOT NULL AND [MarcaManual] IS NULL AND (([ModeloId] IS NOT NULL AND [ModeloManual] IS NULL) OR ([ModeloId] IS NULL AND [ModeloManual] IS NOT NULL AND LEN(LTRIM(RTRIM([ModeloManual]))) > 0))) OR ([MarcaId] IS NULL AND [ModeloId] IS NULL AND [MarcaManual] IS NOT NULL AND LEN(LTRIM(RTRIM([MarcaManual]))) > 0 AND [ModeloManual] IS NOT NULL AND LEN(LTRIM(RTRIM([ModeloManual]))) > 0)");
+                        });
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Auditoria", b =>
@@ -1698,7 +2492,26 @@ namespace MecaniCar360.Migrations
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("MecaniCar360.Models.SesionAuditoria", "SesionAuditoria")
+                        .WithMany("Eventos")
+                        .HasForeignKey("SesionAuditoriaId", "UsuarioId")
+                        .HasPrincipalKey("Id", "UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("SesionAuditoria");
+
                     b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.AutorregistroCliente", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Persona", "Persona")
+                        .WithMany()
+                        .HasForeignKey("PersonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Persona");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.CalificacionTrabajo", b =>
@@ -1718,6 +2531,74 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("OrdenTrabajo");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CambioEmailCliente", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CierreOrden", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.OrdenTrabajo", "OrdenTrabajo")
+                        .WithOne("Cierre")
+                        .HasForeignKey("MecaniCar360.Models.CierreOrden", "OrdenTrabajoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OrdenTrabajo");
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CierreOrdenItem", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.CierreOrden", "CierreOrden")
+                        .WithMany("Items")
+                        .HasForeignKey("CierreOrdenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.PresupuestoVersionItem", "PresupuestoVersionItem")
+                        .WithMany()
+                        .HasForeignKey("PresupuestoVersionItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CierreOrden");
+
+                    b.Navigation("PresupuestoVersionItem");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CierreOrdenMaterial", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.CierreOrden", "CierreOrden")
+                        .WithMany("Materiales")
+                        .HasForeignKey("CierreOrdenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Repuesto", "Repuesto")
+                        .WithMany()
+                        .HasForeignKey("RepuestoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CierreOrden");
+
+                    b.Navigation("Repuesto");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Diagnostico", b =>
@@ -1792,6 +2673,17 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Persona");
 
                     b.Navigation("Vehiculo");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.EnlacePasswordCliente", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.EvidenciaTrabajo", b =>
@@ -1915,17 +2807,6 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Garantia");
                 });
 
-            modelBuilder.Entity("MecaniCar360.Models.IdentidadExterna", b =>
-                {
-                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
-                        .WithMany("IdentidadesExternas")
-                        .HasForeignKey("UsuarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Usuario");
-                });
-
             modelBuilder.Entity("MecaniCar360.Models.IngresoVehiculo", b =>
                 {
                     b.HasOne("MecaniCar360.Models.Usuario", "RegistradoPorUsuario")
@@ -1953,13 +2834,23 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Vehiculo");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.IntentoAcceso", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.InvitacionCliente", b =>
                 {
                     b.HasOne("MecaniCar360.Models.Usuario", "EmitidaPorUsuario")
                         .WithMany()
                         .HasForeignKey("EmitidaPorUsuarioId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MecaniCar360.Models.Persona", "Persona")
                         .WithMany()
@@ -2065,6 +2956,59 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Persona");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.OperacionStockIdempotente", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.MovimientoStock", null)
+                        .WithOne()
+                        .HasForeignKey("MecaniCar360.Models.OperacionStockIdempotente", "MovimientoStockId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.OrdenCompra", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Proveedor", "Proveedor")
+                        .WithMany()
+                        .HasForeignKey("ProveedorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Usuario", "RegistradaPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("RegistradaPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Proveedor");
+
+                    b.Navigation("RegistradaPorUsuario");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.OrdenCompraItem", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.OrdenCompra", "OrdenCompra")
+                        .WithMany("Items")
+                        .HasForeignKey("OrdenCompraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Repuesto", "Repuesto")
+                        .WithMany()
+                        .HasForeignKey("RepuestoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OrdenCompra");
+
+                    b.Navigation("Repuesto");
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.OrdenTrabajo", b =>
                 {
                     b.HasOne("MecaniCar360.Models.Usuario", "CreadaPorUsuario")
@@ -2126,6 +3070,33 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Factura");
 
                     b.Navigation("RegistradoPorUsuario");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.PersonaPatente", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Usuario", "OtorgadoPorUsuario")
+                        .WithMany()
+                        .HasForeignKey("OtorgadoPorUsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Patente", "Patente")
+                        .WithMany()
+                        .HasForeignKey("PatenteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Persona", "Persona")
+                        .WithMany()
+                        .HasForeignKey("PersonaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("OtorgadoPorUsuario");
+
+                    b.Navigation("Patente");
+
+                    b.Navigation("Persona");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.PersonaRol", b =>
@@ -2290,6 +3261,34 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Repuesto");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.Repuesto", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Categoria", "Categoria")
+                        .WithMany("Repuestos")
+                        .HasForeignKey("CategoriaId");
+
+                    b.Navigation("Categoria");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.RepuestoModeloCompatible", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Modelo", "Modelo")
+                        .WithMany()
+                        .HasForeignKey("ModeloId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Repuesto", "Repuesto")
+                        .WithMany()
+                        .HasForeignKey("RepuestoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Modelo");
+
+                    b.Navigation("Repuesto");
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.RolFamilia", b =>
                 {
                     b.HasOne("MecaniCar360.Models.Familia", "Familia")
@@ -2307,6 +3306,17 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Familia");
 
                     b.Navigation("Rol");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.SesionAuditoria", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Turno", b =>
@@ -2368,18 +3378,28 @@ namespace MecaniCar360.Migrations
                     b.HasOne("MecaniCar360.Models.Marca", "Marca")
                         .WithMany()
                         .HasForeignKey("MarcaId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("MecaniCar360.Models.Modelo", "Modelo")
                         .WithMany("Vehiculos")
                         .HasForeignKey("ModeloId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Marca");
 
                     b.Navigation("Modelo");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.Categoria", b =>
+                {
+                    b.Navigation("Repuestos");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CierreOrden", b =>
+                {
+                    b.Navigation("Items");
+
+                    b.Navigation("Materiales");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Diagnostico", b =>
@@ -2445,9 +3465,16 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Lotes");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.OrdenCompra", b =>
+                {
+                    b.Navigation("Items");
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.OrdenTrabajo", b =>
                 {
                     b.Navigation("Calificacion");
+
+                    b.Navigation("Cierre");
 
                     b.Navigation("Diagnostico");
 
@@ -2518,16 +3545,16 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Personas");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.SesionAuditoria", b =>
+                {
+                    b.Navigation("Eventos");
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.Turno", b =>
                 {
                     b.Navigation("HistorialEstados");
 
                     b.Navigation("IngresoVehiculo");
-                });
-
-            modelBuilder.Entity("MecaniCar360.Models.Usuario", b =>
-                {
-                    b.Navigation("IdentidadesExternas");
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.Vehiculo", b =>

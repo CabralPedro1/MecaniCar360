@@ -9,16 +9,16 @@ using Microsoft.Extensions.Configuration;
 if (args.FirstOrDefault() == "prepare-e2e") return await E2EPreparation.RunAsync(args);
 
 // No web host, configuration files, user secrets or DefaultConnection.
+// prepare-catalogos: igual que prepare (esquema consolidado completo) y marca la base con el propósito CATALOGOS.
 var catalogos = args.SequenceEqual(new[] { "prepare-catalogos", "--confirm-create-isolated" });
-var rollbackCatalogos = args.SequenceEqual(new[] { "rollback-catalogos", "--confirm-create-isolated" });
-if ((catalogos || rollbackCatalogos) &&
+if (catalogos &&
     (Environment.GetEnvironmentVariable("MC360_CONCURRENCY_EXECUTE") != "0" ||
      Environment.GetEnvironmentVariable("MC360_INTEGRATION_12C1") != "0"))
 {
     Console.Error.WriteLine("Both execution opt-ins must explicitly remain zero during preparation.");
     return 2;
 }
-if (!catalogos && !rollbackCatalogos && !args.SequenceEqual(new[] { "prepare", "--confirm-create-isolated" }))
+if (!catalogos && !args.SequenceEqual(new[] { "prepare", "--confirm-create-isolated" }))
 {
     Console.Error.WriteLine("Required: prepare --confirm-create-isolated. This command CREATES an isolated database.");
     return 2;
@@ -45,8 +45,7 @@ try
     {
         await db.Database.OpenConnectionAsync();
         await guard.CheckEffectiveAsync((SqlConnection)db.Database.GetDbConnection());
-        if (catalogos || rollbackCatalogos) await CatalogosMigrationProbe.PreparePreviousAsync(db, guard);
-        else await db.Database.MigrateAsync();
+        await db.Database.MigrateAsync();
     }
     string backup;
     await using (var sql = new SqlConnection(guard.ConnectionString))
@@ -57,8 +56,6 @@ try
     }
     await using (var db = new MecaniCarContext(options))
         await new IntegridadService(db).InicializarAsync(backup, true, true);
-    if (catalogos || rollbackCatalogos)
-        await CatalogosMigrationProbe.UpgradeAsync(options, guard);
     var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
         ["BootstrapAdmin:Email"] = "bootstrap-" + guard.RunId + "@example.invalid"
     }).Build();
@@ -88,12 +85,6 @@ try
             await verify.Auditorias.CountAsync(a => a.Accion == "ADMIN_ACTIVACION_PENDIENTE" && a.EntidadId == admin.Id) != 1 ||
             !(await new IntegridadService(verify).VerificarAsync()).EsValida)
             throw new InvalidOperationException("Pending bootstrap persistence verification failed.");
-    }
-    if (rollbackCatalogos)
-    {
-        await CatalogosMigrationProbe.RollbackAsync(options, guard);
-        Console.WriteLine($"ROLLBACK_VALIDATED {guard.Database}. Backup: {backup}. Not a runner campaign; preserve this database.");
-        return 0;
     }
     await using (var sql = new SqlConnection(guard.ConnectionString))
     {

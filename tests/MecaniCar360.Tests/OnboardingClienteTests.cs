@@ -11,22 +11,7 @@ namespace MecaniCar360.Tests;
 
 public class OnboardingClienteTests
 {
-    [Fact]
-    public void MigracionPublica_SoloCambiaNulabilidad_YDownNoInventaEmisor()
-    {
-        var migration = new MecaniCar360.Migrations.PermitirInvitacionClientePublica();
-        var up = Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.AlterColumnOperation>(Assert.Single(migration.UpOperations));
-        Assert.Equal("InvitacionesCliente", up.Table);
-        Assert.Equal("EmitidaPorUsuarioId", up.Name);
-        Assert.True(up.IsNullable);
-        Assert.Equal(2, migration.DownOperations.Count);
-        var guard = Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.SqlOperation>(migration.DownOperations[0]);
-        Assert.Contains("IS NULL", guard.Sql);
-        Assert.Contains("THROW", guard.Sql);
-        var down = Assert.IsType<Microsoft.EntityFrameworkCore.Migrations.Operations.AlterColumnOperation>(migration.DownOperations[1]);
-        Assert.False(down.IsNullable);
-        Assert.Null(down.DefaultValue);
-    }
+
 
     [Fact]
     public void InvitacionPublica_FkOpcional_MantieneRestrict()

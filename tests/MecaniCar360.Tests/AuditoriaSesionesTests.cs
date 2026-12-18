@@ -131,15 +131,7 @@ public class AuditoriaSesionesTests
         Assert.Equal(new[]{"Id","UsuarioId","RolesInicio","InicioUtc","CierreUtc","MotivoCierre"},Assert.Single(RegistroEntidadesProtegidas.Todas,e=>e.Tipo==typeof(SesionAuditoria)).Campos);
         Assert.DoesNotContain("FechaUtc",Assert.Single(RegistroEntidadesProtegidas.TransicionAuditoria.DefinicionPrevia).Campos);
     }
-    [Fact]
-    public void MigracionEsAditivaYDownRechazaPerdidaDeDatosOIntegridad() {
-        using var db=AuditoriaConsultaTests.Contexto();var assembly=db.GetService<IMigrationsAssembly>();
-        var type=assembly.Migrations.Single(x=>x.Key.EndsWith("AuditoriaPorSesionYOperacion",StringComparison.Ordinal)).Value;
-        var migration=assembly.CreateMigration(type,db.Database.ProviderName!);
-        Assert.All(migration.UpOperations,o=>Assert.True(o is AddColumnOperation or CreateTableOperation or CreateIndexOperation or AddCheckConstraintOperation or AddForeignKeyOperation));
-        Assert.All(migration.UpOperations.OfType<AddColumnOperation>(),o=>{Assert.Equal("Auditorias",o.Table);Assert.True(o.IsNullable);});
-        var guard=Assert.IsType<SqlOperation>(migration.DownOperations[0]);Assert.Contains("THROW 51000",guard.Sql);Assert.Contains("DigitosVerificadoresVerticales",guard.Sql);
-    }
+
     [Fact]
     public void HistoricoSinSesionNiResultadoNoSeInventa() {
         var fecha=new DateTime(2020,1,1,10,0,0);var dto=new AuditoriaConsultaViewModel {Fecha=fecha,Accion="DESCONOCIDO"};

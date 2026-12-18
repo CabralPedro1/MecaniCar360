@@ -12,6 +12,9 @@ namespace MecaniCar360.Data
         public static void Inicializar(
             MecaniCarContext context, IConfiguration configuration)
         {
+            // Rechaza, antes de cualquier escritura, una base con historial de migraciones anterior o desconocido.
+            ControlHistorialMigraciones.ExigirCompatible(context);
+
             // Exists/HasTables sólo inspeccionan la base: no crean esquema ni datos.
             var databaseCreator = context.GetService<IRelationalDatabaseCreator>();
             var tieneTablas = databaseCreator.Exists() && databaseCreator.HasTables();
