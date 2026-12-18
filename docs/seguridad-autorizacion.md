@@ -143,9 +143,9 @@ Revisión de código y pruebas en memoria. Las familias actuales de CAJA se cons
 | TurnoController | Cancelar (POST) | (TURNO_CANCELAR) | Operación administrativa por patente | OK (código) |
 | TurnoController | CancelarPropio (POST) | (CLIENTE_TURNO_CANCELAR) | Cliente de turno; titular del vehículo al crear | OK (código) |
 | TurnoController | ClienteAusente (POST) | (TURNO_MODIFICAR) | Operación administrativa por patente | OK (código) |
-| TurnoController | Crear (POST) | (TURNO_CREAR) | Operación administrativa por patente | OK (código) |
+| TurnoController | Crear (POST) | (TURNO_CREAR; INGRESO_REGISTRAR si es atención inmediata, verificada en el servicio) | Operación administrativa por patente | OK (código) |
 | TurnoController | Crear (GET) | (TURNO_CREAR) | Operación administrativa por patente | OK (código) |
-| TurnoController | CrearPropio (POST) | (CLIENTE_TURNO_CREAR) | Cliente de turno; titular del vehículo al crear | OK (código) |
+| TurnoController | CrearPropio (POST) | (CLIENTE_TURNO_CREAR) | Cliente de turno; titular del vehículo al crear; sólo turnos programados (no admite atención inmediata) | OK (código) |
 | TurnoController | Detalle (conv.) | (TURNO_VER) | Operación administrativa por patente | OK (código) |
 | TurnoController | HorariosDisponibles (GET) | (TURNO_VER OR TURNO_CREAR OR TURNO_MODIFICAR OR CLIENTE_TURNO_CREAR) | Operación administrativa por patente | OK (código) |
 | TurnoController | Index (conv.) | (TURNO_VER) | Operación administrativa por patente | OK (código) |
