@@ -76,18 +76,18 @@ Revisión de código y pruebas en memoria. Las familias actuales de CAJA se cons
 | OrdenTrabajoController | ActualizarCostoDiagnostico (POST) | (ORDEN_MODIFICAR) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | ActualizarObservaciones (POST) | (ORDEN_MODIFICAR) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | AsignarMecanico (POST) | (ORDEN_ASIGNAR_MECANICO) | Solo ADMIN efectivo, revalidado en servicio bajo transaccion; CAJA no asigna aunque posea la patente | Implementado; prueba SQL/HTTP pendiente |
-| OrdenTrabajoController | DeMecanico (conv.) | (ORDEN_VER) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
+| OrdenTrabajoController | DeMecanico (conv.) | (ORDEN_VER) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN; la elegibilidad como mecánico (`Helpers/ElegibilidadTecnica`) la cumple una persona activa con rol MECANICO o ADMIN vigente | OK (código) |
 | OrdenTrabajoController | Detalle (conv.) | (ORDEN_VER_DETALLE) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | Entregar (POST) | (ORDEN_ENTREGAR) | Patente específica; reglas de asignación / entrega | OK (código) |
 | OrdenTrabajoController | Cerrar (GET y POST) | (ORDEN_CERRAR) | Patente específica (no se reutiliza ORDEN_MODIFICAR); ADMIN por su rol y CAJA por la familia ORDENES_CAJA. El servicio revalida patente, estado (`AdmiteCierre`), ausencia de factura y de cierre previo, motivo/detalle y cantidades bajo transacción Serializable; MECANICO y CLIENTE no la poseen. El botón de la vista sólo se muestra con la patente, pero no sustituye la autorización | OK (código, pruebas estructurales y SQL en base descartable) |
 | OrdenTrabajoController | Finalizar (POST) | (ORDEN_FINALIZAR) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | Index (conv.) | (ORDEN_VER) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
 | OrdenTrabajoController | IniciarReparacion (POST) | (ORDEN_CAMBIAR_ESTADO) | Consulta según alcance; operación técnica exige mecánico asignado o ADMIN | OK (código) |
-| OrdenTrabajoController | MecanicosDisponibles (conv.) | (ORDEN_ASIGNAR_MECANICO) | Consulta auxiliar de asignación directa por ADMIN; control implementado por patente | Misma salvedad de AsignarMecanico |
+| OrdenTrabajoController | MecanicosDisponibles (conv.) | (ORDEN_ASIGNAR_MECANICO) | Consulta auxiliar de asignación directa por ADMIN; el listado incluye a personas activas con rol MECANICO o ADMIN (un ADMIN puede asignarse a sí mismo sin rol MECANICO); control implementado por patente | Misma salvedad de AsignarMecanico |
 | OrdenTrabajoController | MisOrdenes (GET) | (CLIENTE_ORDEN_VER) | Cliente de la OT | OK (código) |
 | OrdenTrabajoController | Pendientes (conv.) | (ORDEN_VER) | Reglas de toma / órdenes disponibles | OK (código) |
 | OrdenTrabajoController | Propia (GET) | (CLIENTE_ORDEN_VER) | Cliente de la OT | OK (código) |
-| OrdenTrabajoController | TomarOrden (POST) | (ORDEN_MODIFICAR) | MECANICO activo toma voluntariamente OT pendiente sin asignar; reintento del mismo mecánico es idempotente; no sobrescribe a otro | OK por inspección; no nueva prueba ejecutada |
+| OrdenTrabajoController | TomarOrden (POST) | (ORDEN_MODIFICAR) | MECANICO activo, o ADMIN activo sin necesidad del rol MECANICO, toma voluntariamente OT pendiente sin asignar (CAJA, STOCK y CLIENTE no); reintento del mismo mecánico es idempotente; no sobrescribe a otro | OK por inspección; no nueva prueba ejecutada |
 | PersonaController | Activar (POST) | (PERSONA_DESACTIVAR) | Por patente; personas ADMIN y asignación ADMIN restringidas | OK (código) |
 | PersonaController | AdministrarRoles (conv.) | (PERSONA_VER) AND (ROL_VER) | Por patente; personas ADMIN y asignación ADMIN restringidas | OK (código) |
 | PersonaController | AsignarRol (POST) | (ROL_MODIFICAR) | Por patente; personas ADMIN y asignación ADMIN restringidas | OK (código) |
