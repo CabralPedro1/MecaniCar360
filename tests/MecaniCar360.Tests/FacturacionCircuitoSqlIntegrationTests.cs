@@ -99,12 +99,10 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
                 "la integridad de la base es valida ANTES de empezar");
 
             // --- actores ------------------------------------------------------------
-            int adminId;
-            await using (var db = new MecaniCarContext(opciones))
-                adminId = await db.Usuarios.AsNoTracking().Where(u => u.Activo && u.Persona.Activo &&
-                        u.Persona.Roles.Any(r => r.FechaBaja == null && r.Rol.Activo && r.Rol.Nombre == "ADMIN"))
-                    .OrderBy(u => u.Id).Select(u => u.Id).FirstAsync();
-            Check(adminId > 0, $"hay un administrador activo para operar (usuario #{adminId})");
+            // Administrador propio de la corrida: el circuito no depende de cuentas creadas por otras pruebas ni de la
+            // instalación inicial (cuyo ADMIN queda pendiente). Se identifica con la marca y se borra con el resto.
+            var adminId = await CrearAdministradorAsync(opciones, marca);
+            Check(adminId > 0, $"administrador propio de la corrida, activo y creado por el fixture (usuario #{adminId})");
 
             var mecanicoId = await CrearMecanicoAsync(app, opciones, marca, adminId);
             var (clienteId, clienteUsuarioId) = await CrearClienteHabilitadoAsync(app, opciones, marca, adminId, correo);
@@ -194,6 +192,26 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
     // =====================================================================
     // ACTORES
     // =====================================================================
+
+    private static async Task<int> CrearAdministradorAsync(DbContextOptions<MecaniCarContext> opciones, string marca)
+    {
+        await using var db = new MecaniCarContext(opciones);
+        var persona = new Persona
+        {
+            Nombre = "Administrador", Apellido = marca, Dni = Dni(marca, 0), Telefono = "1123456789",
+            Email = $"{marca}.admin@example.invalid", Activo = true
+        };
+        persona.Roles.Add(new PersonaRol { Rol = await db.Roles.SingleAsync(r => r.Nombre == "ADMIN"), FechaAlta = DateTime.Now });
+        var usuario = new Usuario
+        {
+            Persona = persona, Username = marca.ToLowerInvariant() + "adm", EmailLogin = $"{marca}.admin@example.invalid",
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword("Fixture!9a" + Guid.NewGuid().ToString("N")),
+            Activo = true, PrimerLogin = false, FechaCreacion = DateTime.Now
+        };
+        db.Usuarios.Add(usuario);
+        await db.SaveChangesAsync();
+        return usuario.Id;
+    }
 
     private async Task<int> CrearMecanicoAsync(WebApplication app, DbContextOptions<MecaniCarContext> opciones,
         string marca, int adminId)
