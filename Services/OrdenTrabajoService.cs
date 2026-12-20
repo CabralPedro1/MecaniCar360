@@ -286,11 +286,8 @@ namespace MecaniCar360.Services
                     .Include(pr => pr.Persona)
                     .Include(pr => pr.Rol)
 
-                    .Where(pr =>
-                        pr.Persona.Activo &&
-                        pr.Rol.Nombre == RolesSistema.MECANICO &&
-                        pr.Rol.Activo &&
-                        pr.FechaBaja == null)
+                    .Where(pr => pr.Persona.Activo)
+                    .Where(Helpers.ElegibilidadTecnica.RolTecnicoVigente)
 
                     .Select(pr => pr.Persona)
 
@@ -962,23 +959,7 @@ namespace MecaniCar360.Services
             EsMecanicoActivoAsync(
                 int personaId)
         {
-            return await _context.PersonaRoles
-
-                .Include(pr => pr.Rol)
-                .Include(pr => pr.Persona)
-
-                .AnyAsync(pr =>
-                    pr.PersonaId ==
-                        personaId &&
-
-                    pr.Persona.Activo &&
-
-                    pr.Rol.Nombre ==
-                        RolesSistema.MECANICO &&
-
-                    pr.Rol.Activo &&
-
-                    pr.FechaBaja == null);
+            return await Helpers.ElegibilidadTecnica.EsElegibleAsync(_context, personaId);
         }
 
 

@@ -1490,6 +1490,112 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         Assert.Empty(await e.ErroresIntegridad());
     }
 
+    // ---- El ADMIN ejerce también como mecánico sin necesitar el rol MECANICO ----
+
+    private static async Task<int> PersonaDeAsync(Entorno e, int usuario) =>
+        await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Id={usuario}");
+
+    [SegSqlFact]
+    public async Task AdminSinRolMecanico_EjerceComoMecanico_ListadoTomaAsignacionDiagnosticoPresupuestoReparacionYFinalizacion()
+    {
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        var adminPersona = await PersonaDeAsync(e, t.Admin);
+        Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM PersonaRoles pr JOIN Roles r ON r.Id=pr.RolId WHERE pr.PersonaId={adminPersona} AND r.Nombre='MECANICO'"));
+        var ot1 = await OrdenAsync(e, t);
+
+        var mecPersona = await PersonaDeAsync(e, t.Mec1);
+        var disponibles = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().ObtenerMecanicosDisponiblesAsync(t.Admin));
+        Assert.True(disponibles.Exitoso, disponibles.Mensaje);
+        Assert.Contains(disponibles.Data!, p => p.Id == adminPersona);
+        Assert.Contains(disponibles.Data!, p => p.Id == mecPersona);
+
+        var toma = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().TomarOrdenAsync(ot1, t.Admin));
+        Assert.True(toma.Exitoso, toma.Mensaje);
+        Assert.Equal(adminPersona, await e.Escalar<int>($"SELECT MecanicoId FROM OrdenesTrabajo WHERE Id={ot1}"));
+
+        var turno2 = await TurnoConfirmadoAsync(e, t, 1);
+        var recepcion = await e.Usar(t.Admin, sp => Recepcion(sp, t, turno2, 1));
+        Assert.True(recepcion.Exitoso, recepcion.Mensaje);
+        int ot2;
+        await using (var db = e.NuevoContexto())
+            ot2 = await db.OrdenesTrabajo.Where(o => o.IngresoVehiculo.TurnoId == turno2).Select(o => o.Id).SingleAsync();
+        var asignacion = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().AsignarMecanicoAsync(ot2, adminPersona, t.Admin));
+        Assert.True(asignacion.Exitoso, asignacion.Mensaje);
+        Assert.Equal(adminPersona, await e.Escalar<int>($"SELECT MecanicoId FROM OrdenesTrabajo WHERE Id={ot2}"));
+
+        var propias = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().ObtenerDeMecanicoAsync(adminPersona, t.Admin));
+        Assert.True(propias.Exitoso, propias.Mensaje);
+        Assert.Contains(propias.Data!, o => o.Id == ot1);
+        Assert.Contains(propias.Data!, o => o.Id == ot2);
+
+        var inicio = await e.Usar(t.Admin, sp => sp.GetRequiredService<DiagnosticoService>().IniciarAsync(ot1, t.Admin));
+        Assert.True(inicio.Exitoso, inicio.Mensaje);
+        var diagnostico = await e.Usar(t.Admin, sp => sp.GetRequiredService<DiagnosticoService>().GuardarAsync(ot1, t.Admin, "Diagnóstico registrado por el administrador como mecánico."));
+        Assert.True(diagnostico.Exitoso, diagnostico.Mensaje);
+
+        var creado = await e.Usar(t.Admin, sp => sp.GetRequiredService<PresupuestoService>().CrearAsync(ot1, t.Admin));
+        Assert.True(creado.Exitoso, creado.Mensaje);
+        var presupuesto = await e.Escalar<int>($"SELECT Id FROM Presupuestos WHERE OrdenTrabajoId={ot1}");
+        var item = await e.Usar(t.Admin, sp => sp.GetRequiredService<PresupuestoService>().AgregarItemAsync(presupuesto, t.Admin, "Mano de obra", 1, 1000m));
+        Assert.True(item.Exitoso, item.Mensaje);
+        var envio = await e.Usar(t.Admin, sp => sp.GetRequiredService<PresupuestoService>().EnviarAprobacionAsync(presupuesto, t.Admin));
+        Assert.True(envio.Exitoso, envio.Mensaje);
+        var version = await e.Escalar<int>($"SELECT MAX(Id) FROM PresupuestoVersiones WHERE PresupuestoId={presupuesto}");
+
+        // El ADMIN no decide en nombre del cliente: sólo el cliente titular aprueba o rechaza.
+        var rechazoAdmin = await e.Usar(t.Admin, sp => sp.GetRequiredService<PresupuestoService>().RechazarAsync(version, t.Admin, "No corresponde"));
+        Assert.False(rechazoAdmin.Exitoso);
+        var clienteUsuario = await e.Escalar<int>($"SELECT Id FROM Usuarios WHERE PersonaId={t.Cliente}");
+        var aprobada = await e.Usar(clienteUsuario, sp => sp.GetRequiredService<PresupuestoService>().AprobarAsync(version, clienteUsuario));
+        Assert.True(aprobada.Exitoso, aprobada.Mensaje);
+
+        var reparacion = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().IniciarReparacionAsync(ot1, t.Admin));
+        Assert.True(reparacion.Exitoso, reparacion.Mensaje);
+        var fin = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().FinalizarAsync(ot1, t.Admin, 2));
+        Assert.True(fin.Exitoso, fin.Mensaje);
+        Assert.Equal((int)EstadoOrden.Finalizado, await e.Escalar<int>($"SELECT EstadoActual FROM OrdenesTrabajo WHERE Id={ot1}"));
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
+    public async Task ElegibilidadTecnica_CajaStockClienteInactivoYMecanico_ConservanSusRestricciones()
+    {
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var caja = await e.CrearUsuario("CAJA", "tcj" + s); var stock = await e.CrearUsuario("STOCK", "tst" + s);
+        var otroAdmin = await e.CrearUsuario("ADMIN", "tin" + s);
+        var cajaP = await PersonaDeAsync(e, caja); var stockP = await PersonaDeAsync(e, stock);
+        var inactivoP = await PersonaDeAsync(e, otroAdmin); var adminP = await PersonaDeAsync(e, t.Admin);
+        await using (var db = e.NuevoContexto())
+        {
+            (await db.Personas.SingleAsync(p => p.Id == inactivoP)).Activo = false;
+            await db.SaveChangesAsync();
+        }
+        var ot = await OrdenAsync(e, t);
+
+        var disponibles = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().ObtenerMecanicosDisponiblesAsync(t.Admin));
+        Assert.True(disponibles.Exitoso, disponibles.Mensaje);
+        var ids = disponibles.Data!.Select(p => p.Id).ToHashSet();
+        Assert.Contains(adminP, ids);
+        foreach (var ajeno in new[] { cajaP, stockP, t.Cliente, inactivoP }) Assert.DoesNotContain(ajeno, ids);
+
+        foreach (var destino in new[] { cajaP, stockP, t.Cliente, inactivoP })
+        {
+            var r = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().AsignarMecanicoAsync(ot, destino, t.Admin));
+            Assert.False(r.Exitoso, $"La persona {destino} no es elegible como mecánico.");
+        }
+        foreach (var actor in new[] { caja, stock })
+            Assert.False((await e.Usar(actor, sp => sp.GetRequiredService<OrdenTrabajoService>().TomarOrdenAsync(ot, actor))).Exitoso);
+        // Sólo ADMIN asigna directamente: un mecánico no puede asignar la orden a otra persona, ni siquiera a un ADMIN.
+        Assert.False((await e.Usar(t.Mec1, sp => sp.GetRequiredService<OrdenTrabajoService>().AsignarMecanicoAsync(ot, adminP, t.Mec1))).Exitoso);
+        Assert.Null(await e.Escalar<int?>($"SELECT MecanicoId FROM OrdenesTrabajo WHERE Id={ot}"));
+        // El mecánico conserva la toma voluntaria.
+        Assert.True((await e.Usar(t.Mec1, sp => sp.GetRequiredService<OrdenTrabajoService>().TomarOrdenAsync(ot, t.Mec1))).Exitoso);
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
     [SegSqlFact]
     public async Task Superposicion_Turnos_MismoVehiculoYFranja_EsperaSqlObservada_UnSoloGanador()
     {
@@ -1927,7 +2033,7 @@ internal static class TallerServiciosPrueba
         .AddScoped<IdentidadClienteService>().AddScoped<ClienteHabilitadoService>().AddScoped<RecepcionAgendaService>().AddScoped<StockService>()
         .AddScoped<NotificacionService>().AddScoped<AgendaService>().AddScoped<VehiculoService>().AddScoped<DominioVehicularService>()
         .AddScoped<TurnoService>().AddScoped<OrdenTrabajoService>().AddScoped<MecaniCar360.Patterns.Observer.OrdenSubject>()
-        .AddScoped<MecaniCar360.Patterns.State.OrdenStateService>().AddScoped<DiagnosticoService>().AddScoped<IngresoVehiculoService>()
+        .AddScoped<MecaniCar360.Patterns.State.OrdenStateService>().AddScoped<DiagnosticoService>().AddScoped<IngresoVehiculoService>().AddScoped<PresupuestoService>()
         .AddSingleton(BloqueoCuentaOpciones.Predeterminada).AddScoped<BloqueoCuentaService>().AddScoped<AccountService>()
         .AddSingleton<Microsoft.AspNetCore.DataProtection.IDataProtectionProvider>(new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider())
         .AddSingleton<Microsoft.AspNetCore.Hosting.IWebHostEnvironment>(new EntornoDesarrolloPrueba()).AddScoped<SeguridadClienteService>();
