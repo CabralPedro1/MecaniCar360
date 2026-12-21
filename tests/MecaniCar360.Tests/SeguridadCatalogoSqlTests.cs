@@ -1605,6 +1605,56 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
     }
 
     [SegSqlFact]
+    public async Task ElegibilidadTecnica_CombinacionHeredadaConCliente_AdminYMecanicoNoSonElegibles()
+    {
+        // Dato inválido simulado (legado que la regla de exclusividad ya no permite crear): se inserta a propósito con SQL en la
+        // base descartable, con DVH inválido, y se elimina al final. No se debilita la guarda ni se recalcula DVH para legitimarlo.
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var admCli = await e.CrearUsuario("ADMIN", "tac" + s); var admCliP = await PersonaDeAsync(e, admCli);
+        var mecCli = await e.CrearUsuario("MECANICO", "tmc" + s); var mecCliP = await PersonaDeAsync(e, mecCli);
+        var rolCliente = await e.Escalar<int>("SELECT Id FROM Roles WHERE Nombre='CLIENTE'");
+        var ot = await OrdenAsync(e, t);
+
+        // Antes de la combinación inválida ambas personas son elegibles: el cambio posterior se debe sólo al rol CLIENTE.
+        var antes = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().ObtenerMecanicosDisponiblesAsync(t.Admin));
+        Assert.True(antes.Exitoso, antes.Mensaje);
+        Assert.Contains(antes.Data!, p => p.Id == admCliP);
+        Assert.Contains(antes.Data!, p => p.Id == mecCliP);
+
+        foreach (var p in new[] { admCliP, mecCliP })
+            await e.Sql($"INSERT PersonaRoles (PersonaId,RolId,FechaAlta,DVH) VALUES ({p},{rolCliente},SYSDATETIME(),'{new string('A', 64)}')");
+        try
+        {
+            var disponibles = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().ObtenerMecanicosDisponiblesAsync(t.Admin));
+            Assert.True(disponibles.Exitoso, disponibles.Mensaje);
+            Assert.DoesNotContain(disponibles.Data!, p => p.Id == admCliP || p.Id == mecCliP);
+            // Las personas sin combinación inválida siguen siendo elegibles.
+            var adminP = await PersonaDeAsync(e, t.Admin); var mecP = await PersonaDeAsync(e, t.Mec1);
+            Assert.Contains(disponibles.Data!, p => p.Id == adminP);
+            Assert.Contains(disponibles.Data!, p => p.Id == mecP);
+
+            foreach (var destino in new[] { admCliP, mecCliP })
+            {
+                var r = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().AsignarMecanicoAsync(ot, destino, t.Admin));
+                Assert.False(r.Exitoso);
+                Assert.Contains("no es un mecánico activo", r.Mensaje);
+            }
+            foreach (var actor in new[] { admCli, mecCli })
+                Assert.False((await e.Usar(actor, sp => sp.GetRequiredService<OrdenTrabajoService>().TomarOrdenAsync(ot, actor))).Exitoso);
+            Assert.Null(await e.Escalar<int?>($"SELECT MecanicoId FROM OrdenesTrabajo WHERE Id={ot}"));
+            Assert.Contains("PersonaRoles:DVH_INVALIDO", await e.ErroresIntegridad());   // el dato inválido insertado a mano se detecta
+        }
+        finally
+        {
+            foreach (var p in new[] { admCliP, mecCliP })
+                await e.Sql($"DELETE PersonaRoles WHERE PersonaId={p} AND RolId={rolCliente}");
+        }
+        Assert.Empty(await e.ErroresIntegridad());
+    }
+
+    [SegSqlFact]
     public async Task Superposicion_Turnos_MismoVehiculoYFranja_EsperaSqlObservada_UnSoloGanador()
     {
         await using var e = Entorno.Crear();
