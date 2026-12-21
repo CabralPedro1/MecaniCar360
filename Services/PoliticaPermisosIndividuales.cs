@@ -151,12 +151,12 @@ public static class PoliticaPermisosIndividuales
     public static string? MotivoNoConcedible(string patente, IReadOnlyCollection<string> rolesOperativosVigentes, IReadOnlySet<string> heredadas)
     {
         var c = Clase(patente);
-        if (c == null) return "La patente no está clasificada: no es concedible.";
+        if (c == null) return "El permiso específico no está clasificado: no es concedible.";
         if (c.Categoria is CategoriaPatente.Administrativa or CategoriaPatente.Reservada or CategoriaPatente.Cliente)
-            return "Es una patente administrativa, reservada o de CLIENTE: no se concede individualmente.";
-        if (c.Inerte != null) return "La patente no produciría ninguna autorización real: " + c.Inerte;
-        if (c.ConcedibleA.Count == 0) return "La patente no figura entre las concesiones individuales permitidas.";
-        if (heredadas.Contains(patente)) return "La patente ya se hereda por los roles vigentes.";
+            return "Es un permiso específico administrativo, reservado o de CLIENTE: no se concede individualmente.";
+        if (c.Inerte != null) return "El permiso específico no produciría ninguna autorización real: " + c.Inerte;
+        if (c.ConcedibleA.Count == 0) return "El permiso específico no figura entre las concesiones individuales permitidas.";
+        if (heredadas.Contains(patente)) return "El permiso específico ya se hereda por los roles vigentes.";
         if (!rolesOperativosVigentes.Any(r => c.ConcedibleA.Contains(r, StringComparer.OrdinalIgnoreCase)))
             return "Ningún rol vigente de la persona es compatible con esta concesión.";
         return null;
@@ -166,10 +166,10 @@ public static class PoliticaPermisosIndividuales
     public static string? MotivoNoDenegable(string patente, IReadOnlySet<string> heredadas)
     {
         var c = Clase(patente);
-        if (c == null) return "La patente no está clasificada.";
+        if (c == null) return "El permiso específico no está clasificado.";
         if (c.Inerte != null) return "No tiene efecto: " + c.Inerte;
-        if (!c.Denegable) return "La patente no admite denegación individual.";
-        if (!heredadas.Contains(patente)) return "La patente no se hereda actualmente: no hay nada que denegar.";
+        if (!c.Denegable) return "El permiso específico no admite denegación individual.";
+        if (!heredadas.Contains(patente)) return "El permiso específico no se hereda actualmente: no hay nada que denegar.";
         return null;
     }
 

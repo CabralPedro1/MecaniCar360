@@ -323,6 +323,23 @@ namespace MecaniCar360.Services
             return RecorridoPermisos.ObtenerPatentes(componentes).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
         }
 
+        // Consulta de sólo lectura para presentación: patentes efectivas de un rol agrupadas por la familia activa que las contiene.
+        public async Task<SortedDictionary<string, List<string>>> ObtenerPatentesPorFamiliaDeRolAsync(int rolId)
+        {
+            var raices = await _context.RolFamilias.AsNoTracking()
+                .Where(rf => rf.RolId == rolId && rf.Rol.Activo).Select(rf => rf.FamiliaId).Distinct().ToListAsync();
+            var componentes = await ConstruirDesdeRaicesAsync(raices, PuedeMemorizar);
+            var porFamilia = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+            foreach (var (patente, familias) in RecorridoPermisos.ObtenerOrigenes(componentes))
+                foreach (var f in familias)
+                {
+                    if (!porFamilia.TryGetValue(f, out var l)) porFamilia[f] = l = new List<string>();
+                    l.Add(patente);
+                }
+            foreach (var l in porFamilia.Values) l.Sort(StringComparer.Ordinal);
+            return porFamilia;
+        }
+
         private async Task<IReadOnlyList<IComponentePermiso>> ConstruirDesdeRaicesAsync(List<int> raices, bool memorizar)
         {
             if (raices.Count == 0) return Array.Empty<IComponentePermiso>();

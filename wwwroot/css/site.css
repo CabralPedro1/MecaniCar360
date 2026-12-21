@@ -152,6 +152,7 @@
 .mc-app .mc-components .mc-table { margin-bottom: 0; border-color: var(--mc-border); }
 .mc-app .mc-components .mc-table > :not(caption) > * > * { padding: .875rem; vertical-align: top; }
 .mc-app .mc-components .mc-table-heading { background: #EAECF0; color: var(--mc-text); }
+.mc-app .mc-components .mc-accion-permiso select { min-width: 14rem; }
 .mc-app .mc-components .mc-table-heading th { font-size: .875rem; font-weight: 700; }
 .mc-app .mc-components .mc-column-time { width: 7.5rem; }
 .mc-app .mc-components .mc-column-capacity { width: 12.5rem; }

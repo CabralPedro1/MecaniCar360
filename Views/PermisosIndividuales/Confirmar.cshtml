@@ -1,12 +1,13 @@
 @model MecaniCar360.Models.ViewModels.ConfirmarPermisosViewModel
+@using MecaniCar360.Helpers
 @{ ViewData["Title"] = "Confirmar permisos individuales"; }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Confirmar cambios de permisos</h1></header>
 <p>Vista previa: todavía no se guardó nada.</p>
 <div class="table-responsive position-relative" role="region" aria-label="Cambios propuestos" tabindex="0"><table class="table mc-table">
-<thead class="mc-table-heading"><tr><th scope="col">Patente</th><th scope="col">Configuración</th><th scope="col">Efectiva</th><th scope="col">Observaciones</th></tr></thead><tbody>
+<thead class="mc-table-heading"><tr><th scope="col">Permiso específico</th><th scope="col">Configuración</th><th scope="col">Efectivo</th><th scope="col">Observaciones</th></tr></thead><tbody>
 @foreach (var it in Model.Vista!.Items) {
-<tr><th scope="row" class="text-break">@it.Patente</th><td>@it.Antes → @it.Despues</td><td>@(it.EfectivoAntes ? "Sí" : "No") → @(it.EfectivoDespues ? "Sí" : "No")</td>
+<tr><th scope="row" class="text-break">@NombresPermisos.Nombre(it.Patente)<br /><small class="text-muted fw-normal">@it.Patente</small></th><td>@it.Antes → @it.Despues</td><td>@(it.EfectivoAntes ? "Sí" : "No") → @(it.EfectivoDespues ? "Sí" : "No")</td>
 <td>@if (it.Error != null) { <span class="text-danger">@it.Error</span> } @foreach (var a in it.Advertencias) { <div class="text-warning-emphasis">@a</div> }</td></tr>
 }</tbody></table></div>
 @if (Model.Vista.ReduceAcceso) { <div class="alert alert-warning" role="status">Reduce el acceso efectivo: se cerrarán las sesiones abiertas de la cuenta.</div> }

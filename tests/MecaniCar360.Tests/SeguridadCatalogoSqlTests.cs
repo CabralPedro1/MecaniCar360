@@ -1069,6 +1069,30 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
     }
 
     [SegSqlFact]
+    public async Task ConsultaPermisos_Admin_FamiliasDelRolYAccesoTotalSoloConPersonaYCuentaActivas()
+    {
+        await using var e = Entorno.Crear();
+        var s = Guid.NewGuid().ToString("N")[..8];
+        var consultor = await e.CrearUsuario("ADMIN", "cpc" + s);
+        var soloAdmin = await e.CrearUsuario("ADMIN", "cpa" + s); var personaAdmin = await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Id={soloAdmin}");
+        var admPersonaOff = await e.CrearUsuario("ADMIN", "cpo" + s); var personaOff = await e.Escalar<int>($"SELECT PersonaId FROM Usuarios WHERE Id={admPersonaOff}");
+        await using (var db = e.NuevoContexto()) { (await db.Personas.SingleAsync(p => p.Id == personaOff)).Activo = false; await db.SaveChangesAsync(); }
+
+        var activo = await e.Usar(consultor, sp => sp.GetRequiredService<ConsultaPermisosService>().ConsultarAsync(consultor, personaAdmin));
+        Assert.True(activo.Exitoso, activo.Mensaje);
+        Assert.True(activo.Data!.Persona!.EsAdmin);
+        // La ficha dispone de las familias asignadas al rol ADMIN (PorFamilia) aunque ADMIN no herede por familias.
+        Assert.NotEmpty(activo.Data.Roles.Single(x => x.Rol == "ADMIN").PorFamilia);
+        Assert.Empty(activo.Data.Persona.Detalle!.Heredadas);
+
+        // Persona inactiva con cuenta activa y rol ADMIN: sin acceso total ni permisos efectivos.
+        var inactiva = await e.Usar(consultor, sp => sp.GetRequiredService<ConsultaPermisosService>().ConsultarAsync(consultor, personaOff));
+        Assert.True(inactiva.Exitoso, inactiva.Mensaje);
+        Assert.False(inactiva.Data!.Persona!.EsAdmin);
+        Assert.Empty(inactiva.Data.Persona.Patentes);
+    }
+
+    [SegSqlFact]
     public async Task Auditoria_Filtros_Indicadores_ExportacionPdfExcel_ContenidoReal()
     {
         await using var e = Entorno.Crear();
