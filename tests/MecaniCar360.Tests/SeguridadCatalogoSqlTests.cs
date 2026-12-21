@@ -1569,11 +1569,16 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         var cajaP = await PersonaDeAsync(e, caja); var stockP = await PersonaDeAsync(e, stock);
         var inactivoP = await PersonaDeAsync(e, otroAdmin); var adminP = await PersonaDeAsync(e, t.Admin);
         var cuentaOffAdmin = await e.CrearUsuario("ADMIN", "tof" + s); var cuentaOffP = await PersonaDeAsync(e, cuentaOffAdmin);
+        var mecCuentaOff = await e.CrearUsuario("MECANICO", "tmo" + s); var mecCuentaOffP = await PersonaDeAsync(e, mecCuentaOff);
+        var mecPersonaOff = await e.CrearUsuario("MECANICO", "tmp" + s); var mecPersonaOffP = await PersonaDeAsync(e, mecPersonaOff);
         await using (var db = e.NuevoContexto())
         {
             (await db.Personas.SingleAsync(p => p.Id == inactivoP)).Activo = false;
             // ADMIN con persona activa pero cuenta desactivada: no puede trabajar la orden, por lo que no es elegible.
             (await db.Usuarios.SingleAsync(u => u.Id == cuentaOffAdmin)).Activo = false;
+            // MECANICO: misma exigencia (persona y cuenta activas) para listar, recibir o tomar órdenes nuevas.
+            (await db.Usuarios.SingleAsync(u => u.Id == mecCuentaOff)).Activo = false;
+            (await db.Personas.SingleAsync(p => p.Id == mecPersonaOffP)).Activo = false;
             await db.SaveChangesAsync();
         }
         var ot = await OrdenAsync(e, t);
@@ -1582,14 +1587,14 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         Assert.True(disponibles.Exitoso, disponibles.Mensaje);
         var ids = disponibles.Data!.Select(p => p.Id).ToHashSet();
         Assert.Contains(adminP, ids);
-        foreach (var ajeno in new[] { cajaP, stockP, t.Cliente, inactivoP, cuentaOffP }) Assert.DoesNotContain(ajeno, ids);
+        foreach (var ajeno in new[] { cajaP, stockP, t.Cliente, inactivoP, cuentaOffP, mecCuentaOffP, mecPersonaOffP }) Assert.DoesNotContain(ajeno, ids);
 
-        foreach (var destino in new[] { cajaP, stockP, t.Cliente, inactivoP, cuentaOffP })
+        foreach (var destino in new[] { cajaP, stockP, t.Cliente, inactivoP, cuentaOffP, mecCuentaOffP, mecPersonaOffP })
         {
             var r = await e.Usar(t.Admin, sp => sp.GetRequiredService<OrdenTrabajoService>().AsignarMecanicoAsync(ot, destino, t.Admin));
             Assert.False(r.Exitoso, $"La persona {destino} no es elegible como mecánico.");
         }
-        foreach (var actor in new[] { caja, stock })
+        foreach (var actor in new[] { caja, stock, mecCuentaOff, mecPersonaOff })
             Assert.False((await e.Usar(actor, sp => sp.GetRequiredService<OrdenTrabajoService>().TomarOrdenAsync(ot, actor))).Exitoso);
         // Sólo ADMIN asigna directamente: un mecánico no puede asignar la orden a otra persona, ni siquiera a un ADMIN.
         Assert.False((await e.Usar(t.Mec1, sp => sp.GetRequiredService<OrdenTrabajoService>().AsignarMecanicoAsync(ot, adminP, t.Mec1))).Exitoso);
