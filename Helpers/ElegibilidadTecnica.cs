@@ -6,7 +6,7 @@ namespace MecaniCar360.Helpers;
 
 /// <summary>
 /// Regla única de elegibilidad técnica: puede figurar como mecánico responsable, tomar o recibir órdenes y
-/// ejecutar el trabajo técnico la persona activa con un rol vigente MECANICO o ADMIN. El ADMIN ejerce como mecánico
+/// ejecutar el trabajo técnico la persona activa con un rol vigente MECANICO o ADMIN (el ADMIN, además, con su cuenta activa: sin ella no puede trabajar la orden). El ADMIN ejerce como mecánico
 /// sin necesitar el rol MECANICO; CAJA, STOCK y CLIENTE no adquieren esta facultad. No concede patentes: la
 /// autorización por patente, la asignación directa (sólo ADMIN) y la titularidad del cliente se verifican aparte.
 /// </summary>
@@ -14,7 +14,8 @@ public static class ElegibilidadTecnica
 {
     public static readonly Expression<Func<PersonaRol, bool>> RolTecnicoVigente = pr =>
         pr.FechaBaja == null && pr.Rol.Activo &&
-        (pr.Rol.Nombre == RolesSistema.MECANICO || pr.Rol.Nombre == RolesSistema.ADMIN);
+        (pr.Rol.Nombre == RolesSistema.MECANICO ||
+         (pr.Rol.Nombre == RolesSistema.ADMIN && pr.Persona.Usuario != null && pr.Persona.Usuario.Activo));
 
     public static Task<bool> EsElegibleAsync(MecaniCarContext contexto, int personaId) =>
         contexto.PersonaRoles.Where(pr => pr.PersonaId == personaId && pr.Persona.Activo)
