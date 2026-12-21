@@ -23,9 +23,9 @@
 <thead class="mc-table-heading"><tr><th scope="col">Permiso específico</th><th scope="col">Módulo</th><th scope="col">Estado</th><th scope="col">Origen (rol · familia)</th><th scope="col">Efectivo</th><th scope="col">Acción</th></tr></thead><tbody>
 @{ var i = 0; }
 @foreach (var f in Model.Filas) {
-<tr><th scope="row" class="text-break">@NombresPermisos.Nombre(f.Patente)<br /><small class="text-muted fw-normal">@f.Patente</small> @if (f.Requiere.Count > 0) { <br /><small class="fw-normal">Requiere: @string.Join(", ", f.Requiere.Select(NombresPermisos.Nombre))</small> }</th><td>@NombresPermisos.NombreModulo(f.Modulo)</td><td>@f.Estado @if (f.Motivo != null) { <br /><small>Motivo: @f.Motivo</small> }</td>
+<tr><th scope="row" class="text-break">@NombresPermisos.Nombre(f.Patente)<br /><small class="text-muted fw-normal text-nowrap">@f.Patente</small> @if (f.Requiere.Count > 0) { <br /><small class="fw-normal">Requiere: @string.Join(", ", f.Requiere.Select(NombresPermisos.Nombre))</small> }</th><td>@NombresPermisos.NombreModulo(f.Modulo)</td><td>@f.Estado @if (f.Motivo != null) { <br /><small>Motivo: @f.Motivo</small> }</td>
 <td class="text-break">@f.Origen</td><td><span class="badge @(f.Efectiva ? "bg-success" : "bg-secondary")">@(f.Efectiva ? "Sí" : "No")</span></td>
-<td>@if (f.PuedePermitir || f.PuedeDenegar || f.Actual != "Heredar") {
+<td class="mc-accion-permiso">@if (f.PuedePermitir || f.PuedeDenegar || f.Actual != "Heredar") {
 <input type="hidden" name="cambios[@i].Patente" value="@f.Patente" />
 <label class="visually-hidden" for="a@(i)">Acción para @NombresPermisos.Nombre(f.Patente)</label>
 <select id="a@(i)" name="cambios[@i].Accion" class="form-select">
