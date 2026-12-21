@@ -46,7 +46,8 @@ public sealed class ConsultaPermisosService(MecaniCarContext db, PermisoService 
             if (p == null) return ServiceResult<ConsultaPermisosViewModel>.Error("La persona no existe.");
             var rolesVigentes = await db.PersonaRoles.AsNoTracking().Where(pr => pr.PersonaId == p.Id && pr.FechaBaja == null && pr.Rol.Activo)
                 .Select(pr => pr.Rol.Nombre).OrderBy(n => n).ToListAsync();
-            var esAdmin = rolesVigentes.Contains(RolesSistema.ADMIN) && p.Usuario?.Activo == true;
+            // Misma resolución que la autorización: exige persona y cuenta activas, rol ADMIN vigente y ausencia de combinación con CLIENTE.
+            var esAdmin = p.Usuario != null && await permisos.EsAdministradorAsync(p.Usuario.Id);
             // Permisos efectivos reales de la cuenta (incluye el bypass ADMIN y las reglas de CLIENTE pendiente).
             var efectivos = p.Usuario == null ? new List<string>() : (await permisos.ObtenerPatentesAsync(p.Usuario.Id)).OrderBy(n => n).ToList();
             var detalle = await permisos.ResolverDetalleAsync(p.Id);

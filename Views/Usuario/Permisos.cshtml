@@ -16,6 +16,12 @@
         if (!porFamilia.TryGetValue(f, out var lista)) porFamilia[f] = lista = new List<string>();
         lista.Add(h.Key);
     }
+    // ADMIN no hereda por familias (acceso total): se muestran las familias asignadas a su rol, sólo para consulta.
+    if (p.EsAdmin && Model.Roles.FirstOrDefault(r => r.Rol == RolesSistema.ADMIN) is { } rolAdmin) foreach (var fa in rolAdmin.PorFamilia)
+    {
+        if (!porFamilia.TryGetValue(fa.Key, out var listaAdmin)) porFamilia[fa.Key] = listaAdmin = new List<string>();
+        foreach (var cod in fa.Value.Where(c => !listaAdmin.Contains(c))) listaAdmin.Add(cod);
+    }
     var concedidas = d?.Excepciones.Where(e => e.Efecto == EfectoPatente.Permitir).ToList() ?? new();
     var denegadas = d?.Excepciones.Where(e => e.Efecto == EfectoPatente.Denegar).ToList() ?? new();
     var denegadasSet = denegadas.Select(e => e.Patente).ToHashSet(StringComparer.OrdinalIgnoreCase);
