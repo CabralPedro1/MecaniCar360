@@ -22,6 +22,7 @@
         if (!porFamilia.TryGetValue(fa.Key, out var listaAdmin)) porFamilia[fa.Key] = listaAdmin = new List<string>();
         foreach (var cod in fa.Value.Where(c => !listaAdmin.Contains(c))) listaAdmin.Add(cod);
     }
+    var directas = Model.Roles.Where(r => p.Roles.Contains(r.Rol)).SelectMany(r => r.Familias).Distinct(StringComparer.Ordinal).OrderBy(n => n, StringComparer.Ordinal).ToList();
     var concedidas = d?.Excepciones.Where(e => e.Efecto == EfectoPatente.Permitir).ToList() ?? new();
     var denegadas = d?.Excepciones.Where(e => e.Efecto == EfectoPatente.Denegar).ToList() ?? new();
     var denegadasSet = denegadas.Select(e => e.Patente).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -29,7 +30,8 @@
     <dl class="mc-facts"><dt>Usuario</dt><dd>@(p.Usuario ?? "Sin cuenta")</dd><dt>Cuenta</dt><dd>@(p.CuentaActiva ? "Activa" : "Inactiva o inexistente")</dd>
     <dt>Roles vigentes</dt><dd>@(p.Roles.Count == 0 ? "Ninguno" : string.Join(", ", p.Roles))</dd>
     <dt>Permisos efectivos</dt><dd>@p.Patentes.Count @(p.EsAdmin ? "(acceso total)" : "")</dd>
-    <dt>Familias (con sus familias hijas)</dt><dd>@(porFamilia.Count == 0 ? "Ninguna" : porFamilia.Count + ": " + string.Join(", ", porFamilia.Keys))</dd>
+    <dt>Familias asignadas a sus roles</dt><dd>@(directas.Count == 0 ? "Ninguna" : directas.Count + ": " + string.Join(", ", directas))</dd>
+    <dt>Familias alcanzadas con permisos (incluye familias hijas)</dt><dd>@(porFamilia.Count == 0 ? "Ninguna" : porFamilia.Count + ": " + string.Join(", ", porFamilia.Keys))</dd>
     <dt>Excepciones individuales</dt><dd>@(concedidas.Count + denegadas.Count == 0 ? "Ninguna" : $"{concedidas.Count} concedida(s), {denegadas.Count} denegada(s)")</dd></dl>
     @if (p.EsAdmin) { <div class="alert alert-info mt-3" role="status">ADMIN accede a todos los permisos específicos activos por la resolución especial de su rol, no por sus familias; se muestran a continuación sólo las familias que tiene asignadas.</div> }
     <h3 class="h5 mt-3">Permisos específicos por familia</h3>
@@ -60,14 +62,15 @@
 }
 <h2 class="h4 mt-4">Roles del sistema</h2>
 <div class="table-responsive" role="region" aria-label="Roles, familias y permisos específicos" tabindex="0"><table class="table mc-table">
-<thead class="mc-table-heading"><tr><th scope="col">Rol</th><th scope="col">Familias asignadas</th><th scope="col">Permisos efectivos</th><th scope="col">Detalle</th></tr></thead><tbody>
+<thead class="mc-table-heading"><tr><th scope="col">Rol</th><th scope="col">Familias asignadas (directas)</th><th scope="col">Permisos efectivos</th><th scope="col">Detalle</th></tr></thead><tbody>
 @foreach (var r in Model.Roles) {
     var idDet = "rol-detalle-" + (rolIdx++);
     <tr><th scope="row">@r.Rol @if (!r.Activo) { <small>(inactivo)</small> }</th><td>@r.Familias.Count</td>
     <td><strong>@r.Patentes.Count</strong>@(r.BypassTotal ? " (acceso total)" : "")</td>
     <td><button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#@idDet" aria-expanded="false" aria-controls="@idDet">Ver detalle</button></td></tr>
     <tr class="collapse" id="@idDet"><td colspan="4">
-        @if (r.BypassTotal) { <p class="mb-2">Acceso total: los @r.Patentes.Count permisos específicos activos se obtienen por la resolución especial del rol ADMIN, no por sus familias.@(r.PorFamilia.Count > 0 ? " Familias del rol (con sus familias hijas) y los permisos que contienen:" : "")</p> }
+        @if (r.BypassTotal) { <p class="mb-2">Acceso total: los @r.Patentes.Count permisos específicos activos se obtienen por la resolución especial del rol ADMIN, no por sus familias.</p> }
+        @if (r.Familias.Count > 0) { <p class="mb-2">Familias asignadas directamente al rol (@r.Familias.Count): @string.Join(", ", r.Familias).@(r.PorFamilia.Count > 0 ? $" Familias alcanzadas con permisos propios, incluidas las familias hijas ({r.PorFamilia.Count}), y los permisos que contienen:" : "")</p> }
         @if (r.PorFamilia.Count == 0) { <p class="mb-0">@(r.BypassTotal ? "No tiene familias asignadas." : "El rol no tiene permisos específicos asignados por familias.")</p> }
         @foreach (var fam in r.PorFamilia)
         {
