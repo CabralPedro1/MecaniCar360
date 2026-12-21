@@ -2,12 +2,17 @@
 
 @{
     ViewData["Title"] = "Órdenes de Trabajo";
+    var esMecanico = ViewData["EsMecanicoConsultable"] is true;
 }
 
 <div class="mc-components">
-<header class="mc-page-header"><h2>Órdenes de Trabajo</h2></header>
-
-<hr />
+<header class="mc-page-header">
+    <h2>Órdenes de Trabajo</h2>
+    @if (esMecanico)
+    {
+        <a asp-action="Pendientes" class="btn btn-primary">Pendientes libres</a>
+    }
+</header>
 
 @if (TempData["Ok"] != null)
 {
@@ -155,7 +160,7 @@ else
 {
     <div class="alert alert-info mc-empty">
 
-        No existen órdenes de trabajo.
+        @(esMecanico ? "No tenés órdenes de trabajo asignadas." : "No existen órdenes de trabajo.")
 
     </div>
 }

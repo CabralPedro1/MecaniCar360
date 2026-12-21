@@ -1,0 +1,73 @@
+using MecaniCar360.Controllers;
+using MecaniCar360.Models;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Mvc.ViewEngines;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace MecaniCar360.Tests;
+
+public class OrdenTrabajoIndexRazorTests
+{
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(null, false)]
+    public async Task PendientesLibresDependeDeLaHabilitacionYNoDeLaCantidadDeOrdenes(
+        bool? habilitado, bool conOrdenes)
+    {
+        var assembly = typeof(OrdenTrabajoController).Assembly;
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = assembly.GetName().Name });
+        builder.Services.AddControllersWithViews().AddApplicationPart(assembly);
+        builder.Services.AddSingleton(TimeProvider.System);
+        await using var app = builder.Build();
+        using var scope = app.Services.CreateScope();
+        var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
+        var route = new RouteData();
+        route.Values["controller"] = "OrdenTrabajo";
+        route.Values["action"] = "Index";
+        route.Routers.Add(new Router());
+        var action = new ActionContext(http, route, new ActionDescriptor());
+        var view = http.RequestServices.GetRequiredService<ICompositeViewEngine>()
+            .GetView(null, "/Views/OrdenTrabajo/Index.cshtml", false);
+        Assert.True(view.Success);
+
+        var ordenes = new List<OrdenTrabajo>();
+        if (conOrdenes)
+            ordenes.Add(new OrdenTrabajo { IngresoVehiculo = new() { Turno = new() { Cliente = new() }, Vehiculo = new() } });
+        var data = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { Model = ordenes };
+        if (habilitado.HasValue)
+            data["EsMecanicoConsultable"] = habilitado.Value;
+
+        using var writer = new StringWriter();
+        var temp = new TempDataDictionary(http, new TempData());
+        await view.View.RenderAsync(new ViewContext(action, view.View, data, temp, writer, new HtmlHelperOptions()));
+        var html = System.Net.WebUtility.HtmlDecode(writer.ToString());
+
+        Assert.Equal(habilitado == true, html.Contains("href=\"/OrdenTrabajo/Pendientes\""));
+        Assert.Equal(!conOrdenes && habilitado == true, html.Contains("No tenés órdenes de trabajo asignadas."));
+        Assert.Equal(!conOrdenes && habilitado != true, html.Contains("No existen órdenes de trabajo."));
+    }
+
+    private sealed class Router : IRouter
+    {
+        public Task RouteAsync(RouteContext context) => Task.CompletedTask;
+        public VirtualPathData GetVirtualPath(VirtualPathContext context) =>
+            new(this, $"/{context.Values["controller"] ?? context.AmbientValues["controller"]}/{context.Values["action"]}");
+    }
+
+    private sealed class TempData : ITempDataProvider
+    {
+        public IDictionary<string, object> LoadTempData(HttpContext context) => new Dictionary<string, object>();
+        public void SaveTempData(HttpContext context, IDictionary<string, object> values) { }
+    }
+}
