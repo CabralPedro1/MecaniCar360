@@ -1,29 +1,74 @@
 @model MecaniCar360.Services.ConsultaPermisosViewModel
 @using System.Security.Claims
+@using MecaniCar360.Helpers
+@using MecaniCar360.Models
 @inject MecaniCar360.Services.PermisosVista PermisosInd
-@{ ViewData["Title"] = "Roles y permisos"; }
+@{ ViewData["Title"] = "Roles y permisos"; var rolIdx = 0; }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Roles, familias y permisos efectivos</h1></header>
-<p>Consulta de solo lectura. La estructura (roles, familias, patentes) es fija; un usuario obtiene los permisos de las patentes de las familias de sus roles vigentes (ADMIN, además, tiene acceso total acotado a sus reglas de negocio). Los permisos efectivos de una persona incluyen sus excepciones individuales (concesiones y denegaciones), que se administran en «Permisos individuales».</p>
+<p>Consulta de solo lectura. La estructura (roles, familias y permisos específicos) es fija: una persona obtiene los permisos específicos de las familias de sus roles vigentes (ADMIN, además, tiene acceso total acotado a sus reglas de negocio). Los permisos efectivos de una persona incluyen sus excepciones individuales (concesiones y denegaciones), que se administran en «Permisos individuales».</p>
 @if (Model.Persona is { } p)
 {
-<section aria-labelledby="persona"><h2 id="persona" class="h4">@p.Nombre</h2>
-<dl class="mc-facts"><dt>Usuario</dt><dd>@(p.Usuario ?? "Sin cuenta")</dd><dt>Cuenta</dt><dd>@(p.CuentaActiva ? "Activa" : "Inactiva o inexistente")</dd>
-<dt>Roles vigentes</dt><dd>@(p.Roles.Count == 0 ? "Ninguno" : string.Join(", ", p.Roles))</dd>
-<dt>Permisos efectivos (@p.Patentes.Count)</dt><dd class="text-break">@(p.Patentes.Count == 0 ? "Ninguno" : string.Join(", ", p.Patentes))</dd></dl>
-@if (User.FindFirstValue(ClaimTypes.NameIdentifier) is string uidInd && int.TryParse(uidInd, out var actorPermInd) &&
-    await PermisosInd.EsAdministradorAsync(actorPermInd) && await PermisosInd.TienePermisoAsync(actorPermInd, "USUARIO_PERMISOS_ADMINISTRAR"))
-{
-    <a asp-controller="PermisosIndividuales" asp-action="Index" asp-route-id="@p.PersonaId" class="btn btn-outline-primary">Permisos individuales</a>
+    var d = p.Detalle;
+    var porFamilia = new SortedDictionary<string, List<string>>(StringComparer.Ordinal);
+    if (d != null) foreach (var h in d.Heredadas.OrderBy(h => h.Key, StringComparer.Ordinal)) foreach (var f in h.Value.Familias)
+    {
+        if (!porFamilia.TryGetValue(f, out var lista)) porFamilia[f] = lista = new List<string>();
+        lista.Add(h.Key);
+    }
+    var concedidas = d?.Excepciones.Where(e => e.Efecto == EfectoPatente.Permitir).ToList() ?? new();
+    var denegadas = d?.Excepciones.Where(e => e.Efecto == EfectoPatente.Denegar).ToList() ?? new();
+    var denegadasSet = denegadas.Select(e => e.Patente).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    <section aria-labelledby="persona"><h2 id="persona" class="h4">@p.Nombre</h2>
+    <dl class="mc-facts"><dt>Usuario</dt><dd>@(p.Usuario ?? "Sin cuenta")</dd><dt>Cuenta</dt><dd>@(p.CuentaActiva ? "Activa" : "Inactiva o inexistente")</dd>
+    <dt>Roles vigentes</dt><dd>@(p.Roles.Count == 0 ? "Ninguno" : string.Join(", ", p.Roles))</dd>
+    <dt>Permisos efectivos</dt><dd>@p.Patentes.Count @(p.EsAdmin ? "(acceso total)" : "")</dd>
+    <dt>Familias (con sus familias hijas)</dt><dd>@(porFamilia.Count == 0 ? "Ninguna" : porFamilia.Count + ": " + string.Join(", ", porFamilia.Keys))</dd>
+    <dt>Excepciones individuales</dt><dd>@(concedidas.Count + denegadas.Count == 0 ? "Ninguna" : $"{concedidas.Count} concedida(s), {denegadas.Count} denegada(s)")</dd></dl>
+    @if (p.EsAdmin) { <div class="alert alert-info mt-3" role="status">ADMIN accede a todos los permisos específicos activos por la resolución especial de su rol, no por sus familias; se muestran a continuación sólo las familias que tiene asignadas.</div> }
+    <h3 class="h5 mt-3">Permisos específicos por familia</h3>
+    @if (porFamilia.Count == 0 && concedidas.Count == 0) { <p>No hereda permisos específicos de ninguna familia.</p> }
+    @foreach (var fam in porFamilia)
+    {
+        <details class="mb-2 border rounded p-2"><summary><strong>@fam.Key</strong> <span class="text-muted">· @fam.Value.Count permiso(s)</span></summary>
+        <ul class="mb-0 mt-2">@foreach (var cod in fam.Value) {
+            var negado = denegadasSet.Contains(cod);
+            <li>@NombresPermisos.Nombre(cod) <small class="text-muted">(@cod)</small> <span class="badge @(negado ? "bg-danger" : "bg-secondary")">@(negado ? "Denegado" : "Heredado")</span></li> }</ul></details>
+    }
+    @if (concedidas.Count > 0)
+    {
+        <details class="mb-2 border rounded p-2"><summary><strong>Concedidos individualmente</strong> <span class="text-muted">· @concedidas.Count permiso(s)</span></summary>
+        <ul class="mb-0 mt-2">@foreach (var e in concedidas) { <li>@NombresPermisos.Nombre(e.Patente) <small class="text-muted">(@e.Patente)</small> <span class="badge bg-success">Concedido</span><br /><small>Motivo: @e.Motivo</small></li> }</ul></details>
+    }
+    @if (denegadas.Count > 0)
+    {
+        <details class="mb-2 border rounded p-2"><summary><strong>Denegados individualmente</strong> <span class="text-muted">· @denegadas.Count permiso(s)</span></summary>
+        <ul class="mb-0 mt-2">@foreach (var e in denegadas) { <li>@NombresPermisos.Nombre(e.Patente) <small class="text-muted">(@e.Patente)</small> <span class="badge bg-danger">Denegado</span><br /><small>Motivo: @e.Motivo</small></li> }</ul></details>
+    }
+    @if (User.FindFirstValue(ClaimTypes.NameIdentifier) is string uidInd && int.TryParse(uidInd, out var actorPermInd) &&
+        await PermisosInd.EsAdministradorAsync(actorPermInd) && await PermisosInd.TienePermisoAsync(actorPermInd, "USUARIO_PERMISOS_ADMINISTRAR"))
+    {
+        <a asp-controller="PermisosIndividuales" asp-action="Index" asp-route-id="@p.PersonaId" class="btn btn-outline-primary mt-2">Permisos individuales</a>
+    }
+    </section>
 }
-</section>
-}
-<h2 class="h4">Roles del sistema</h2>
-<div class="table-responsive" role="region" aria-label="Roles, familias y patentes" tabindex="0"><table class="table mc-table">
-<thead class="mc-table-heading"><tr><th scope="col">Rol</th><th scope="col">Familias asignadas</th><th scope="col">Patentes efectivas</th></tr></thead><tbody>
+<h2 class="h4 mt-4">Roles del sistema</h2>
+<div class="table-responsive" role="region" aria-label="Roles, familias y permisos específicos" tabindex="0"><table class="table mc-table">
+<thead class="mc-table-heading"><tr><th scope="col">Rol</th><th scope="col">Familias asignadas</th><th scope="col">Permisos efectivos</th><th scope="col">Detalle</th></tr></thead><tbody>
 @foreach (var r in Model.Roles) {
-<tr><th scope="row">@r.Rol @if (!r.Activo) { <small>(inactivo)</small> }</th><td class="text-break">@string.Join(", ", r.Familias)</td>
-<td class="text-break"><strong>@r.Patentes.Count</strong>@(r.BypassTotal ? " (acceso total)" : "")<br />@string.Join(", ", r.Patentes)</td></tr>
+    var idDet = "rol-detalle-" + (rolIdx++);
+    <tr><th scope="row">@r.Rol @if (!r.Activo) { <small>(inactivo)</small> }</th><td>@r.Familias.Count</td>
+    <td><strong>@r.Patentes.Count</strong>@(r.BypassTotal ? " (acceso total)" : "")</td>
+    <td><button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" data-bs-target="#@idDet" aria-expanded="false" aria-controls="@idDet">Ver detalle</button></td></tr>
+    <tr class="collapse" id="@idDet"><td colspan="4">
+        @if (r.BypassTotal) { <p class="mb-2">Acceso total: los @r.Patentes.Count permisos específicos activos se obtienen por la resolución especial del rol ADMIN, no por sus familias.@(r.PorFamilia.Count > 0 ? " Familias del rol (con sus familias hijas) y los permisos que contienen:" : "")</p> }
+        @if (r.PorFamilia.Count == 0) { <p class="mb-0">@(r.BypassTotal ? "No tiene familias asignadas." : "El rol no tiene permisos específicos asignados por familias.")</p> }
+        @foreach (var fam in r.PorFamilia)
+        {
+            <details class="mb-2"><summary><strong>@fam.Key</strong> <span class="text-muted">· @fam.Value.Count permiso(s)</span></summary>
+            <ul class="mb-0 mt-1">@foreach (var cod in fam.Value) { <li>@NombresPermisos.Nombre(cod) <small class="text-muted">(@cod)</small></li> }</ul></details>
+        }
+    </td></tr>
 }</tbody></table></div>
 <a asp-action="Administracion" class="btn btn-secondary">Volver</a>
 </div>

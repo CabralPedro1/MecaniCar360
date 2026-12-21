@@ -4,8 +4,16 @@ using MecaniCar360.Models.DTOs;
 using Microsoft.EntityFrameworkCore;
 namespace MecaniCar360.Services;
 
-public sealed record RolPermisosFila(string Rol, bool Activo, bool BypassTotal, List<string> Familias, List<string> Patentes);
-public sealed record PersonaPermisosFila(int PersonaId, string Nombre, string? Usuario, bool CuentaActiva, bool EsAdmin, List<string> Roles, List<string> Patentes);
+public sealed record RolPermisosFila(string Rol, bool Activo, bool BypassTotal, List<string> Familias, List<string> Patentes)
+{
+    /// <summary>Patentes efectivas del rol agrupadas por familia (no incluye el acceso total de ADMIN).</summary>
+    public SortedDictionary<string, List<string>> PorFamilia { get; init; } = new();
+}
+public sealed record PersonaPermisosFila(int PersonaId, string Nombre, string? Usuario, bool CuentaActiva, bool EsAdmin, List<string> Roles, List<string> Patentes)
+{
+    /// <summary>Origen de lo heredado y excepciones individuales de la persona (misma resolución que la autorización).</summary>
+    public PermisoService.DetallePermisosPersona? Detalle { get; init; }
+}
 public sealed class ConsultaPermisosViewModel
 {
     public List<RolPermisosFila> Roles { get; set; } = new();
@@ -28,7 +36,8 @@ public sealed class ConsultaPermisosService(MecaniCarContext db, PermisoService 
             var patentes = admin
                 ? await db.Patentes.AsNoTracking().Where(p => p.Activo).Select(p => p.Nombre).OrderBy(n => n).ToListAsync()
                 : await permisos.ObtenerPatentesDeRolesAsync(new[] { r.Id });
-            vm.Roles.Add(new(r.Nombre, r.Activo, admin, familias, patentes));
+            var porFamilia = await permisos.ObtenerPatentesPorFamiliaDeRolAsync(r.Id);
+            vm.Roles.Add(new(r.Nombre, r.Activo, admin, familias, patentes) { PorFamilia = porFamilia });
         }
         if (personaId.HasValue)
         {
@@ -40,7 +49,8 @@ public sealed class ConsultaPermisosService(MecaniCarContext db, PermisoService 
             var esAdmin = rolesVigentes.Contains(RolesSistema.ADMIN) && p.Usuario?.Activo == true;
             // Permisos efectivos reales de la cuenta (incluye el bypass ADMIN y las reglas de CLIENTE pendiente).
             var efectivos = p.Usuario == null ? new List<string>() : (await permisos.ObtenerPatentesAsync(p.Usuario.Id)).OrderBy(n => n).ToList();
-            vm.Persona = new(p.Id, $"{p.Apellido}, {p.Nombre}", p.Usuario?.Username, p.Usuario?.Activo == true, esAdmin, rolesVigentes, efectivos);
+            var detalle = await permisos.ResolverDetalleAsync(p.Id);
+            vm.Persona = new(p.Id, $"{p.Apellido}, {p.Nombre}", p.Usuario?.Username, p.Usuario?.Activo == true, esAdmin, rolesVigentes, efectivos) { Detalle = detalle };
         }
         return ServiceResult<ConsultaPermisosViewModel>.Ok(vm);
     }

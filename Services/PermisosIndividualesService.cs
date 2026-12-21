@@ -90,7 +90,7 @@ namespace MecaniCar360.Services
             var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var c in cambios)
             {
-                if (!vistos.Add(c.Patente)) { errores[c.Patente] = "Patente repetida en el lote."; continue; }
+                if (!vistos.Add(c.Patente)) { errores[c.Patente] = "Permiso específico repetido en el lote."; continue; }
                 var actual = Actual(d, c.Patente);
                 if (c.Accion == actual) continue;   // sin cambio real
                 string? error = c.Accion switch
@@ -136,7 +136,7 @@ namespace MecaniCar360.Services
                     if (!efDespues)
                         foreach (var otra in configuradas.Where(p => PoliticaPermisosIndividuales.Clase(p)?.Requiere
                             .Contains(c.Patente, StringComparer.OrdinalIgnoreCase) == true).OrderBy(p => p, StringComparer.Ordinal))
-                            avisos.Add($"{otra} depende de esta patente y quedaría sin efecto.");
+                            avisos.Add($"{MecaniCar360.Helpers.NombresPermisos.Nombre(otra)} ({otra}) depende de este permiso específico y quedaría sin efecto.");
                 }
                 // La reducción de la configuración sigue revocando sesiones incluso con la cuenta inactiva.
                 items.Add(new ItemVistaPrevia(c.Patente, Nombre(antes), Nombre(despues), cuentaHabilitada && efAntes, cuentaHabilitada && efDespues,
