@@ -27,18 +27,26 @@
         });
     }
 
-    // El resumen conserva los errores que no tienen un campo visible; los que ya figuran junto a su campo se quitan.
+    // El resumen conserva los errores que no tienen un campo visible. Cada mensaje de campo "consume" un único
+    // elemento del resumen con el mismo texto: si hay más elementos iguales que campos, los restantes se conservan.
     function depurar(resumen) {
         const form = resumen.closest('form') || document;
-        const enCampos = new Set([...form.querySelectorAll('.field-validation-error, [data-valmsg-for]')]
-            .map(e => e.textContent.trim()).filter(Boolean));
+        const enCampos = new Map();
+        form.querySelectorAll('.field-validation-error, [data-valmsg-for]').forEach(e => {
+            const texto = e.textContent.trim();
+            if (texto) enCampos.set(texto, (enCampos.get(texto) || 0) + 1);
+        });
         let quedan = 0;
-        resumen.querySelectorAll('li').forEach(item => {
-            const duplicado = enCampos.has(item.textContent.trim());
+        const items = resumen.querySelectorAll('li');
+        items.forEach(item => {
+            const texto = item.textContent.trim();
+            const pendientes = enCampos.get(texto) || 0;
+            const duplicado = pendientes > 0;
+            if (duplicado) enCampos.set(texto, pendientes - 1);
             item.hidden = duplicado;
             if (!duplicado) quedan++;
         });
-        resumen.hidden = resumen.querySelectorAll('li').length > 0 && quedan === 0;
+        resumen.hidden = items.length > 0 && quedan === 0;
     }
     function iniciar() {
         for (const resumen of document.querySelectorAll('[data-valmsg-summary="true"]')) {
