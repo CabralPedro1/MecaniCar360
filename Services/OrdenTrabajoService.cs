@@ -149,7 +149,7 @@ namespace MecaniCar360.Services
         // -----------------------------------------------------
 
         public async Task<ServiceResult<List<OrdenTrabajo>>>
-            ObtenerPendientesAsync(int usuarioSolicitanteId)
+            ObtenerPendientesAsync(int usuarioSolicitanteId, int? limite = null)
         {
             var usuario = await ObtenerUsuarioAutorizadoAsync(
                 usuarioSolicitanteId, "ORDEN_VER");
@@ -158,8 +158,8 @@ namespace MecaniCar360.Services
                 return ServiceResult<List<OrdenTrabajo>>.Error(
                     "Usuario inactivo o sin permisos para esta operación.");
 
-            var ordenes =
-                await _context.OrdenesTrabajo
+            var consulta =
+                _context.OrdenesTrabajo
                     .AsNoTracking().Include(o => o.HistorialEstados)
 
                     .Include(o => o.IngresoVehiculo)
@@ -182,9 +182,11 @@ namespace MecaniCar360.Services
 
                         o.MecanicoId == null)
 
-                    .OrderBy(o => o.FechaInicio)
+                    .OrderBy(o => o.FechaInicio).ThenBy(o => o.Id);
 
-                    .ToListAsync();
+            var ordenes = limite.HasValue
+                ? await consulta.Take(limite.Value).ToListAsync()
+                : await consulta.ToListAsync();
 
             return ServiceResult<List<OrdenTrabajo>>.Ok(
                 ordenes);
@@ -907,15 +909,18 @@ namespace MecaniCar360.Services
         }
 
         // MÉTODOS PRIVADOS
-        public async Task<ServiceResult<List<OrdenTrabajo>>> ObtenerPropiasAsync(int usuarioSolicitanteId)
+        public async Task<ServiceResult<List<OrdenTrabajo>>> ObtenerPropiasAsync(int usuarioSolicitanteId, int? limite = null)
         {
             var usuario = await ObtenerUsuarioAutorizadoAsync(usuarioSolicitanteId, "CLIENTE_ORDEN_VER");
             if (usuario == null) return ServiceResult<List<OrdenTrabajo>>.Error("Acceso denegado.");
-            var ordenes = await _context.OrdenesTrabajo.AsNoTracking().Include(o => o.HistorialEstados)
+            var consulta = _context.OrdenesTrabajo.AsNoTracking().Include(o => o.HistorialEstados)
                 .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Vehiculo).ThenInclude(v => v.Marca)
                 .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Vehiculo).ThenInclude(v => v.Modelo)
                 .Where(o => o.IngresoVehiculo.Turno.ClienteId == usuario.PersonaId)
-                .OrderByDescending(o => o.FechaInicio).ToListAsync();
+                .OrderByDescending(o => o.FechaInicio).ThenByDescending(o => o.Id);
+            var ordenes = limite.HasValue
+                ? await consulta.Take(limite.Value).ToListAsync()
+                : await consulta.ToListAsync();
             return ServiceResult<List<OrdenTrabajo>>.Ok(ordenes);
         }
 

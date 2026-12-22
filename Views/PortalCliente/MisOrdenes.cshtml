@@ -6,7 +6,7 @@
 <a asp-action="Index" class="btn btn-secondary mb-3">Volver al portal</a>
 @if (Model.Count == 0) { <p class="alert alert-info">Todavía no tiene órdenes de trabajo.</p> }
 else {
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-striped mc-table">
+<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table data-mc-orders class="table table-striped mc-table">
 <thead class="mc-table-heading"><tr><th scope="col">Orden</th><th scope="col">Vehículo</th><th scope="col">Inicio</th><th scope="col">Estado</th><th scope="col"></th></tr></thead>
 <tbody>@foreach (var o in Model) {
     var v = o.IngresoVehiculo.Vehiculo;

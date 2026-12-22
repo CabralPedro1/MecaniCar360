@@ -6,6 +6,10 @@ namespace MecaniCar360.Services;
 public sealed record PresentacionCuenta(string Nombre, bool PasswordLocal, bool PuedeGestionarPassword = false, bool EsClienteHabilitado = false);
 public sealed class PresentacionCuentaService(MecaniCarContext db, IdentidadClienteService identidad, ClienteHabilitadoService habilitado)
 {
+    public Task<bool> EsTecnicoAsync(int actor) =>
+        db.PersonaRoles.Where(pr => pr.Persona.Activo && pr.Persona.Usuario!.Id == actor)
+            .AnyAsync(Helpers.ElegibilidadTecnica.RolTecnicoVigente);
+
     public async Task<PresentacionCuenta> ObtenerAsync(int actor)
     {
         var u = await db.Usuarios.AsNoTracking().Where(u => u.Id == actor && u.Activo && u.Persona.Activo)

@@ -40,7 +40,13 @@ public sealed class InicioOperativoService(PermisoService permisos, TurnoService
             if (persona.HasValue && await permisos.TienePermisoAsync(actor, "ORDEN_VER"))
             {
                 var r = await ordenes.ObtenerDeMecanicoAsync(persona.Value, actor);
-                if (r.Exitoso) { model.Ordenes = r.Data!; model.VerOrdenes = true; }
+                if (r.Exitoso)
+                {
+                    model.Ordenes = r.Data!;
+                    model.VerOrdenes = true;
+                    var libres = await ordenes.ObtenerPendientesAsync(actor, limite: 3);
+                    if (libres.Exitoso) model.Pendientes = libres.Data;
+                }
             }
             await Acceso("ORDEN_VER", "Consultar órdenes", "OrdenTrabajo");
         }
@@ -58,6 +64,7 @@ public sealed class InicioOperativoService(PermisoService permisos, TurnoService
                 await Acceso("PROVEEDOR_VER", "Proveedores", "Proveedor");
             }
         }
+        model.VerDetalle = model.VerOrdenes && await permisos.TienePermisoAsync(actor, "ORDEN_VER_DETALLE");
         await Acceso("NOTIFICACION_VER", "Notificaciones", "Notificacion");
         return model;
     }

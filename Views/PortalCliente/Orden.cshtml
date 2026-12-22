@@ -5,6 +5,7 @@
 @{ ViewData["Title"] = "Mi orden"; var o = Model.Orden; var ingreso = o.IngresoVehiculo; var v = ingreso.Vehiculo; }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Orden #@o.Id</h1></header>
+<partial name="_ProgresoOrden" model="o.EstadoActual" />
 @if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorCalificacion) && await PermisosCalificacion.TienePermisoAsync(actorCalificacion, "CLIENTE_ORDEN_VER")) {
     <a asp-controller="Calificacion" asp-action="Detalle" asp-route-ordenTrabajoId="@o.Id" class="btn btn-outline-primary mb-3">Calificación</a>
 }

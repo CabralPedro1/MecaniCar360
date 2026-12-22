@@ -55,6 +55,7 @@ namespace MecaniCar360.Controllers
                     "Dashboard");
             }
 
+            ViewData["VerDetalle"] = await _permisos.TienePermisoAsync(usuarioSolicitanteId.Value, "ORDEN_VER_DETALLE");
             await PrepararNavegacionAsync(usuarioSolicitanteId.Value);
             return View(resultado.Data);
         }

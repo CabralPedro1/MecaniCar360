@@ -2,6 +2,9 @@ namespace MecaniCar360.Models.ViewModels;
 
 public sealed class InicioOperativoViewModel
 {
+    public bool EsPortal { get; set; }
+    public bool VerDetalle { get; set; }
+    public List<OrdenTrabajo>? Pendientes { get; set; }
     public bool EsCaja { get; set; }
     public string Titulo { get; set; } = "";
     public List<AccesoOperativo> Accesos { get; set; } = new();
