@@ -449,3 +449,13 @@
     .mc-table--apilada td:not([data-label])::before, .mc-table--apilada td[data-label=""]::before { content: none; }
     .mc-table--apilada td:last-child { justify-content: flex-end; }
 }
+
+/* Contraste mínimo 4.5:1 sobre el fondo de la aplicación (#f4f7fa) para enlaces y botones de contorno */
+.mc-app main a:not([class]) { color: #0a58ca; }
+.mc-app main .btn-outline-secondary { color: #55606a; border-color: #55606a; }
+.mc-app main .btn-outline-secondary:hover, .mc-app main .btn-outline-secondary:focus-visible, .mc-app main .btn-outline-secondary:active { color: #fff; background-color: #55606a; }
+.mc-app main .btn-outline-success { color: #0f6b46; border-color: #0f6b46; }
+.mc-app main .btn-outline-success:hover, .mc-app main .btn-outline-success:focus-visible, .mc-app main .btn-outline-success:active { color: #fff; background-color: #0f6b46; }
+.mc-app main .nav-link { color: #0a58ca; }
+.mc-app main .nav-link.active, .mc-app main .nav-link:hover { color: #084298; }
+.mc-table-tools .btn { min-height: 2.25rem; }

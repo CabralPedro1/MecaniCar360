@@ -5,7 +5,8 @@
     const normalizar = texto => texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
     for (const tabla of document.querySelectorAll('table.mc-table--apilada')) {
-        const titulos = [...tabla.querySelectorAll('thead th')].map(th => th.textContent.trim());
+        // Las columnas de acciones (encabezado sólo para lectores de pantalla) no llevan etiqueta visible.
+        const titulos = [...tabla.querySelectorAll('thead th')].map(th => th.querySelector('.visually-hidden') ? '' : th.textContent.trim());
         for (const fila of tabla.querySelectorAll('tbody tr')) {
             [...fila.children].forEach((celda, i) => { if (titulos[i]) celda.dataset.label = titulos[i]; });
         }
