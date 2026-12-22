@@ -13,7 +13,7 @@
     }
     @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
     @if (!ViewData.ModelState.IsValid) { <div class="alert alert-danger" role="alert">Revise las cantidades ingresadas: deben ser números enteros válidos. No se registró ningún cambio.</div> }
-    <header class="mc-page-header"><h2>@ViewData["Title"]</h2></header>
+    <header class="mc-page-header"><h1>@ViewData["Title"]</h1></header>
     <p>La orden pasa a <strong>Finalizado</strong> como cierre técnico: no se eliminan diagnósticos, versiones, trabajos ni movimientos de stock, y no genera garantía.
         Se facturará sólo el diagnóstico realizado (cuya tarifa ya comprende sus consumibles propios), los trabajos autorizados efectivamente realizados y el material autorizado efectivamente utilizado. Los consumibles del diagnóstico no se listan ni se reintegran.</p>
     @if (Model.AmpliacionPendiente)

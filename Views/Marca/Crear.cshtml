@@ -7,7 +7,7 @@
     var consultar = await Permisos.TienePermisoAsync(usuarioId, "VEHICULO_VER");
 }
 <div class="mc-components">
-<header class="mc-page-header"><h2>Nueva marca</h2></header>
+<header class="mc-page-header"><h1>Nueva marca</h1></header>
 <form asp-action="Crear" method="post" class="mc-form-panel">
     @Html.AntiForgeryToken()
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>

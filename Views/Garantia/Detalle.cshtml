@@ -31,7 +31,7 @@
         <a asp-action="PorVehiculo" asp-route-vehiculoId="@v.Id" class="btn btn-outline-primary mb-3">Garantías del vehículo</a>
     }
     @if (!propia && g.Activa && await Permisos.TienePermisoAsync(actor, "GARANTIA_ANULAR")) {
-        <form asp-action="Anular" method="post">
+        <form asp-action="Anular" method="post" onsubmit="return confirm('¿Anular la garantía? Esta acción no se puede deshacer.');">
             @Html.AntiForgeryToken()
             <input name="id" type="hidden" value="@g.Id" />
             <button type="submit" class="btn btn-danger">Anular garantía</button>

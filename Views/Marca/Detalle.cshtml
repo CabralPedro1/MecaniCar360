@@ -7,7 +7,7 @@
 }
 @{ ViewData["Title"] = "Marca"; }
 <div class="mc-components">
-<header class="mc-page-header"><h2>Marca: @Model.Nombre</h2></header>
+<header class="mc-page-header"><h1>Marca: @Model.Nombre</h1></header>
 @if (TempData["Ok"] != null) { <div class="alert alert-success" role="status">@TempData["Ok"]</div> }
 @if (TempData["Error"] != null) { <div class="alert alert-danger" role="alert">@TempData["Error"]</div> }
 <dl class="mc-facts">

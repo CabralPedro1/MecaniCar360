@@ -11,7 +11,7 @@
     var abierto = turno.IngresoVehiculo == null && turno.Estado == EstadoTurno.Confirmado;
 }
 <div class="mc-components">
-<header class="mc-page-header"><h2>Registrar recepcion</h2></header>
+<header class="mc-page-header"><h1>Registrar recepcion</h1></header>
 @{ var pendientes = MecaniCar360.Helpers.DatosRecepcionCliente.Faltantes(turno.Cliente); }
 @if (pendientes.Count > 0) {
     <p class="alert alert-warning">Antes del ingreso debe completar los datos del cliente: @string.Join(", ", pendientes).</p>

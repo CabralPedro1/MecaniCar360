@@ -7,7 +7,7 @@
 }
 @{ ViewData["Title"] = "Marcas"; }
 <div class="mc-components">
-<header class="mc-page-header"><h2>@ViewData["Title"]</h2></header>
+<header class="mc-page-header"><h1>@ViewData["Title"]</h1></header>
 @if (TempData["Ok"] != null) { <div class="alert alert-success" role="status">@TempData["Ok"]</div> }
 @if (TempData["Error"] != null) { <div class="alert alert-danger" role="alert">@TempData["Error"]</div> }
 <p>
@@ -17,7 +17,7 @@
 @if (!Model.Any()) { <p>No hay marcas registrados.</p> }
 else
 {
-    <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-striped mc-table">
+    <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-striped mc-table" data-mc-filtrable>
         <thead class="mc-table-heading"><tr><th scope="col">Nombre</th><th scope="col">Modelos</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
         <tbody>
         @foreach (var item in Model)

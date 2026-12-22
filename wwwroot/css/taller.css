@@ -252,8 +252,8 @@
 .mc-page-header time svg, .mc-page-header .btn svg { margin-right: .35rem; }
 .mc-back { color: var(--mc-primary); font-size: .85rem; font-weight: 650; text-decoration: none; }
 .mc-back:hover { text-decoration: underline; }
-.mc-workshop .mc-count { margin-left: auto; }
-.mc-workshop .mc-count, .mc-open .mc-count { color: var(--mc-primary); background: var(--mc-mint); }
+.mc-nav-group .mc-count { margin-left: auto; }
+.mc-nav-group .mc-count, .mc-open .mc-count { color: var(--mc-primary); background: var(--mc-mint); }
 .mc-panel-title { min-height: 4.4375rem; }
 .mc-entry { min-height: 5rem; gap: .875rem; justify-content: flex-start; border-top-color: #e9edf2; }
 .mc-open .mc-entry { min-height: 6.666rem; }
@@ -364,9 +364,6 @@
     .mc-entry .mc-car { display: none; }
     .mc-entry small { font-size: .74rem; }
 }
-.mc-personal #mc-account-link { width: 100%; border: 0; background: transparent; }
-.mc-personal #mc-account-link:hover { background: #f1f7f7; }
-.mc-sidebar .mc-personal { margin-top: 1.4rem; }
 .mc-order-detail .mc-overview { grid-template-columns: minmax(0,1.62fr) minmax(19rem,1fr); }
 .mc-app .mc-order-detail .card-header { padding: 1.4rem; }
 .mc-app .mc-order-detail .card-header h2 { font-size: 1.1875rem; margin: 0; }
@@ -415,3 +412,40 @@
 .mc-app main .mc-table .badge.bg-secondary { background: #eff3f6 !important; color: #475769; }
 .mc-app main .nav-pills .nav-link { color: var(--mc-primary); }
 .mc-app main .nav-pills .nav-link.active { background: var(--mc-mint); color: var(--mc-primary); font-weight: 650; }
+
+/* Turnos: modalidades de consulta y navegación semanal */
+.mc-tabs { display: inline-flex; gap: .25rem; padding: .25rem; margin-bottom: 1rem; background: #eff3f6; border-radius: .75rem; }
+.mc-tabs a { padding: .45rem .9rem; border-radius: .55rem; color: #45586b; font-weight: 600; font-size: .9rem; text-decoration: none; }
+.mc-tabs a:hover { background: var(--mc-mint); color: var(--mc-primary); }
+.mc-tabs a[aria-current="page"] { background: var(--mc-primary); color: #fff; }
+.mc-week-bar { display: flex; align-items: stretch; gap: .5rem; margin-bottom: 1rem; }
+.mc-week-bar .mc-week { flex: 1; margin-bottom: 0; }
+.mc-week-step { display: grid; place-items: center; min-width: 2.75rem; border-radius: .75rem; background: #fff; border: 1px solid var(--mc-border); color: var(--mc-primary); font-size: 1.5rem; text-decoration: none; }
+.mc-week-step:hover { background: var(--mc-mint); }
+
+/* Tablas: el contenedor desplazable contiene también a los elementos .visually-hidden (position:absolute),
+   que de otro modo escapaban del recorte y ensanchaban toda la página en pantallas angostas. */
+.mc-app .table-responsive { position: relative; max-width: 100%; }
+
+/* Jerarquía de acciones: las secundarias (Detalle, Editar) son discretas; la primaria conserva el color de marca. */
+.mc-app main .btn-info { background: #fff; border-color: var(--mc-border); color: #26566b; }
+.mc-app main .btn-info:hover, .mc-app main .btn-info:focus-visible { background: var(--mc-mint); border-color: #b9e1d6; color: var(--mc-primary); }
+
+/* Búsqueda y paginación locales de las listas (tablas.js) */
+.mc-table-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-bottom: .75rem; }
+.mc-table-tools label { font-weight: 600; font-size: .875rem; color: #45586b; }
+.mc-table-tools input[type="search"] { width: min(100%, 18rem); }
+.mc-table-tools nav { display: flex; align-items: center; gap: .5rem; margin-left: auto; }
+.mc-table-tools nav[hidden] { display: none; }
+
+/* Tablas cortas del portal: en pantallas angostas cada fila pasa a ser una ficha (el resto conserva el desplazamiento horizontal) */
+@media (max-width: 36rem) {
+    .mc-app main .mc-table.mc-table--apilada { min-width: 0; }
+    .mc-table--apilada thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .mc-table--apilada tbody, .mc-table--apilada tr, .mc-table--apilada td { display: block; }
+    .mc-table--apilada tr { padding: .75rem .25rem; border-bottom: 1px solid var(--mc-border); }
+    .mc-app main .mc-table--apilada > tbody > tr > td { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem .75rem; border: 0; text-align: right; overflow-wrap: anywhere; }
+    .mc-table--apilada td::before { content: attr(data-label); flex: none; font-weight: 600; color: var(--mc-muted); text-align: left; }
+    .mc-table--apilada td:not([data-label])::before, .mc-table--apilada td[data-label=""]::before { content: none; }
+    .mc-table--apilada td:last-child { justify-content: flex-end; }
+}
