@@ -42,4 +42,15 @@ public sealed class ReportesController(ReportesService reportes, TimeProvider re
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             $"rendimiento-{filtro.Desde:yyyyMMdd}-{filtro.Hasta:yyyyMMdd}.xlsx");
     }
+
+    /// Mismo reporte en texto separado por punto y coma.
+    [HttpGet]
+    public async Task<IActionResult> Csv(ReporteFiltro filtro)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+        var r = await reportes.ObtenerAsync(filtro, Actor);
+        if (!r.Exitoso) return BadRequest(r.Mensaje);
+        return File(ReporteCsv.Generar(r.Data!, reloj.GetLocalNow().DateTime), "text/csv; charset=utf-8",
+            $"rendimiento-{filtro.Desde:yyyyMMdd}-{filtro.Hasta:yyyyMMdd}.csv");
+    }
 }

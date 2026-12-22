@@ -70,9 +70,102 @@ public static class ReportePdf
                 y += 22;
             }
         }
+
+        // ---- Gráficos e indicadores ampliados ----
+        string Recortar(string t, int n) => t.Length <= n ? t : t[..(n - 1)] + "…";
+        string Mes(DateTime d) => d.ToString("MMM yyyy", ar);
+        void Torta(string titulo, List<ReportePorcion> porciones)
+        {
+            var alto = Math.Max(150, porciones.Count * 20 + 10);
+            Espacio((porciones.Count == 0 ? 60 : alto + 50)); // el título no queda solo al pie de una página
+            y += 15; Linea(titulo, negrita);
+            if (porciones.Count == 0) { Linea("Sin datos para este período."); return; }
+            Espacio(alto + 10);
+            var cx = 110.0; var cy = y + 70;
+            if (porciones.Count == 1) g!.DrawEllipse(Pincel(porciones[0].Color), cx - 70, cy - 70, 140, 140);
+            else foreach (var s in ReporteGraficos.Sectores(porciones))
+                g!.DrawPie(Pincel(s.Porcion.Color), cx - 70, cy - 70, 140, 140, s.Inicio, s.Barrido);
+            var ly = y + 12;
+            foreach (var p in porciones)
+            {
+                g!.DrawRectangle(Pincel(p.Color), 210, ly - 9, 10, 10);
+                g.DrawString($"{Recortar(p.Etiqueta, 34)}: {p.Valor} ({p.Porcentaje.ToString("N1", ar)}%)", normal, XBrushes.Black, new XPoint(226, ly));
+                ly += 20;
+            }
+            y += alto;
+        }
+        void Barras(string titulo, IReadOnlyList<(string Etiqueta, decimal Valor, string Texto)> datos, XBrush color)
+        {
+            Espacio(60 + 26 * Math.Min(datos.Count, 3)); // el título no queda solo al pie de una página
+            y += 15; Linea(titulo, negrita);
+            if (datos.Count == 0 || datos.All(d => d.Valor == 0)) { Linea("Sin datos para este período."); return; }
+            var tope = datos.Max(d => d.Valor);
+            foreach (var d in datos)
+            {
+                Espacio(26);
+                g!.DrawString(Recortar(d.Etiqueta, 24), normal, XBrushes.Black, new XPoint(40, y));
+                var ancho = (double)(200m * d.Valor / tope);
+                if (ancho > 0) g.DrawRectangle(color, 205, y - 11, ancho, 14);
+                g.DrawString(d.Texto, normal, XBrushes.Black, new XPoint(205 + ancho + 6, y));
+                y += 26;
+            }
+        }
+        void Fila(params (string Texto, double X)[] celdas)
+        {
+            Espacio(22);
+            foreach (var c in celdas) g!.DrawString(Recortar(c.Texto, 40), normal, XBrushes.Black, new XPoint(c.X, y));
+            y += 22;
+        }
+
+        y += 20; Linea("Gráficos e indicadores adicionales", titulo);
+        Torta("Composición por estado (torta)", ReporteGraficos.Porciones(m.Estados.Select(e => (e.Estado.ToString(), e.Cantidad))));
+        Torta("Conceptos más frecuentes (torta, 5 principales y Otros)",
+            ReporteGraficos.Porciones(ReporteGraficos.ConOtros(m.Conceptos.Select(c => (c.Descripcion, c.Cantidad)), 5)));
+        Barras("Facturado, cobrado y saldo", new[] { ("Facturado", m.Facturado, Dinero(m.Facturado)), ("Cobrado", m.Cobrado, Dinero(m.Cobrado)),
+            ("Saldo pendiente", m.Saldo, Dinero(m.Saldo)) }, XBrushes.SteelBlue);
+        Barras("Órdenes ingresadas por mes", m.Meses.Select(x => (Mes(x.Mes), (decimal)x.Ordenes, x.Ordenes.ToString())).ToList(), XBrushes.SteelBlue);
+        Barras("Facturado por mes", m.Meses.Select(x => (Mes(x.Mes), x.Facturado, Dinero(x.Facturado))).ToList(), XBrushes.SeaGreen);
+        Linea("Los meses de los extremos pueden estar incompletos si el período no los abarca.");
+        y += 15; Linea("Órdenes y facturación por mecánico", negrita);
+        if (m.Mecanicos.Count == 0) Linea("Sin órdenes ni facturas en el período.");
+        else
+        {
+            Fila(("Mecánico", 40), ("Órdenes", 270), ("Facturas", 335), ("Facturado", 410));
+            foreach (var x in m.Mecanicos) Fila((x.Nombre, 40), (x.Ordenes.ToString(), 270), (x.Facturas.ToString(), 335), (Dinero(x.Facturado), 410));
+        }
+        y += 15; Linea("Tiempo promedio de reparación", negrita);
+        Linea(m.PromedioReparacionDias == null ? "Sin órdenes con finalización registrada en el período."
+            : $"{m.PromedioReparacionDias.Value.ToString("N1", ar)} días (sobre {m.OrdenesConFinalizacion} órdenes con fin registrado)");
+        y += 15; Linea("Repuestos más usados (trabajos finalizados del período)", negrita);
+        if (m.RepuestosUsados.Count == 0) Linea("Sin repuestos en trabajos finalizados del período.");
+        else foreach (var x in m.RepuestosUsados) Fila((x.Nombre, 40), (x.Cantidad.ToString(), 400));
+        y += 15; Linea("Repuestos con stock crítico (situación actual)", negrita);
+        if (m.StockCritico.Count == 0) Linea("No hay repuestos activos en o bajo el stock mínimo.");
+        else
+        {
+            Fila(("Repuesto", 40), ("Stock", 330), ("Mínimo", 400));
+            foreach (var x in m.StockCritico) Fila((x.Nombre, 40), (x.Stock.ToString(), 330), (x.Minimo.ToString(), 400));
+            if (m.TotalStockCritico > m.StockCritico.Count) Linea($"Se muestran {m.StockCritico.Count} de {m.TotalStockCritico}.");
+        }
+        Barras("Turnos del período por estado", m.Turnos.Select(x => (x.Estado.ToString(), (decimal)x.Cantidad, x.Cantidad.ToString())).ToList(), XBrushes.DarkOrange);
+        if (m.Anterior != null)
+        {
+            var a = m.Anterior;
+            y += 15; Linea($"Comparación con el período anterior ({a.Desde:dd/MM/yyyy} a {a.Hasta:dd/MM/yyyy})", negrita);
+            Fila(("Indicador", 40), ("Actual", 250), ("Anterior", 340), ("Variación", 450));
+            Fila(("Órdenes ingresadas", 40), (m.Ingresadas.ToString(), 250), (a.Ingresadas.ToString(), 340), (ReporteGraficos.Variacion(m.Ingresadas, a.Ingresadas), 450));
+            Fila(("Órdenes entregadas", 40), (m.Entregadas.ToString(), 250), (a.Entregadas.ToString(), 340), (ReporteGraficos.Variacion(m.Entregadas, a.Entregadas), 450));
+            Fila(("Facturas emitidas", 40), (m.Facturas.ToString(), 250), (a.Facturas.ToString(), 340), (ReporteGraficos.Variacion(m.Facturas, a.Facturas), 450));
+            Fila(("Facturado", 40), (Dinero(m.Facturado), 250), (Dinero(a.Facturado), 340), (ReporteGraficos.Variacion(m.Facturado, a.Facturado), 450));
+            Fila(("Cobrado", 40), (Dinero(m.Cobrado), 250), (Dinero(a.Cobrado), 340), (ReporteGraficos.Variacion(m.Cobrado, a.Cobrado), 450));
+            Linea("Los estados reflejan la situación actual, no una reconstrucción histórica.");
+        }
         g?.Dispose();
         using var stream = new MemoryStream(); doc.Save(stream, false); return stream.ToArray();
     }
+
+    private static XBrush Pincel(string hex) =>
+        new XSolidBrush(XColor.FromArgb(Convert.ToInt32(hex[1..3], 16), Convert.ToInt32(hex[3..5], 16), Convert.ToInt32(hex[5..7], 16)));
 
     /// Comprobante de una orden de compra, encabezado con los datos del negocio.
     public static byte[] OrdenCompra(OrdenCompra orden, ConfiguracionNegocio negocio)

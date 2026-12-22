@@ -1,0 +1,44 @@
+@model MecaniCar360.Models.ViewModels.ReporteTorta
+@using MecaniCar360.Services
+@using System.Globalization
+@{ var es = CultureInfo.GetCultureInfo("es-AR"); }
+<h3 class="h5 mt-3">@Model.Titulo</h3>
+@if (Model.Porciones.Count == 0)
+{
+    <p class="text-muted">Sin datos para este período.</p>
+}
+else
+{
+    <div class="mc-torta">
+        <svg viewBox="0 0 200 200" class="mc-torta-svg" role="img" aria-labelledby="@(Model.Id)-titulo">
+            <title id="@(Model.Id)-titulo">@Model.Titulo</title>
+            @if (Model.Porciones.Count == 1)
+            {
+                <circle cx="100" cy="100" r="90" fill="@Model.Porciones[0].Color" />
+            }
+            else
+            {
+                foreach (var s in ReporteGraficos.Sectores(Model.Porciones))
+                {
+                    <path d="@ReporteGraficos.RutaSvg(100, 100, 90, s.Inicio, s.Barrido)" fill="@s.Porcion.Color" stroke="#ffffff" stroke-width="1" />
+                }
+            }
+        </svg>
+        <div class="table-responsive" role="region" aria-label="Datos del gráfico @Model.Titulo" tabindex="0">
+            <table class="table table-sm mc-table">
+                <caption>Datos del gráfico: @Model.Titulo</caption>
+                <thead class="mc-table-heading"><tr><th scope="col">Categoría</th><th scope="col">Cantidad</th><th scope="col">Porcentaje</th></tr></thead>
+                <tbody>
+                @foreach (var p in Model.Porciones)
+                {
+                    <tr>
+                        <td class="text-break"><svg width="12" height="12" aria-hidden="true" class="me-1"><rect width="12" height="12" fill="@p.Color" /></svg>@p.Etiqueta</td>
+                        <td>@p.Valor</td>
+                        <td>@p.Porcentaje.ToString("N1", es)%</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
