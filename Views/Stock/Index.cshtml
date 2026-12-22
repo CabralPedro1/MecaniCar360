@@ -11,115 +11,56 @@
 }
 
 <div class="mc-components">
-<header class="mc-page-header"><h2>Stock de Repuestos</h2></header>
-
-@if (TempData["Ok"] != null)
-{
-    <div class="alert alert-success">
-        @TempData["Ok"]
+<header class="mc-page-header">
+    <div>
+        <h1>Inventario</h1>
+        <p>Existencias actuales y repuestos por debajo del mínimo.</p>
     </div>
-}
-
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger">
-        @TempData["Error"]
-    </div>
-}
-
-<p>
-    @if (puedeCrear)
-    {
-        <a asp-action="Crear" class="btn btn-primary">
-            Nuevo Repuesto
-        </a>
-    }
-
-    @if (await Permisos.TienePermisoAsync(actor, "STOCK_MOVIMIENTO_VER"))
-    {
-        <a asp-action="Movimientos" class="btn btn-secondary">
-            Historial
-        </a>
-    }
-</p>
-
-<div class="table-responsive" role="region" aria-label="Repuestos" tabindex="0">
-<table class="table table-striped table-hover mc-table">
-
-    <thead class="mc-table-heading">
-
-        <tr>
-
-            <th scope="col">SKU</th>
-
-            <th scope="col">Nombre</th>
-
-            <th scope="col">Proveedor Principal</th>
-
-            <th scope="col">Precio Venta</th>
-
-            <th scope="col">Stock</th>
-
-            <th scope="col">Mínimo</th>
-
-            <th scope="col">Estado</th>
-
-            <th scope="col"><span class="visually-hidden">Acciones</span></th>
-
-        </tr>
-
-    </thead>
-
-    <tbody>
-
-        @foreach (var item in Model)
+    <div class="mc-actions">
+        @if (puedeCrear)
         {
-            var proveedorPrincipal = item.Proveedores
-            .FirstOrDefault(p => p.Principal);
-
-            if (proveedorPrincipal == null)
-            {
-                proveedorPrincipal = item.Proveedores.FirstOrDefault();
-            }
-
-            <tr class="@(item.Activo && item.StockActual <= item.StockMinimo ? "table-danger" : "")">
-
-                <td>@item.SKU</td>
-
-                <td>@item.Nombre</td>
-
-                <td>
-                    @(proveedorPrincipal?.Proveedor.Nombre ?? "-")
-                </td>
-
-                <td>
-                    $ @item.PrecioVenta.ToString("N2")
-                </td>
-
-                <td>
-                    @item.StockActual
-                </td>
-
-                <td>
-                    @item.StockMinimo
-                </td>
-
-                <td>
-                    @if (item.Activo)
-                    {
-                        <span class="badge bg-success">
-                            Activo
-                        </span>
-                    }
-                    else
-                    {
-                        <span class="badge bg-danger">
-                            Inactivo
-                        </span>
-                    }
-                </td>
-
-                <td>
+            <a asp-action="Crear" class="btn btn-primary">Nuevo repuesto</a>
+        }
+        @if (await Permisos.TienePermisoAsync(actor, "STOCK_MOVIMIENTO_VER"))
+        {
+            <a asp-action="Movimientos" class="btn btn-outline-primary">Historial</a>
+        }
+    </div>
+</header>
+<partial name="_Mensajes" />
+<section class="card mc-orders" data-mc-list aria-label="Repuestos">
+    <div class="mc-filter-orders" hidden>
+        <h2>Repuestos <span class="mc-count">@Model.Count()</span></h2>
+        <label>
+            <svg aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#search"></use></svg>
+            <input type="search" aria-label="Filtrar repuestos" placeholder="Buscar…" />
+        </label>
+        <output class="visually-hidden"></output>
+    </div>
+    @foreach (var item in Model)
+    {
+        var proveedor = item.Proveedores.FirstOrDefault(p => p.Principal) ?? item.Proveedores.FirstOrDefault();
+        var bajo = item.StockActual <= item.StockMinimo;
+        <details id="repuesto-@item.Id">
+            <summary class="mc-entry">
+                <svg class="mc-box" aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#package"></use></svg>
+                <span class="mc-name">
+                    <strong>@item.Nombre</strong>
+                    <small>@item.SKU · Mínimo @item.StockMinimo</small>
+                </span>
+                <span class="mc-status" data-stock="@(!item.Activo ? "inactivo" : bajo ? "bajo" : "normal")">
+                    @item.StockActual u.
+                    @if (!item.Activo) { <span>Inactivo</span> }
+                    else if (bajo) { <span class="visually-hidden">En mínimo o por debajo</span> }
+                </span>
+                <svg class="mc-chevron" aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#chevron-right"></use></svg>
+            </summary>
+            <div class="mc-order-info">
+                <div>
+                    <span>Proveedor principal · @(proveedor?.Proveedor.Nombre ?? "Sin asignar")</span>
+                    <span>Precio de venta · $ @item.PrecioVenta.ToString("N2")</span>
+                    <span>@(item.Activo ? "Activo" : "Inactivo")</span>
+                </div>
                 <div class="mc-actions">
 
                         @if (item.Activo)
@@ -135,7 +76,7 @@
                         {
                             <a asp-action="Editar"
                                asp-route-id="@item.Id"
-                               class="btn btn-warning btn-sm">
+                               class="btn btn-outline-primary btn-sm">
                                 Editar
                             </a>
                         }
@@ -160,14 +101,10 @@
                             </form>
                         }
                 </div>
-                </td>
-
-            </tr>
-        }
-
-    </tbody>
-
-</table>
-</div>
-
+            </div>
+        </details>
+    }
+    @if (!Model.Any()) { <p class="mc-empty">No hay repuestos para mostrar.</p> }
+    else { <p class="mc-empty" hidden>Sin coincidencias. Probá con otro nombre o SKU.</p> }
+</section>
 </div>

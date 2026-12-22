@@ -1,6 +1,6 @@
 @model MecaniCar360.Models.OrdenTrabajo
 @using System.Security.Claims
-<partial name="_Evidencias" model="Model.Id" />
+
 @using MecaniCar360.Models.Enums
 @inject MecaniCar360.Services.PermisoService Permisos
 
@@ -17,11 +17,16 @@
     <a asp-controller="Calificacion" asp-action="Detalle" asp-route-ordenTrabajoId="@Model.Id" class="btn btn-outline-primary">Consultar calificación</a>
 }
 
-<div class="mc-components mt-4">
-
-    <header class="mc-page-header"><h2>
-        Orden de Trabajo #@Model.Id
-    </h2></header>
+<div class="mc-components mc-order-detail">
+    <header class="mc-page-header">
+        <div>
+            <h1>Orden #@Model.Id</h1>
+            <p>@Model.IngresoVehiculo.Vehiculo.MarcaVisible @Model.IngresoVehiculo.Vehiculo.ModeloVisible · @Model.IngresoVehiculo.Vehiculo.Patente</p>
+        </div>
+        <span class="mc-status" data-state="@Model.EstadoActual">
+            <partial name="~/Views/PortalCliente/_EstadoOrden.cshtml" model="Model.EstadoActual" />
+        </span>
+    </header>
     <partial name="_ProgresoOrden" model="Model.EstadoActual" />
 
     @if (Model.EstadoActual == EstadoOrden.Entregado && Model.FechaFin.HasValue &&
@@ -55,119 +60,35 @@
 
 
     <!-- ===================================== -->
-    <!-- INFORMACIÓN GENERAL -->
-    <!-- ===================================== -->
-
-    <div class="card mb-4">
-
-        <div class="card-header">
-            <strong>Información general</strong>
-        </div>
-
-        <div class="card-body">
-
-            <div class="row">
-
-                <div class="col-md-6">
-
-                    <p>
-                        <strong>Cliente:</strong><br />
-
-                        @Model.IngresoVehiculo.Turno.Cliente.Nombre
-                        @Model.IngresoVehiculo.Turno.Cliente.Apellido
-                    </p>
-
-                    <p>
-                        <strong>Vehículo:</strong><br />
-
-                        @Model.IngresoVehiculo.Vehiculo.MarcaVisible
-                        @Model.IngresoVehiculo.Vehiculo.ModeloVisible
-                    </p>
-
-                    <p>
-                        <strong>Patente:</strong><br />
-
-                        @Model.IngresoVehiculo.Vehiculo.Patente
-                    </p>
-
-                </div>
-
-
-                <div class="col-md-6">
-
-                    <p>
-                        <strong>Mecánico asignado:</strong><br />
-
-                        @if (Model.Mecanico != null)
-                        {
-                            @($"{Model.Mecanico.Nombre} {Model.Mecanico.Apellido}")
-                        }
-                        else
-                        {
-                            <span class="text-muted">
-                                Sin asignar
-                            </span>
-                        }
-                    </p>
-
-                    <p>
-                        <strong>Estado:</strong><br />
-
-                        <span class="badge bg-primary">
-                            @Model.EstadoActual
-                        </span>
-                        <partial name="_SemaforoOrden" model="Model" />
-                    </p>
-
-                    <p>
-                        <strong>Fecha de inicio:</strong><br />
-
-                        @Model.FechaInicio.ToString(
-                        "dd/MM/yyyy HH:mm")
-                    </p>
-
-                    @if (Model.FechaFin.HasValue)
-                    {
-                        <p>
-                            <strong>Fecha de finalización:</strong><br />
-
-                            @Model.FechaFin.Value.ToString(
-                            "dd/MM/yyyy HH:mm")
-                    </p>
-                                        }
-
-                </div>
-
+    <div class="mc-overview">
+        <section class="card mc-job">
+            <div class="card-header"><h2>Trabajo solicitado</h2></div>
+            <div class="mc-info"><small>Motivo del ingreso</small>
+                @(string.IsNullOrWhiteSpace(Model.IngresoVehiculo.Turno.Motivo) ? "Sin motivo registrado" : Model.IngresoVehiculo.Turno.Motivo)
             </div>
-
-        </div>
-
-    </div>
-
-
-    <!-- ===================================== -->
-    <!-- ACCIONES DE LA ORDEN -->
-    <!-- ===================================== -->
-
-    <div class="card mb-4">
-
-        <div class="card-header">
-            <strong>Acciones</strong>
-        </div>
-
-        <div class="card-body">
-
-            <div class="mc-actions">
-
-
-                <!-- VOLVER -->
-
-                <a asp-action="Index"
-                   class="btn btn-secondary">
-                    Volver
-                </a>
-
-
+            @if (Model.Diagnostico != null)
+            {
+                <div class="mc-info"><small>Diagnóstico</small>@Model.Diagnostico.DescripcionActual</div>
+            }
+            @if (verPresupuesto && Model.Presupuesto != null)
+            {
+                <div class="mc-info"><small>Presupuesto</small>$ @Model.Presupuesto.Total.ToString("N2") · @Model.Presupuesto.Estado</div>
+            }
+            @if (Model.EstadoActual == EstadoOrden.Diagnostico || Model.Diagnostico != null)
+            {
+                <div class="mc-info">
+                    @if (Model.Diagnostico != null)
+                    {
+                        <small>Última modificación · @Model.Diagnostico.FechaUltimaModificacion.ToString("dd/MM/yyyy HH:mm")</small>
+                    }
+                    <partial name="~/Views/Diagnostico/_Formulario.cshtml" model="Model" />
+                </div>
+            }
+        </section>
+        <div class="mc-side">
+            <section class="card mc-next">
+                <div class="card-header"><h2>Próximo paso</h2></div>
+                <div class="card-body mc-actions">
                 <!-- TOMAR ORDEN -->
                 @if (await Permisos.TienePermisoAsync(usuarioId, "ORDEN_MODIFICAR") && Model.Mecanico == null &&
                                 Model.EstadoActual == MecaniCar360.Models.Enums.EstadoOrden.Pendiente)
@@ -207,7 +128,7 @@
                                value="@Model.Id" />
 
                         <button type="submit"
-                                class="btn btn-info">
+                                class="btn btn-primary">
                             Iniciar diagnóstico
                         </button>
 
@@ -230,7 +151,7 @@
                                value="@Model.Id" />
 
                         <button type="submit"
-                                class="btn btn-success">
+                                class="btn btn-primary">
                             Iniciar reparación
                         </button>
 
@@ -245,7 +166,7 @@
                     <form asp-controller="OrdenTrabajo"
                           asp-action="Finalizar"
                           method="post"
-                          class="mc-actions mc-form-panel">
+                          class="mc-actions">
 
                         @Html.AntiForgeryToken()
 
@@ -265,7 +186,7 @@
                         @Html.ValidationMessage("horasReales", null, new { @class = "text-danger" })
 
                         <button type="submit"
-                                class="btn btn-warning">
+                                class="btn btn-primary">
                             Finalizar reparación
                         </button>
 
@@ -300,77 +221,31 @@
                     </form>
                 }
 
-            </div>
 
-        </div>
-
-    </div>
-
-
-    <!-- ===================================== -->
-    <!-- DIAGNÓSTICO -->
-    <!-- ===================================== -->
-    @if (Model.EstadoActual ==
-        MecaniCar360.Models.Enums.EstadoOrden.Diagnostico ||
-        Model.Diagnostico != null)
-    {
-        <div class="card mb-4">
-
-            <div class="card-header">
-                <strong>Diagnóstico</strong>
-            </div>
-
-            <div class="card-body">
-
-
-                <!-- GUARDAR DIAGNÓSTICO -->
-                <partial name="~/Views/Diagnostico/_Formulario.cshtml" model="Model" />
-
-                <!-- DIAGNÓSTICOS EXISTENTES -->
-                @if (Model.Diagnostico != null)
+                    @if (Model.EstadoActual == EstadoOrden.Diagnostico && modificarOrden)
+                    {
+                        <p>Revisá el diagnóstico antes de preparar el presupuesto.</p>
+                    }
+                    <a asp-action="Index" class="mc-back">Volver a órdenes de trabajo</a>
+                </div>
+            </section>
+            <section class="card">
+                <div class="card-header"><h2>Datos del ingreso</h2></div>
+                <div class="mc-info"><small>Vehículo</small>@Model.IngresoVehiculo.Vehiculo.MarcaVisible @Model.IngresoVehiculo.Vehiculo.ModeloVisible · @Model.IngresoVehiculo.Vehiculo.Patente</div>
+                <div class="mc-info"><small>Cliente</small>@Model.IngresoVehiculo.Turno.Cliente.Nombre @Model.IngresoVehiculo.Turno.Cliente.Apellido</div>
+                <div class="mc-info"><small>Mecánico</small>@(Model.Mecanico == null ? "Sin asignar" : $"{Model.Mecanico.Nombre} {Model.Mecanico.Apellido}")</div>
+                <div class="mc-info">
+                    <small>Inicio</small>@Model.FechaInicio.ToString("dd/MM/yyyy HH:mm")
+                    <partial name="_SemaforoOrden" model="Model" />
+                </div>
+                @if (Model.FechaFin.HasValue)
                 {
-                    <hr class="my-4" />
-
-                    var diagnostico = Model.Diagnostico;
-
-                        <div class="card mb-3">
-
-                            <div class="card-header">
-
-                                <strong>
-                                    Última modificación:
-                                </strong>
-
-                                @diagnostico.FechaUltimaModificacion.ToString("dd/MM/yyyy HH:mm")
-
-                            </div>
-
-
-                            <div class="card-body">
-
-                                <h6>
-                                    Diagnóstico actual
-                                </h6>
-
-                                <p>
-                                    @diagnostico.DescripcionActual
-                                </p>
-
-
-                            </div>
-
-                        </div>
-
+                    <div class="mc-info"><small>Finalización</small>@Model.FechaFin.Value.ToString("dd/MM/yyyy HH:mm")</div>
                 }
-
-
-
-
-            </div>
-
+            </section>
         </div>
-    }
-
+    </div>
+    <partial name="_Evidencias" model="Model.Id" />
 
     <!-- ===================================== -->
     <!-- CREAR PRESUPUESTO -->

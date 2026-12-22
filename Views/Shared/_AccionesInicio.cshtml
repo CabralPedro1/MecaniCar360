@@ -1,11 +1,11 @@
 @model MecaniCar360.Models.ViewModels.InicioOperativoViewModel
 <div class="mc-overview">
-    @if (Model.Accesos.Any())
+    @if (Model.Accesos.Any(a => a.Action != "NuevoTurno"))
     {
         <section class="card card-body">
             <h2 class="h5">Accesos del área</h2>
             <div class="mc-actions">
-                @foreach (var acceso in Model.Accesos)
+                @foreach (var acceso in Model.Accesos.Where(a => a.Action != "NuevoTurno"))
                 {
                     <a class="btn btn-outline-primary" asp-controller="@acceso.Controller" asp-action="@acceso.Action">@acceso.Texto</a>
                 }

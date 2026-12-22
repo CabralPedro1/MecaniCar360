@@ -1,138 +1,30 @@
 @model IEnumerable<MecaniCar360.Models.OrdenTrabajo>
-
+@using MecaniCar360.Models.ViewModels
 @{
-    ViewData["Title"] = "Órdenes de Trabajo";
-    var esMecanico = ViewData["EsMecanicoConsultable"] is true;
+    ViewData["Title"] = "Órdenes de trabajo";
+    var lista = new ListaOrdenesViewModel(Model, ViewData["VerDetalle"] is true, MostrarPersonas: true, FiltrarEstado: true);
 }
-
 <div class="mc-components">
-<header class="mc-page-header">
-    <h2>Órdenes de Trabajo</h2>
-    @if (esMecanico)
+    <header class="mc-page-header">
+        <div>
+            <h1>Órdenes de trabajo</h1>
+            <p>Buscá por vehículo, patente o número de orden.</p>
+        </div>
+        @if (ViewData["EsMecanicoConsultable"] is true)
+        {
+            <a asp-action="Pendientes" class="btn btn-primary">
+                <svg aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#inbox"></use></svg>
+                Pendientes libres
+            </a>
+        }
+    </header>
+    <partial name="_Mensajes" />
+    @if (Model.Any())
     {
-        <a asp-action="Pendientes" class="btn btn-primary">Pendientes libres</a>
+        <partial name="_ListaOrdenes" model="lista" />
     }
-</header>
-
-@if (TempData["Ok"] != null)
-{
-    <div class="alert alert-success">
-        @TempData["Ok"]
-    </div>
-}
-
-@if (TempData["Error"] != null)
-{
-    <div class="alert alert-danger">
-        @TempData["Error"]
-    </div>
-}
-
-@if (Model.Any())
-{
-    <div class="table-responsive" role="region" aria-label="Órdenes de trabajo" tabindex="0">
-    <table data-mc-orders class="table table-hover table-striped align-middle mc-table">
-
-        <thead class="mc-table-heading">
-
-            <tr>
-
-                <th scope="col">#</th>
-
-                <th scope="col">Cliente</th>
-
-                <th scope="col">Vehículo</th>
-
-                <th scope="col">Patente</th>
-
-                <th scope="col">Mecánico</th>
-
-                <th scope="col">Estado</th>
-
-                <th scope="col">Inicio</th>
-
-                <th scope="col">Acciones</th>
-
-            </tr>
-
-        </thead>
-
-        <tbody>
-
-            @foreach (var item in Model)
-            {
-                <tr>
-
-                    <td>
-                        @item.Id
-                    </td>
-
-                    <td>
-                        @item.IngresoVehiculo.Turno.Cliente.Nombre
-                        @item.IngresoVehiculo.Turno.Cliente.Apellido
-                    </td>
-
-                    <td>
-                        @item.IngresoVehiculo.Vehiculo.MarcaVisible
-                        @item.IngresoVehiculo.Vehiculo.ModeloVisible
-                    </td>
-
-                    <td>
-                        @item.IngresoVehiculo.Vehiculo.Patente
-                    </td>
-
-                    <td>
-
-                        @if (item.Mecanico != null)
-                        {
-                            @($"{item.Mecanico.Nombre} {item.Mecanico.Apellido}")
-                        }
-                        else
-                        {
-                            <span class="text-muted">
-                                Sin asignar
-                            </span>
-                        }
-
-                    </td>
-
-                    <td>
-
-                        <span class="mc-status" data-state="@item.EstadoActual">
-                            <partial name="~/Views/PortalCliente/_EstadoOrden.cshtml" model="item.EstadoActual" />
-                        </span>
-                        <partial name="_SemaforoOrden" model="item" />
-                    </td>
-
-                    <td>
-                        @item.FechaInicio.ToString("dd/MM/yyyy")
-                    </td>
-
-                    <td>
-
-                        @if (ViewData["VerDetalle"] is true)
-                        {
-                            <a asp-action="Detalle" asp-route-id="@item.Id"
-                               class="btn btn-outline-primary btn-sm">Detalle</a>
-                        }
-
-                    </td>
-
-                </tr>
-            }
-
-        </tbody>
-
-    </table>
-</div>
-}
-else
-{
-    <div class="alert alert-info mc-empty">
-
-        No hay órdenes de trabajo para mostrar.
-
-    </div>
-}
-
+    else
+    {
+        <p class="mc-empty">No hay órdenes de trabajo para mostrar.</p>
+    }
 </div>

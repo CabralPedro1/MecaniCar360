@@ -1,12 +1,21 @@
 @model MecaniCar360.Models.ViewModels.InicioOperativoViewModel
 @{ ViewData["Title"] = "Portal cliente"; }
 <div class="mc-components">
-<header class="mc-page-header"><h1>Portal cliente</h1></header>
+<header class="mc-page-header">
+    <div>
+        <h1>Portal cliente</h1>
+        <p>Seguí el trabajo del taller y tus turnos.</p>
+    </div>
+    @if (Model.Accesos.Any(a => a.Action == "NuevoTurno"))
+    {
+        <a asp-action="NuevoTurno" class="btn btn-primary">Pedir turno</a>
+    }
+</header>
 <partial name="_Mensajes" />
 @if (ViewBag.DatosPendientes is IReadOnlyList<string> pendientes && pendientes.Count > 0) {
     <p class="alert alert-info">Para la atención presencial, complete sus datos desde Mi cuenta: @string.Join(", ", pendientes).</p>
 }
-@if (Model.VerOrdenes)
+@if (Model.VerOrdenes || Model.VerTurnos)
 {
     <partial name="_ResumenOrdenes" model="Model" />
 }

@@ -22,8 +22,9 @@ public class OrdenTrabajoIndexRazorTests
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(null, false)]
+    [InlineData(true, true, true)]
     public async Task PendientesLibresDependeDeLaHabilitacionYNoDeLaCantidadDeOrdenes(
-        bool? habilitado, bool conOrdenes)
+        bool? habilitado, bool conOrdenes, bool detalle = false)
     {
         var assembly = typeof(OrdenTrabajoController).Assembly;
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = assembly.GetName().Name });
@@ -43,8 +44,9 @@ public class OrdenTrabajoIndexRazorTests
 
         var ordenes = new List<OrdenTrabajo>();
         if (conOrdenes)
-            ordenes.Add(new OrdenTrabajo { IngresoVehiculo = new() { Turno = new() { Cliente = new() }, Vehiculo = new() } });
+            ordenes.Add(new OrdenTrabajo { Id = 78, IngresoVehiculo = new() { Turno = new() { Cliente = new() }, Vehiculo = new() } });
         var data = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { Model = ordenes };
+        data["VerDetalle"] = detalle;
         if (habilitado.HasValue)
             data["EsMecanicoConsultable"] = habilitado.Value;
 
@@ -54,6 +56,11 @@ public class OrdenTrabajoIndexRazorTests
         var html = System.Net.WebUtility.HtmlDecode(writer.ToString());
 
         Assert.Equal(habilitado == true, html.Contains("href=\"/OrdenTrabajo/Pendientes\""));
+        Assert.Equal(conOrdenes, html.Contains("<details id=\"ot-78\""));
+        Assert.Equal(conOrdenes, html.Contains("data-group=\"activas\""));
+        Assert.Equal(conOrdenes && detalle, html.Contains("href=\"/OrdenTrabajo/Detalle\""));
+        Assert.DoesNotContain("TomarOrden", html);
+        Assert.DoesNotContain("MecanicosDisponibles", html);
         Assert.Equal(!conOrdenes, html.Contains("No hay órdenes de trabajo para mostrar."));
     }
 

@@ -16,8 +16,8 @@
 <ol class="mc-progress" aria-label="Etapa de la orden">
     @for (var i = 0; i < etapas.Length; i++)
     {
-        <li aria-current="@(i == actual ? "step" : null)">
-            <span aria-hidden="true">@(i + 1)</span>@etapas[i]
+        <li class="@(i < actual ? "mc-past" : null)" aria-current="@(i == actual ? "step" : null)">
+            <span aria-hidden="true">@(i < actual ? "✓" : (i + 1).ToString())</span>@etapas[i]
         </li>
     }
 </ol>

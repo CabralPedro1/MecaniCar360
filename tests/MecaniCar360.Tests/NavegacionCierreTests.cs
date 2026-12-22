@@ -15,7 +15,7 @@ public class NavegacionCierreTests
     public void Logo_EnlaceCompletoAlInicioPorPerfil_ConNombreAccesible()
     {
         var layout = Fuente("Views/Shared/_Layout.cshtml");
-        var logo = Regex.Match(layout, "<a class=\"navbar-brand\"[^>]*>MecaniCar360</a>");
+        var logo = Regex.Match(layout, "<a class=\"navbar-brand\"[^>]*><span>MecaniCar<b>360</b></span></a>");
         Assert.True(logo.Success);
         Assert.Contains("asp-controller=\"Account\" asp-action=\"Inicio\"", logo.Value);
         Assert.Contains("aria-label=\"MecaniCar360 — Ir a mi inicio\"", logo.Value);
