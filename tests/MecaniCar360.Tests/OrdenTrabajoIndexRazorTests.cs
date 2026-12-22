@@ -54,8 +54,7 @@ public class OrdenTrabajoIndexRazorTests
         var html = System.Net.WebUtility.HtmlDecode(writer.ToString());
 
         Assert.Equal(habilitado == true, html.Contains("href=\"/OrdenTrabajo/Pendientes\""));
-        Assert.Equal(!conOrdenes && habilitado == true, html.Contains("No tenés órdenes de trabajo asignadas."));
-        Assert.Equal(!conOrdenes && habilitado != true, html.Contains("No existen órdenes de trabajo."));
+        Assert.Equal(!conOrdenes, html.Contains("No hay órdenes de trabajo para mostrar."));
     }
 
     private sealed class Router : IRouter
