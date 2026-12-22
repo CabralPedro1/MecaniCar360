@@ -7,9 +7,17 @@ public static partial class PatenteVehiculo
 {
     public const string MensajeFormato = "La patente debe tener el formato AA123BB o ABC123.";
 
-    // Sin espacios, guiones ni puntos y en mayúsculas: "ab-123 cd" y "AB123CD" son la misma patente.
-    public static string Normalizar(string? patente) =>
-        Separadores().Replace(patente ?? string.Empty, string.Empty).ToUpperInvariant();
+    // Conjunto único de separadores que se ignoran, compartido con la comparación en SQL
+    // (VehiculoService.ConPatenteCanonica): espacio, tabulación, espacio duro, guion y punto.
+    public static readonly IReadOnlyList<string> Separadores = new[] { " ", "\t", " ", "-", "." };
+
+    // Sin separadores y en mayúsculas: "ab-123 cd" y "AB123CD" son la misma patente.
+    public static string Normalizar(string? patente)
+    {
+        var resultado = patente ?? string.Empty;
+        foreach (var separador in Separadores) resultado = resultado.Replace(separador, string.Empty);
+        return resultado.ToUpperInvariant();
+    }
 
     public static bool FormatoValido(string? patente) => patente != null && Formato().IsMatch(patente);
 
@@ -24,9 +32,6 @@ public static partial class PatenteVehiculo
         if (actual != null && normalizada == Normalizar(actual)) { normalizada = actual; return null; }
         return FormatoValido(normalizada) ? null : MensajeFormato;
     }
-
-    [GeneratedRegex(@"[\s.\-]")]
-    private static partial Regex Separadores();
 
     [GeneratedRegex(@"^(?:[A-Z]{2}[0-9]{3}[A-Z]{2}|[A-Z]{3}[0-9]{3})$")]
     private static partial Regex Formato();

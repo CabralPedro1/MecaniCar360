@@ -18,6 +18,9 @@ public class PatenteVehiculoTests
     [InlineData("AB-123-CD", "AB123CD")]
     [InlineData("ab.123.cd", "AB123CD")]
     [InlineData("abc 123", "ABC123")]
+    [InlineData("AB\t123\tCD", "AB123CD")]
+    [InlineData("AB 123 CD", "AB123CD")]
+    [InlineData("AB 123CD", "AB 123CD")]        // fuera del conjunto explícito: no se quita y no pasa el formato
     [InlineData(null, "")]
     public void Normalizar_QuitaSeparadoresYPasaAMayusculas(string? ingresada, string esperada) =>
         Assert.Equal(esperada, PatenteVehiculo.Normalizar(ingresada));
@@ -62,8 +65,20 @@ public class PatenteVehiculoTests
         using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>()
             .UseSqlServer("Server=sin-conexion;Database=sin-conexion;Trusted_Connection=True").Options);
         var sql = VehiculoService.ConPatenteCanonica(db.Vehiculos, "AB123CD").ToQueryString();
-        Assert.Contains("UPPER(REPLACE(REPLACE(REPLACE([v].[Patente], N' ', N''), N'-', N''), N'.', N''))", sql);
+        Assert.Contains("UPPER(REPLACE(", sql);
+        Assert.Contains("[v].[Patente]", sql);
+        // SQL y Normalizar deben quitar exactamente el mismo conjunto de separadores.
+        Assert.Equal(PatenteVehiculo.Separadores.Count, System.Text.RegularExpressions.Regex.Matches(sql, @"REPLACE\(").Count);
+        foreach (var separador in PatenteVehiculo.Separadores)
+        {
+            Assert.Contains($"N'{separador}', N''", sql);
+            Assert.Equal("AB123CD", PatenteVehiculo.Normalizar($"ab{separador}123{separador}cd"));
+        }
     }
+
+    [Fact]
+    public void EspacioFueraDelConjunto_SeRechazaPorFormato() =>
+        Assert.Equal(PatenteVehiculo.MensajeFormato, PatenteVehiculo.Validar("AB 123CD", null, out _));
 
     [Theory]
     [InlineData("HOLA")]

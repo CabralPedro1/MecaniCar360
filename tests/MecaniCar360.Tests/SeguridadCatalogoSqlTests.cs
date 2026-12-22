@@ -2142,6 +2142,22 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
             Assert.Equal("Verde", v.Color);
             Assert.Equal(1, await VehiculoService.ConPatenteCanonica(db.Vehiculos, $"ZH{n}QQ").CountAsync());
         }
+
+        // Históricas con tabulación y espacio duro internos (el código anterior sólo hacía Trim/ToUpper).
+        foreach (var (sep, prefijo) in new[] { ("\t", "ZJ"), (" ", "ZK") })
+        {
+            await using (var db = e.NuevoContexto())
+            {
+                db.Vehiculos.Add(new Vehiculo { Patente = $"{prefijo}{sep}{n}{sep}QQ", Anio = 2015, MarcaManual = "Historico", ModeloManual = "Historico", Activo = true, FechaCreacion = DateTime.Now });
+                await db.SaveChangesAsync();
+            }
+            var duplicada = await e.Usar(t.Admin, sp => sp.GetRequiredService<VehiculoService>().CrearAsync(
+                new Vehiculo { Patente = $"{prefijo}{n}QQ", Anio = 2020, MarcaManual = "Otra", ModeloManual = "Otra" }, t.Admin));
+            Assert.False(duplicada.Exitoso);
+            Assert.Equal("Ya existe un vehículo con esa patente.", duplicada.Mensaje);
+            var encontrada = await e.Usar(t.Admin, sp => sp.GetRequiredService<VehiculoService>().ObtenerPorPatenteAsync($"{prefijo}-{n}-QQ", t.Admin));
+            Assert.True(encontrada.Exitoso, encontrada.Mensaje);
+        }
         Assert.Empty(await e.ErroresIntegridad());
     }
 }

@@ -352,9 +352,11 @@ namespace MecaniCar360.Services
         }
 
         // Compara en SQL la forma canónica de las patentes guardadas: los registros anteriores a la
-        // normalización pueden contener espacios, guiones o puntos ("AB-123-CD" equivale a "AB123CD").
+        // normalización pueden contener separadores ("AB-123-CD" equivale a "AB123CD"). Usa exactamente
+        // los mismos separadores que PatenteVehiculo.Separadores; una prueba verifica que coincidan.
         public static IQueryable<Vehiculo> ConPatenteCanonica(IQueryable<Vehiculo> vehiculos, string canonica) =>
-            vehiculos.Where(v => v.Patente.Replace(" ", "").Replace("-", "").Replace(".", "").ToUpper() == canonica);
+            vehiculos.Where(v => v.Patente.Replace(" ", "").Replace("\t", "").Replace(" ", "")
+                .Replace("-", "").Replace(".", "").ToUpper() == canonica);
 
         private async Task<bool> ExisteVinAsync(
             string? vin,
