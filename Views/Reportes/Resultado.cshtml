@@ -1,5 +1,7 @@
 @model MecaniCar360.Models.ViewModels.ReportesViewModel
 @using System.Globalization
+@using MecaniCar360.Models.ViewModels
+@using MecaniCar360.Services
 @{ ViewData["Title"] = "Reportes"; var es = CultureInfo.GetCultureInfo("es-AR"); var max = Math.Max(1, Model.Estados.Max(e => e.Cantidad)); }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Reportes MecaniCar360</h1></header>
@@ -8,6 +10,7 @@
 <div class="mc-actions">
     <a asp-action="Pdf" asp-route-desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="btn btn-outline-primary">Descargar rendimiento PDF</a>
     <a asp-action="Excel" asp-route-desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="btn btn-outline-success">Descargar Excel</a>
+    <a asp-action="Csv" asp-route-desde="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="btn btn-outline-secondary">Descargar CSV</a>
 </div>
 <section class="my-4"><h2>Rendimiento del taller</h2>
 <p>@Model.Resumen</p>
@@ -41,4 +44,56 @@ else { <div class="table-responsive" role="region" aria-label="Tabla desplazable
 @foreach(var c in Model.Conceptos) { <tr><td class="text-break">@c.Descripcion</td><td>@c.Cantidad</td><td>@c.Importe.ToString("C2", es)</td><td>@c.Porcentaje.ToString("N1")%</td></tr> }
 </tbody></table></div> }
 </section>
+<section class="my-4"><h2>Gráficos adicionales</h2>
+@{
+    var dinero = (decimal v) => v.ToString("C2", es);
+    var mes = (DateTime d) => d.ToString("MMM yyyy", es);
+    var tortaEstados = ReporteGraficos.Porciones(Model.Estados.Select(e => (e.Estado.ToString(), e.Cantidad)));
+    var tortaConceptos = ReporteGraficos.Porciones(ReporteGraficos.ConOtros(Model.Conceptos.Select(c => (c.Descripcion, c.Cantidad)), 5));
+}
+<partial name="_Torta" model='new ReporteTorta("torta-estados", "Composición por estado de las órdenes", tortaEstados)' />
+<partial name="_Torta" model='new ReporteTorta("torta-conceptos", "Conceptos más frecuentes (5 principales y Otros)", tortaConceptos)' />
+<partial name="_Barras" model='new ReporteSerie("barras-facturacion", "Facturado, cobrado y saldo pendiente", "#0d6efd", new List<ReporteBarra> {
+    new("Facturado", Model.Facturado, dinero(Model.Facturado)), new("Cobrado", Model.Cobrado, dinero(Model.Cobrado)), new("Saldo", Model.Saldo, dinero(Model.Saldo)) })' />
+<partial name="_Barras" model='new ReporteSerie("barras-ordenes-mes", "Órdenes ingresadas por mes", "#0d6efd", Model.Meses.Select(x => new ReporteBarra(mes(x.Mes), x.Ordenes, x.Ordenes.ToString())).ToList())' />
+<partial name="_Barras" model='new ReporteSerie("barras-facturado-mes", "Facturado por mes", "#198754", Model.Meses.Select(x => new ReporteBarra(mes(x.Mes), x.Facturado, dinero(x.Facturado))).ToList())' />
+<p class="text-muted small">Los meses de los extremos pueden estar incompletos si el período no los abarca.</p>
+<partial name="_Barras" model='new ReporteSerie("barras-turnos", "Turnos del período por estado", "#fd7e14", Model.Turnos.Select(x => new ReporteBarra(x.Estado.ToString(), x.Cantidad, x.Cantidad.ToString())).ToList())' />
+</section>
+<section class="my-4"><h2>Indicadores del período</h2>
+<h3 class="h5">Órdenes y facturación por mecánico</h3>
+<p class="text-muted">Órdenes iniciadas en el período y facturas del período (Emitida o Pagada) de las órdenes asignadas a cada mecánico.</p>
+@if (Model.Mecanicos.Count == 0) { <p class="text-muted">Sin órdenes ni facturas en el período.</p> }
+else { <div class="table-responsive" role="region" aria-label="Órdenes y facturación por mecánico" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Mecánico</th><th scope="col">Órdenes</th><th scope="col">Facturas</th><th scope="col">Facturado</th></tr></thead><tbody>
+@foreach (var x in Model.Mecanicos) { <tr><td class="text-break">@x.Nombre</td><td>@x.Ordenes</td><td>@x.Facturas</td><td>@dinero(x.Facturado)</td></tr> }
+</tbody></table></div> }
+<h3 class="h5 mt-3">Tiempo promedio de reparación</h3>
+@if (Model.PromedioReparacionDias == null) { <p class="text-muted">Sin órdenes con finalización registrada en el período.</p> }
+else { <p><strong>@Model.PromedioReparacionDias.Value.ToString("N1", es) días</strong> en promedio, desde el inicio hasta la finalización registrada (@Model.OrdenesConFinalizacion órdenes del período).</p> }
+<h3 class="h5 mt-3">Repuestos más usados</h3>
+<p class="text-muted">Trabajos finalizados en el período: material utilizado declarado en cierres anticipados y egresos de aprobación netos de reintegros en el circuito normal. No incluye consumibles del diagnóstico; hasta 10 repuestos.</p>
+@if (Model.RepuestosUsados.Count == 0) { <p class="text-muted">Sin repuestos en trabajos finalizados del período.</p> }
+else { <div class="table-responsive" role="region" aria-label="Repuestos más usados" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Repuesto</th><th scope="col">Cantidad</th></tr></thead><tbody>
+@foreach (var x in Model.RepuestosUsados) { <tr><td class="text-break">@x.Nombre</td><td>@x.Cantidad</td></tr> }
+</tbody></table></div> }
+<h3 class="h5 mt-3">Repuestos con stock crítico</h3>
+<p class="text-muted">Situación actual: repuestos activos con stock igual o inferior al mínimo; no depende del período.</p>
+@if (Model.StockCritico.Count == 0) { <p class="text-muted">No hay repuestos activos en o bajo el stock mínimo.</p> }
+else { <div class="table-responsive" role="region" aria-label="Repuestos con stock crítico" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Repuesto</th><th scope="col">Stock actual</th><th scope="col">Stock mínimo</th></tr></thead><tbody>
+@foreach (var x in Model.StockCritico) { <tr><td class="text-break">@x.Nombre</td><td>@x.Stock</td><td>@x.Minimo</td></tr> }
+</tbody></table></div>
+@if (Model.TotalStockCritico > Model.StockCritico.Count) { <p class="text-muted small">Se muestran @Model.StockCritico.Count de @Model.TotalStockCritico repuestos.</p> } }
+</section>
+@if (Model.Anterior is { } anterior)
+{
+<section class="my-4"><h2>Comparación con el período anterior</h2>
+<p class="text-muted">Período anterior de igual duración: @anterior.Desde.ToString("dd/MM/yyyy") a @anterior.Hasta.ToString("dd/MM/yyyy"). Los estados reflejan la situación actual, no una reconstrucción histórica.</p>
+<div class="table-responsive" role="region" aria-label="Comparación con el período anterior" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Indicador</th><th scope="col">Período actual</th><th scope="col">Período anterior</th><th scope="col">Variación</th></tr></thead><tbody>
+<tr><td>Órdenes ingresadas</td><td>@Model.Ingresadas</td><td>@anterior.Ingresadas</td><td>@ReporteGraficos.Variacion(Model.Ingresadas, anterior.Ingresadas)</td></tr>
+<tr><td>Órdenes entregadas</td><td>@Model.Entregadas</td><td>@anterior.Entregadas</td><td>@ReporteGraficos.Variacion(Model.Entregadas, anterior.Entregadas)</td></tr>
+<tr><td>Facturas emitidas</td><td>@Model.Facturas</td><td>@anterior.Facturas</td><td>@ReporteGraficos.Variacion(Model.Facturas, anterior.Facturas)</td></tr>
+<tr><td>Facturado</td><td>@dinero(Model.Facturado)</td><td>@dinero(anterior.Facturado)</td><td>@ReporteGraficos.Variacion(Model.Facturado, anterior.Facturado)</td></tr>
+<tr><td>Cobrado</td><td>@dinero(Model.Cobrado)</td><td>@dinero(anterior.Cobrado)</td><td>@ReporteGraficos.Variacion(Model.Cobrado, anterior.Cobrado)</td></tr>
+</tbody></table></div></section>
+}
 </div>

@@ -30,6 +30,16 @@ public sealed class ReportesViewModel
     public decimal Cobrado { get; set; }
     public decimal Saldo { get; set; }
     public List<ReporteConcepto> Conceptos { get; set; } = new();
+    // Indicadores ampliados. Todos arrancan vacíos: un modelo sin estos datos sigue siendo válido.
+    public List<ReporteMes> Meses { get; set; } = new();
+    public List<ReporteMecanico> Mecanicos { get; set; } = new();
+    public int OrdenesConFinalizacion { get; set; }
+    public decimal? PromedioReparacionDias { get; set; }
+    public List<ReporteRepuesto> RepuestosUsados { get; set; } = new();
+    public List<ReporteStockCritico> StockCritico { get; set; } = new();
+    public int TotalStockCritico { get; set; }
+    public List<ReporteTurnoEstado> Turnos { get; set; } = new();
+    public ReporteAnterior? Anterior { get; set; }
     public string Resumen => $"Se registraron {Ingresadas} órdenes en el período; a la fecha de consulta, {Finalizadas} tienen finalización registrada y {Entregadas} están entregadas.";
 }
 public sealed record ReporteEstado(EstadoOrden Estado, int Cantidad);
@@ -37,3 +47,15 @@ public sealed record ReporteConcepto(string Descripcion, int Cantidad, decimal I
 {
     public decimal Porcentaje { get; set; }
 }
+public sealed record ReporteMes(DateTime Mes, int Ordenes, decimal Facturado);
+public sealed record ReporteMecanico(string Nombre, int Ordenes, int Facturas, decimal Facturado);
+public sealed record ReporteRepuesto(string Nombre, long Cantidad);
+public sealed record ReporteStockCritico(string Nombre, int Stock, int Minimo);
+public sealed record ReporteTurnoEstado(EstadoTurno Estado, int Cantidad);
+/// Mismos indicadores del período inmediatamente anterior, de igual duración.
+public sealed record ReporteAnterior(DateTime Desde, DateTime Hasta, int Ingresadas, int Entregadas, int Facturas, decimal Facturado, decimal Cobrado);
+/// Una porción de un gráfico de torta, ya con color y porcentaje calculados.
+public sealed record ReportePorcion(string Etiqueta, int Valor, string Color, double Porcentaje);
+public sealed record ReporteTorta(string Id, string Titulo, List<ReportePorcion> Porciones);
+public sealed record ReporteBarra(string Etiqueta, decimal Valor, string Texto);
+public sealed record ReporteSerie(string Id, string Titulo, string Color, List<ReporteBarra> Barras);

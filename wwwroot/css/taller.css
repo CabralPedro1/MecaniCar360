@@ -474,3 +474,8 @@
     .mc-app main .mc-table--apilada > tbody > tr > td:first-child { flex-direction: column; gap: 0; text-align: left; font-size: .9rem; }
     .mc-app main .mc-table--apilada > tbody > tr > td:first-child::before { font-size: .75rem; }
 }
+
+/* Gráficos de torta de Reportes: la torta y su tabla de datos, una junto a la otra cuando hay lugar */
+.mc-torta { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
+.mc-torta-svg { width: 100%; height: auto; max-width: 14rem; }
+@media (max-width: 36rem) { .mc-torta { grid-template-columns: minmax(0, 1fr); justify-items: center; } .mc-torta > .table-responsive { width: 100%; } }
