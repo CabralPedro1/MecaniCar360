@@ -13,13 +13,15 @@ public static partial class PatenteVehiculo
 
     public static bool FormatoValido(string? patente) => patente != null && Formato().IsMatch(patente);
 
-    // Devuelve el mensaje de error o null. El formato se exige sólo cuando la patente es nueva o cambia,
-    // para no bloquear la edición de vehículos registrados antes de esta regla. La patente vacía la informa
-    // la validación general del vehículo.
+    // Devuelve el mensaje de error o null. El formato se exige sólo cuando la patente es nueva o cambia
+    // de forma canónica, para no bloquear la edición de vehículos registrados antes de esta regla: si la
+    // patente no cambió (p. ej. "123abc" frente a la histórica "123-ABC"), se conserva el valor guardado.
+    // La patente vacía la informa la validación general del vehículo.
     public static string? Validar(string? ingresada, string? actual, out string normalizada)
     {
         normalizada = Normalizar(ingresada);
-        if (normalizada.Length == 0 || normalizada == actual) return null;
+        if (normalizada.Length == 0) return null;
+        if (actual != null && normalizada == Normalizar(actual)) { normalizada = actual; return null; }
         return FormatoValido(normalizada) ? null : MensajeFormato;
     }
 

@@ -99,14 +99,14 @@ namespace MecaniCar360.Services
                     "No posee permisos para consultar vehículos.");
             }
 
-            patente = patente.Trim().ToUpper();
+            patente = MecaniCar360.Helpers.PatenteVehiculo.Normalizar(patente);
 
-            var vehiculo = await _context.Vehiculos
+            var vehiculo = await ConPatenteCanonica(_context.Vehiculos, patente)
                 .Include(v => v.Marca)
                 .Include(v => v.Modelo)
                 .Include(v => v.DominiosVehiculares)
                     .ThenInclude(d => d.Persona)
-                .FirstOrDefaultAsync(v => v.Patente == patente);
+                .FirstOrDefaultAsync();
 
             if (vehiculo == null)
                 return ServiceResult<Vehiculo>.Error("Vehículo no encontrado.");
@@ -345,12 +345,16 @@ namespace MecaniCar360.Services
             string patente,
             int? excluirId = null)
         {
-            patente = patente.Trim().ToUpper();
+            patente = MecaniCar360.Helpers.PatenteVehiculo.Normalizar(patente);
 
-            return await _context.Vehiculos.AnyAsync(v =>
-                v.Patente == patente &&
-                (!excluirId.HasValue || v.Id != excluirId.Value));
+            return await ConPatenteCanonica(_context.Vehiculos, patente).AnyAsync(v =>
+                !excluirId.HasValue || v.Id != excluirId.Value);
         }
+
+        // Compara en SQL la forma canónica de las patentes guardadas: los registros anteriores a la
+        // normalización pueden contener espacios, guiones o puntos ("AB-123-CD" equivale a "AB123CD").
+        public static IQueryable<Vehiculo> ConPatenteCanonica(IQueryable<Vehiculo> vehiculos, string canonica) =>
+            vehiculos.Where(v => v.Patente.Replace(" ", "").Replace("-", "").Replace(".", "").ToUpper() == canonica);
 
         private async Task<bool> ExisteVinAsync(
             string? vin,

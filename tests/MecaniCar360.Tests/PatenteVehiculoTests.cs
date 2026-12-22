@@ -45,10 +45,24 @@ public class PatenteVehiculoTests
     [InlineData("123abc", "123ABC", null, "123ABC")]       // registrada antes de la regla y sin cambios: se puede editar
     [InlineData("HOLA", "123ABC", PatenteVehiculo.MensajeFormato, "HOLA")]
     [InlineData("AB 123 CD", "AB123CD", null, "AB123CD")]
+    [InlineData("123abc", "123-ABC", null, "123-ABC")]     // histórica con separadores, sin cambio: se conserva tal cual
+    [InlineData("AB123CD", "AB-123-CD", null, "AB-123-CD")]
+    [InlineData("HOLA", "123-ABC", PatenteVehiculo.MensajeFormato, "HOLA")]
+    [InlineData("ZQ321XY", "123-ABC", null, "ZQ321XY")]
     public void Validar_ExigeFormatoSoloSiLaPatenteEsNuevaOCambia(string ingresada, string? actual, string? error, string normalizada)
     {
         Assert.Equal(error, PatenteVehiculo.Validar(ingresada, actual, out var resultado));
         Assert.Equal(normalizada, resultado);
+    }
+
+    [Fact]
+    public void ComparacionCanonica_SeTraduceASqlSinEvaluarEnMemoria()
+    {
+        // Sólo genera el texto SQL: no abre conexión.
+        using var db = new MecaniCarContext(new DbContextOptionsBuilder<MecaniCarContext>()
+            .UseSqlServer("Server=sin-conexion;Database=sin-conexion;Trusted_Connection=True").Options);
+        var sql = VehiculoService.ConPatenteCanonica(db.Vehiculos, "AB123CD").ToQueryString();
+        Assert.Contains("UPPER(REPLACE(REPLACE(REPLACE([v].[Patente], N' ', N''), N'-', N''), N'.', N''))", sql);
     }
 
     [Theory]
