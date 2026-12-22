@@ -22,6 +22,7 @@
     <header class="mc-page-header"><h2>
         Orden de Trabajo #@Model.Id
     </h2></header>
+    <partial name="_ProgresoOrden" model="Model.EstadoActual" />
 
     @if (Model.EstadoActual == EstadoOrden.Entregado && Model.FechaFin.HasValue &&
         await Permisos.TienePermisoAsync(usuarioId, "GARANTIA_CREAR"))

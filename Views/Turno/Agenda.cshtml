@@ -5,6 +5,20 @@
 <div class="mc-components">
 <header class="mc-page-header"><h2>Agenda del @Model.Fecha.ToString("dd/MM/yyyy")</h2></header>
 <partial name="_Mensajes" />
+@{
+    var lunes = Model.Fecha.Date.AddDays(-(((int)Model.Fecha.DayOfWeek + 6) % 7));
+    var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+}
+<nav class="mc-week" aria-label="Semana de recepción">
+    @for (var i = 0; i < 7 && lunes <= DateTime.MaxValue.Date.AddDays(-1 - i); i++)
+    {
+        var dia = lunes.AddDays(i);
+        <a asp-action="Agenda" asp-route-fecha="@dia.ToString("yyyy-MM-dd")"
+           aria-label="@dia.ToString("D", cultura)" aria-current="@(dia == Model.Fecha.Date ? "date" : null)">
+            @dia.ToString("ddd", cultura)<strong>@dia.Day</strong>
+        </a>
+    }
+</nav>
 <p>Recepciones reservadas del día: @Model.OcupadosDia / @Model.CupoDiario. Incluye turnos ya recepcionados.</p>
 @if (Model.OcupadosDia > Model.CupoDiario) { <p class="alert alert-warning">Reservas por encima del cupo; se mantienen las existentes.</p> }
 <form asp-action="Agenda" method="get" class="mc-toolbar mb-3">

@@ -1,0 +1,83 @@
+@model MecaniCar360.Models.ViewModels.InicioOperativoViewModel
+@using MecaniCar360.Models.Enums
+@{
+    var controller = Model.EsPortal ? "PortalCliente" : "OrdenTrabajo";
+    var detalle = Model.EsPortal ? "Orden" : "Detalle";
+    var listado = Model.EsPortal ? "MisOrdenes" : "Index";
+    var titulo = Model.EsCaja ? "Órdenes para revisar" : Model.EsPortal ? "Mis últimas órdenes" : "Mis órdenes";
+    var destacada = Model.EsPortal ? Model.Ordenes.FirstOrDefault()
+        : Model.Ordenes.FirstOrDefault(o => o.EstadoActual == EstadoOrden.EnReparacion) ?? Model.Ordenes.FirstOrDefault();
+}
+@if (!Model.EsCaja && destacada != null)
+{
+    var auto = destacada.IngresoVehiculo.Vehiculo;
+    <section class="mc-feature">
+        <div>
+            <span>@(Model.EsPortal ? "Última orden" : "Mi trabajo") · OT #@destacada.Id</span>
+            <h2>@auto.MarcaVisible @auto.ModeloVisible</h2>
+            <p>@auto.Patente · <partial name="~/Views/PortalCliente/_EstadoOrden.cshtml" model="destacada.EstadoActual" /></p>
+            @if (Model.VerDetalle)
+            {
+                <a class="btn btn-primary" asp-controller="@controller" asp-action="@detalle" asp-route-id="@destacada.Id">Ver orden →</a>
+            }
+        </div>
+        <img src="~/img/auto.svg" alt="" />
+    </section>
+}
+<div class="mc-overview">
+    <section class="card">
+        <div class="mc-panel-title">
+            <h2>
+                @titulo
+                @if (!Model.EsPortal)
+                {
+                    <span class="mc-count">@Model.Ordenes.Count</span>
+                }
+            </h2>
+            <a asp-controller="@controller" asp-action="@listado">Ver todas →</a>
+        </div>
+        @if (!Model.Ordenes.Any())
+        {
+            <p class="px-3 text-muted">No hay órdenes para mostrar.</p>
+        }
+        @foreach (var orden in Model.Ordenes.Take(4))
+        {
+            var vehiculo = orden.IngresoVehiculo.Vehiculo;
+            <div class="mc-entry">
+                <div>
+                    <strong>@vehiculo.MarcaVisible @vehiculo.ModeloVisible</strong>
+                    <small>@vehiculo.Patente · #@orden.Id</small>
+                </div>
+                <span class="mc-status" data-state="@orden.EstadoActual"><partial name="~/Views/PortalCliente/_EstadoOrden.cshtml" model="orden.EstadoActual" /></span>
+                @if (Model.VerDetalle)
+                {
+                    <a class="stretched-link" asp-controller="@controller" asp-action="@detalle" asp-route-id="@orden.Id" aria-label="Ver orden @orden.Id">›</a>
+                }
+            </div>
+        }
+        @if (Model.EsCaja)
+        {
+            <small class="p-3 text-muted">Revisar facturación, pagos y condiciones de entrega.</small>
+        }
+    </section>
+    @if (Model.Pendientes != null)
+    {
+        <section class="card">
+            <div class="mc-panel-title"><h2>Pendientes libres</h2>
+                <a asp-controller="OrdenTrabajo" asp-action="Pendientes">Ver todas →</a>
+            </div>
+            @if (Model.Pendientes.Count == 0)
+            {
+                <p class="px-3 text-muted">No hay órdenes disponibles.</p>
+            }
+            @foreach (var libre in Model.Pendientes)
+            {
+                var auto = libre.IngresoVehiculo.Vehiculo;
+                <div class="mc-entry">
+                    <div><strong>@auto.MarcaVisible @auto.ModeloVisible</strong><small>@auto.Patente · #@libre.Id</small></div>
+                    <a asp-controller="OrdenTrabajo" asp-action="Pendientes" asp-fragment="ot-@libre.Id" class="stretched-link" aria-label="Ir a la orden @libre.Id">@libre.FechaInicio.ToString("dd/MM HH:mm") ›</a>
+                </div>
+            }
+        </section>
+    }
+</div>

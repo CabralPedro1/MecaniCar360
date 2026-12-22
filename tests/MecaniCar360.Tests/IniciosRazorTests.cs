@@ -23,13 +23,18 @@ public class IniciosRazorTests
     [InlineData("Stock", "vacio")]
     [InlineData("Cliente", "vacio")]
     [InlineData("Cliente", "datos")]
+    [InlineData("Cliente", "orden")]
+    [InlineData("Mecanico", "orden")]
+    [InlineData("Mecanico", "sinDetalle")]
+    [InlineData("Caja", "orden")]
     [InlineData("Caja", "denegado")]
     [InlineData("Admin", "fallo")]
     public async Task RenderizaInicioConNotificacionesPropias(string perfil, string estado)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(RegistroClienteController).Assembly.GetName().Name });
         builder.Services.AddControllersWithViews().AddApplicationPart(typeof(RegistroClienteController).Assembly);
-        var lector = new Lector(estado);
+        var probarOrden = estado is "orden" or "sinDetalle";
+        var lector = new Lector(probarOrden ? "datos" : estado);
         builder.Services.AddSingleton<INotificacionesInicio>(lector);
         await using var app = builder.Build(); // No iniciar Program, host, worker ni SQL.
         using var scope = app.Services.CreateScope();
@@ -44,14 +49,33 @@ public class IniciosRazorTests
         var path = perfil == "Cliente" ? "/Views/PortalCliente/Index.cshtml" : "/Views/Inicio/Operativo.cshtml";
         var view = scope.ServiceProvider.GetRequiredService<ICompositeViewEngine>().GetView(null, path, false);
         Assert.True(view.Success, string.Join(",", view.SearchedLocations ?? Array.Empty<string>()));
-        object model = new InicioOperativoViewModel { Titulo = perfil, EsCaja = perfil == "Caja",
+        var model = new InicioOperativoViewModel { Titulo = perfil, EsCaja = perfil == "Caja",
             VerTurnos = perfil == "Caja", VerOrdenes = perfil == "Mecanico", VerExistencias = perfil == "Stock" };
+        if (probarOrden)
+        {
+            model.EsPortal = perfil == "Cliente";
+            model.VerOrdenes = true;
+            model.VerDetalle = estado == "orden";
+            model.Ordenes.Add(new()
+            {
+                Id = 418,
+                IngresoVehiculo = new() { Vehiculo = new() { Patente = "AA123BB" } }
+            });
+            if (perfil == "Mecanico") model.Pendientes = new();
+        }
         var data = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { Model = model };
         var temp = new TempDataDictionary(http, new MemoryTempData());
         using var writer = new StringWriter();
         // Renderizar el cuerpo real sin _ViewStart: el layout tiene servicios que consultan SQL.
         await view.View.RenderAsync(new ViewContext(action, view.View, data, temp, writer, new HtmlHelperOptions()));
         var html = writer.ToString();
+        if (probarOrden)
+        {
+            Assert.Contains("AA123BB", html);
+            Assert.Equal(perfil == "Mecanico", html.Contains("Pendientes libres"));
+            Assert.Equal(perfil == "Cliente", html.Contains("href=\"/PortalCliente/Orden\""));
+            Assert.Equal(perfil != "Cliente" && model.VerDetalle, html.Contains("href=\"/OrdenTrabajo/Detalle\""));
+        }
         Assert.Equal(17, lector.Actor);
         Assert.Contains("Mis notificaciones", html);
         Assert.DoesNotContain("<table", html);

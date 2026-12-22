@@ -45,7 +45,25 @@ public sealed class PortalClienteController(
     public async Task<IActionResult> Index()
     {
         ViewBag.DatosPendientes = await datosCliente.PendientesRecepcionAsync(Actor);
-        return View();
+        var inicio = new InicioOperativoViewModel { EsPortal = true };
+        if (await permisos.TienePermisoAsync(Actor, "CLIENTE_ORDEN_VER"))
+        {
+            var propias = await ordenes.ObtenerPropiasAsync(Actor, limite: 4);
+            if (propias.Exitoso)
+            {
+                inicio.Ordenes = propias.Data!;
+                inicio.VerOrdenes = inicio.VerDetalle = true;
+            }
+        }
+        if (await permisos.TienePermisoAsync(Actor, "CLIENTE_TURNO_CREAR"))
+            inicio.Accesos.Add(new("Pedir turno", "PortalCliente", "NuevoTurno"));
+        if (await permisos.TienePermisoAsync(Actor, "CLIENTE_TURNO_VER"))
+            inicio.Accesos.Add(new("Mis turnos", "PortalCliente", "MisTurnos"));
+        if (await permisos.TienePermisoAsync(Actor, "CLIENTE_VEHICULO_VER"))
+            inicio.Accesos.Add(new("Mis vehículos", "PortalCliente", "MisVehiculos"));
+        if (await permisos.TienePermisoAsync(Actor, "CLIENTE_PRESUPUESTO_VER"))
+            inicio.Accesos.Add(new("Mis presupuestos", "PortalCliente", "MisPresupuestos"));
+        return View(inicio);
     }
 
     [HttpGet, Permiso("CLIENTE_VEHICULO_CREAR")]

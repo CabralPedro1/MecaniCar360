@@ -1,0 +1,23 @@
+@model MecaniCar360.Models.Enums.EstadoOrden
+@using MecaniCar360.Models.Enums
+@{
+    var etapas = new[] { "Ingreso", "Diagnóstico", "Presupuesto", "Reparación", "Finalización", "Entrega" };
+    var actual = Model switch
+    {
+        EstadoOrden.Pendiente => 0,
+        EstadoOrden.Diagnostico => 1,
+        EstadoOrden.EsperandoAprobacion or EstadoOrden.Aprobado or EstadoOrden.Rechazado => 2,
+        EstadoOrden.EnReparacion => 3,
+        EstadoOrden.Finalizado => 4,
+        EstadoOrden.Entregado => 5,
+        _ => -1
+    };
+}
+<ol class="mc-progress" aria-label="Etapa de la orden">
+    @for (var i = 0; i < etapas.Length; i++)
+    {
+        <li aria-current="@(i == actual ? "step" : null)">
+            <span aria-hidden="true">@(i + 1)</span>@etapas[i]
+        </li>
+    }
+</ol>

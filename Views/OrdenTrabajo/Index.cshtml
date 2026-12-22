@@ -31,7 +31,7 @@
 @if (Model.Any())
 {
     <div class="table-responsive" role="region" aria-label="Órdenes de trabajo" tabindex="0">
-    <table class="table table-hover table-striped align-middle mc-table">
+    <table data-mc-orders class="table table-hover table-striped align-middle mc-table">
 
         <thead class="mc-table-heading">
 
@@ -98,38 +98,10 @@
 
                     <td>
 
-                        @switch (item.EstadoActual)
-                        {
-                            case MecaniCar360.Models.Enums.EstadoOrden.Pendiente:
-                                <span class="badge bg-secondary">@item.EstadoActual</span>
-                                break;
-
-                            case MecaniCar360.Models.Enums.EstadoOrden.Diagnostico:
-                                <span class="badge bg-info text-dark">@item.EstadoActual</span>
-                                break;
-
-                            case MecaniCar360.Models.Enums.EstadoOrden.EsperandoAprobacion:
-                                <span class="badge bg-warning text-dark">@item.EstadoActual</span>
-                                break;
-
-                            case MecaniCar360.Models.Enums.EstadoOrden.Aprobado:
-                                <span class="badge bg-primary">@item.EstadoActual</span>
-                                break;
-
-                            case MecaniCar360.Models.Enums.EstadoOrden.EnReparacion:
-                                <span class="badge bg-primary">@item.EstadoActual</span>
-                                break;
-
-                            case MecaniCar360.Models.Enums.EstadoOrden.Finalizado:
-                                <span class="badge bg-success">@item.EstadoActual</span>
-                                break;
-
-                            case MecaniCar360.Models.Enums.EstadoOrden.Entregado:
-                                <span class="badge bg-dark">@item.EstadoActual</span>
-                                break;
-                        }
-
-                    <partial name="_SemaforoOrden" model="item" />
+                        <span class="mc-status" data-state="@item.EstadoActual">
+                            <partial name="~/Views/PortalCliente/_EstadoOrden.cshtml" model="item.EstadoActual" />
+                        </span>
+                        <partial name="_SemaforoOrden" model="item" />
                     </td>
 
                     <td>
@@ -138,13 +110,11 @@
 
                     <td>
 
-                        <a asp-action="Detalle"
-                           asp-route-id="@item.Id"
-                           class="btn btn-info btn-sm">
-
-                            Detalle
-
-                        </a>
+                        @if (ViewData["VerDetalle"] is true)
+                        {
+                            <a asp-action="Detalle" asp-route-id="@item.Id"
+                               class="btn btn-outline-primary btn-sm">Detalle</a>
+                        }
 
                     </td>
 

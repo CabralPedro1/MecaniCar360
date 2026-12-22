@@ -1,16 +1,29 @@
-# Componentes visuales — fase B
+# Interfaz y navegación de MecaniCar360
 
-## Navegación superpuesta — actualización posterior a clase 12
+## Navegación por perfil
 
-El menú usa el offcanvas local de Bootstrap 5.1 en todos los tamaños: cerrado inicialmente, sin columna permanente. Conserva los cinco grupos existentes (Inicio, Operaciones, Taller, Administración y Gestión), sus destinos y condiciones Razor. Los grupos vacíos se ocultan; los de una opción presentan el acceso directamente. `details/summary` conserva la interacción nativa de teclado; el módulo actual se abre al cargar.
+El layout compartido conserva un único menú de Razor y el inicio por cuenta en `Account/Inicio`. A partir de 68 rem la barra lateral queda a la vista. En pantallas menores, Bootstrap abre el menú superpuesto y una barra inferior reúne hasta tres destinos ya autorizados y el botón Menú. Los enlaces proceden de la navegación renderizada para la cuenta. El servidor conserva la autorización de cada acción.
 
-El logo completo conserva `Account/Inicio`: ADMIN/CAJA llegan a Agenda según la resolución existente, MECANICO a Mi trabajo, STOCK a Inventario y CLIENTE a su portal según sus permisos efectivos. No se añaden permisos ni rutas. Diagnóstico, presupuesto y demás operaciones contextuales siguen disponibles desde sus pantallas existentes.
+El buscador se abre con el botón Buscar o con Ctrl K. Busca destinos y fichas visibles en la página actual. Los listados de órdenes admiten un filtro local por texto y presentan los campos con sus etiquetas en celular. La búsqueda no consulta la base ni guarda datos en el navegador. Los formularios conservan sus acciones, tokens y validaciones.
 
-Bootstrap controla Escape, backdrop y confinamiento del foco. El mismo botón hamburguesa se traslada dentro del panel mientras está abierto y vuelve al encabezado con foco al cerrar. La selección ordinaria de un enlace cierra el panel. En detalles reconocidos, la referencia de ubicación usa el texto y destino de una opción ya renderizada y autorizada; no inventa nombres de rutas ni repite el título de página. Las siete vistas independientes con `Layout = null` no cambian.
+## Inicios y detalle
 
-Aceptación pendiente (no ejecutada en navegador): para cada perfil, comprobar a 320, 375, 768 y 1366 px y zoom 200 %: apertura/cierre con el mismo botón, Escape, clic exterior, selección de destino, Tab/Shift+Tab sin salir del panel abierto, Enter/Espacio en submenús, retorno de foco, opción actual, grupos de una opción, scroll vertical y ausencia de columna vacía/desbordamiento. Comprobar también Mi cuenta, notificaciones y retorno mediante logo. Las pruebas JavaScript con DOM simulado no certifican estas interacciones reales ni el renderizado responsive. Reiniciar la aplicación requiere autorización; esta modificación no la reinicia.
+- El taller destaca una orden en reparación o la primera orden asignada disponible. Muestra hasta cuatro órdenes y hasta tres pendientes libres. Para acceder al detalle se requiere la patente correspondiente. El enlace de una orden libre lleva a su fila en Pendientes.
+- El portal consulta hasta cuatro órdenes del titular cuando tiene permiso. Los accesos a vehículos, turnos y presupuestos dependen de las patentes de la cuenta.
+- Caja muestra los primeros cinco turnos del día y las órdenes por revisar. La semana de recepción permite elegir fecha en la agenda existente. Inventario destaca hasta cinco repuestos en el mínimo o por debajo.
+- La etapa destacada en cada orden se deriva del estado actual. El historial sigue siendo la fuente para conocer las transiciones efectivas.
 
-Alcance: presentación de tres pilotos, sin cambios de reglas, rutas, permisos ni contratos. No constituye aceptación visual en navegador.
+Las tipografías Inter y Manrope y los iconos de Lucide se sirven desde `wwwroot`, con sus licencias junto a los archivos. El auto es una ilustración genérica. La identidad del vehículo proviene de su marca, modelo y patente.
+
+## Cómo verificar el cambio
+
+1. Ingresar con cada perfil de prueba. Revisar los enlaces visibles y comparar el menú completo con los accesos móviles. Probar Escape, Tab, Mi cuenta y las notificaciones.
+2. Buscar por patente y por número de orden. Filtrar hasta dejar el listado vacío y borrar el filtro. Verificar la misma orden desde el inicio y el listado.
+3. Probar una cuenta sin permiso de detalle y dos clientes distintos. Comprobar titularidad, alcance de las órdenes y rechazo de destinos no autorizados.
+4. Cambiar de día en la semana, incluido un cambio de mes. Comprobar los cupos, el estado de los turnos y los accesos a recepción.
+5. Repetir en escritorio y celular con los tamaños de la matriz de aceptación. El renderizado aislado no cubre el recorrido autenticado con SQL.
+
+## Registro de fases anteriores
 
 ## Aplicación gradual
 

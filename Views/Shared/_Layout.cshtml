@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/MecaniCar360.styles.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/taller.css" asp-append-version="true" />
 </head>
 <body class="mc-app @(User.Identity?.IsAuthenticated == true ? "mc-has-navigation" : "")">
     <a href="#contenido-principal" class="visually-hidden-focusable">Saltar al contenido principal</a>
@@ -33,6 +34,13 @@
                 }
                 </div>
                 <a class="navbar-brand" asp-controller="Account" asp-action="Inicio" aria-label="MecaniCar360 — Ir a mi inicio" title="Ir a mi inicio">MecaniCar360</a>
+                @if (User.Identity?.IsAuthenticated == true)
+                {
+                    <button type="button" id="mc-search" aria-haspopup="dialog" aria-label="Buscar en el menú y en esta página" hidden>
+                        <svg aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#search"></use></svg>
+                        Buscar <kbd>Ctrl K</kbd>
+                    </button>
+                }
                 <div class="mc-header-actions">
 
 <ul class="navbar-nav">
@@ -40,7 +48,7 @@
                         {
                             MecaniCar360.Models.DTOs.ServiceResult<MecaniCar360.Services.ContadorNotificaciones>? contador = null;
                             try { contador = await Notificaciones.ContarNoLeidasAsync(notificacionActor); } catch (Exception) { /* El inicio informa el fallo sin bloquear navegación. */ }
-                            <li class="nav-item"><a class="nav-link" asp-controller="Notificacion" asp-action="Index">🔔 Mis notificaciones @if (contador?.Exitoso == true && contador.Data!.Cantidad > 0) { <span class="badge bg-primary">@contador.Data!.Cantidad</span> }</a></li>
+                            <li class="nav-item"><a class="nav-link" asp-controller="Notificacion" asp-action="Index"><svg aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#bell"></use></svg><span class="visually-hidden">Mis notificaciones</span> @if (contador?.Exitoso == true && contador.Data!.Cantidad > 0) { <span class="badge bg-primary">@contador.Data!.Cantidad</span> }</a></li>
                         }
 </ul>
 
@@ -49,11 +57,14 @@
                     <ul class="navbar-nav mc-account-nav">
                         <li class="nav-item">
                             <span class="navbar-text text-white me-3">
-                                👤 @cuentaVisible.Nombre
+                                @cuentaVisible.Nombre
                             </span>
                         </li>
                         <li class="nav-item dropdown">
-                            <button class="btn btn-outline-light dropdown-toggle" type="button" id="miCuentaMenu" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="miCuentaOpciones">Mi cuenta</button>
+                            <button class="btn btn-outline-light dropdown-toggle" type="button" id="miCuentaMenu" data-bs-toggle="dropdown" aria-expanded="false" aria-controls="miCuentaOpciones">
+                                <span class="mc-account-avatar" aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(cuentaVisible.Nombre)</span>
+                                <span class="mc-account-label">Mi cuenta</span>
+                            </button>
                             <ul class="dropdown-menu dropdown-menu-end mc-account-menu" id="miCuentaOpciones" aria-labelledby="miCuentaMenu">
                                 @if (cuentaVisible.EsClienteHabilitado && cuentaActor > 0 && await Permisos.TieneAlgunoAsync(cuentaActor, "CLIENTE_VEHICULO_VER", "CLIENTE_TURNO_VER", "CLIENTE_ORDEN_VER", "CLIENTE_PRESUPUESTO_VER", "CLIENTE_FACTURA_VER", "GARANTIA_VER_PROPIA")) {
                                     <li><h2 class="dropdown-header">Configuración</h2></li>
@@ -141,7 +152,11 @@
 @if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var ordenActor) && await Permisos.TienePermisoAsync(ordenActor, "ORDEN_VER"))
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="OrdenTrabajo" asp-action="Index">Ordenes</a>
+                                <a class="nav-link" asp-controller="OrdenTrabajo" asp-action="Index">Órdenes</a>
+                                @if (await PresentacionCuenta.EsTecnicoAsync(ordenActor))
+                                {
+                                    <a class="nav-link" asp-controller="OrdenTrabajo" asp-action="Pendientes">Pendientes libres</a>
+                                }
                             </li>
                         }
 @if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var stockActor) && await Permisos.TienePermisoAsync(stockActor, "STOCK_VER"))
@@ -203,6 +218,15 @@
             </details>
         </nav>
     </aside>
+    <nav id="mc-mobile" aria-label="Accesos frecuentes" hidden></nav>
+    <dialog id="mc-finder" aria-labelledby="mc-search-label">
+        <form method="dialog">
+            <label id="mc-search-label" for="mc-term">Buscar en el menú y en esta página</label>
+            <button type="submit" class="btn-close" aria-label="Cerrar búsqueda"></button>
+        </form>
+        <input class="form-control" type="search" id="mc-term" autocomplete="off" placeholder="Sección, vehículo o patente" />
+        <div id="mc-results"></div>
+    </dialog>
     }
 
     <div class="container mc-content">
@@ -222,6 +246,7 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 
     <script src="~/js/navigation.js" asp-append-version="true"></script>
+    <script src="~/js/accesos.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
     <script src="~/js/forms.js" asp-append-version="true"></script>
