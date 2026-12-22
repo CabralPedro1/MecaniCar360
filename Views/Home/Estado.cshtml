@@ -1,0 +1,21 @@
+@using MecaniCar360.Models.ViewModels
+@model ErrorViewModel
+@{
+    var codigo = ViewData["Codigo"] as int? ?? 404;
+    var (titulo, detalle) = codigo switch
+    {
+        404 => ("Página no encontrada", "La dirección no existe o ya no está disponible."),
+        405 => ("Acción no permitida", "Esa operación no está permitida desde esta dirección."),
+        _ => ("No pudimos mostrar la página", "La solicitud no pudo completarse.")
+    };
+    ViewData["Title"] = titulo;
+}
+
+<div class="mc-components">
+<header class="mc-page-header"><div><h1>@titulo</h1><p>@detalle</p></div></header>
+<p><a class="btn btn-primary" asp-controller="Account" asp-action="Inicio">Volver al inicio</a></p>
+@if (Model.ShowRequestId)
+{
+    <p class="text-muted small">Código de referencia: <code>@Model.RequestId</code></p>
+}
+</div>

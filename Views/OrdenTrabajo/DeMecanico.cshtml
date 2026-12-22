@@ -3,7 +3,7 @@
 @using MecaniCar360.Models.ViewModels
 @inject MecaniCar360.Services.PermisoService Permisos
 @{
-    ViewData["Title"] = "Órdenes activas del mecánico";
+    ViewData["Title"] = "Mis órdenes";
     int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
     var lista = new ListaOrdenesViewModel(Model,
         VerDetalle: await Permisos.TienePermisoAsync(actor, "ORDEN_VER_DETALLE"),
@@ -12,7 +12,7 @@
 <div class="mc-components">
     <header class="mc-page-header">
         <div>
-            <h1>Órdenes activas del mecánico</h1>
+            <h1>Mis órdenes</h1>
             <p>Buscá por vehículo, patente o número de orden.</p>
         </div>
         @if (lista.Asignar)

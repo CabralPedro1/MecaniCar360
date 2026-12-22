@@ -24,5 +24,13 @@ namespace MecaniCar360.Controllers
         {
             return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
+
+        // Respuestas sin contenido (404, 405, etc.): se muestra una página integrada y se conserva el código HTTP original.
+        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
+        public IActionResult Estado(int codigo = 404)
+        {
+            ViewData["Codigo"] = codigo;
+            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+        }
     }
 }

@@ -42,7 +42,14 @@ namespace MecaniCar360
             // MVC
             // =====================================
 
-            builder.Services.AddControllersWithViews(options => options.ModelBinderProviders.Insert(0, new DecimalFormularioBinderProvider()));
+            builder.Services.AddControllersWithViews(options =>
+            {
+                options.ModelBinderProviders.Insert(0, new DecimalFormularioBinderProvider());
+                // Mensajes de validación y etiquetas en español (sólo texto; las reglas no cambian).
+                var validacionEspanol = new MecaniCar360.Helpers.ValidacionEspanolProvider();
+                options.ModelMetadataDetailsProviders.Add(validacionEspanol);
+                MecaniCar360.Helpers.ValidacionEspanolProvider.ConfigurarEnlace(options.ModelBindingMessageProvider);
+            });
 
             builder.Services.AddRateLimiter(options =>
             {
@@ -385,6 +392,9 @@ builder.Services.AddScoped<AltaPersonalService>();
 
                 app.UseHsts();
             }
+
+            // Páginas integradas para respuestas vacías (p. ej. 404); el código HTTP original se conserva.
+            app.UseStatusCodePagesWithReExecute("/Home/Estado", "?codigo={0}");
 
 
             // =====================================

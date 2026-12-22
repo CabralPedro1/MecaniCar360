@@ -1,0 +1,86 @@
+@model bool
+@* Menú lateral agrupado por área de trabajo. Cada enlace se muestra únicamente si el usuario tiene la patente efectiva
+   correspondiente (PermisosVista); la autorización real sigue en los controladores ([Permiso]). *@
+@inject MecaniCar360.Services.PermisosVista Permisos
+@inject MecaniCar360.Services.PresentacionCuentaService PresentacionCuenta
+@using System.Security.Claims
+@{
+    int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
+    var esCliente = Model;
+    async Task<bool> Tiene(string patente) => actor > 0 && await Permisos.TienePermisoAsync(actor, patente);
+    var enlaces = new List<(string Grupo, string Texto, string Controlador, string Accion)>();
+    async Task Agregar(string grupo, string texto, string controlador, string accion, string patente)
+    {
+        if (await Tiene(patente)) enlaces.Add((grupo, texto, controlador, accion));
+    }
+    var verOrdenes = await Tiene("ORDEN_VER");
+    var tecnico = verOrdenes && await PresentacionCuenta.EsTecnicoAsync(actor);
+    var administrador = actor > 0 && await Permisos.EsAdministradorAsync(actor);
+    var portal = esCliente && actor > 0 && await Permisos.TieneAlgunoAsync(actor, "CLIENTE_VEHICULO_VER", "CLIENTE_TURNO_VER", "CLIENTE_ORDEN_VER", "CLIENTE_PRESUPUESTO_VER", "CLIENTE_FACTURA_VER", "GARANTIA_VER_PROPIA");
+
+    await Agregar("Inicio", "Dashboard", "Dashboard", "Index", "DASHBOARD_VER");
+    if (portal) enlaces.Add(("Inicio", "Inicio", "PortalCliente", "Index"));
+
+    await Agregar("Atención", "Mostrador", "Inicio", "Caja", "TURNO_VER");
+    await Agregar("Atención", "Turnos", "Turno", "Agenda", "TURNO_VER");
+    await Agregar("Atención", "En taller", "IngresoVehiculo", "EnTaller", "INGRESO_VER");
+    await Agregar("Atención", "Clientes", "Persona", "Clientes", "PERSONA_VER");
+    await Agregar("Atención", "Vehículos", "Vehiculo", "Index", "VEHICULO_VER");
+    await Agregar("Atención", "Marcas y modelos", "Marca", "Index", "VEHICULO_VER");
+
+    await Agregar("Taller", "Mi trabajo", "Inicio", "Mecanico", "ORDEN_MODIFICAR");
+    if (tecnico) enlaces.Add(("Taller", "Mis órdenes", "OrdenTrabajo", "DeMecanico"));
+    if (tecnico) enlaces.Add(("Taller", "Pendientes libres", "OrdenTrabajo", "Pendientes"));
+    if (verOrdenes) enlaces.Add(("Taller", "Órdenes de trabajo", "OrdenTrabajo", "Index"));
+
+    await Agregar("Inventario", "Resumen", "Inicio", "Stock", "STOCK_VER");
+    await Agregar("Inventario", "Repuestos", "Stock", "Index", "STOCK_VER");
+    if (await Tiene("STOCK_MOVIMIENTO_VER") && await Tiene("PROVEEDOR_VER")) enlaces.Add(("Inventario", "Movimientos", "Stock", "Movimientos"));
+    await Agregar("Inventario", "Proveedores", "Proveedor", "Index", "PROVEEDOR_VER");
+    await Agregar("Inventario", "Categorías", "Categoria", "Index", "CATEGORIA_VER");
+    await Agregar("Inventario", "Órdenes de compra", "OrdenCompra", "Index", "COMPRA_VER");
+
+    if (await Tiene("FACTURA_VER")) enlaces.Add(("Facturación", "Facturas", "Factura", "Index"));
+    await Agregar("Facturación", "Garantías", "Garantia", "Index", "GARANTIA_VER");
+
+    if (administrador && await Tiene("PERSONA_VER") && await Tiene("USUARIO_VER"))
+    {
+        enlaces.Add(("Administración", "Personas y cuentas", "Usuario", "Administracion"));
+        enlaces.Add(("Administración", "Cupos de recepción", "ConfiguracionAgenda", "Index"));
+    }
+    await Agregar("Administración", "Datos del negocio", "ConfiguracionNegocio", "Index", "NEGOCIO_CONFIGURAR");
+
+    await Agregar("Control", "Auditoría", "Auditoria", "Index", "AUDITORIA_VER");
+    await Agregar("Control", "Reportes", "Reportes", "Index", "REPORTES_VER");
+
+    if (esCliente)
+    {
+        await Agregar("Mi portal", "Mis vehículos", "PortalCliente", "MisVehiculos", "CLIENTE_VEHICULO_VER");
+        await Agregar("Mi portal", "Registrar mi vehículo", "PortalCliente", "NuevoVehiculo", "CLIENTE_VEHICULO_CREAR");
+        await Agregar("Mi portal", "Mis turnos", "PortalCliente", "MisTurnos", "CLIENTE_TURNO_VER");
+        await Agregar("Mi portal", "Mis órdenes", "PortalCliente", "MisOrdenes", "CLIENTE_ORDEN_VER");
+        await Agregar("Mi portal", "Mis presupuestos", "PortalCliente", "MisPresupuestos", "CLIENTE_PRESUPUESTO_VER");
+        await Agregar("Mi portal", "Mis garantías", "Garantia", "MisGarantias", "GARANTIA_VER_PROPIA");
+        if (!await Tiene("FACTURA_VER")) await Agregar("Mi portal", "Mis facturas", "Factura", "MisFacturas", "CLIENTE_FACTURA_VER");
+    }
+}
+@foreach (var grupo in enlaces.GroupBy(e => e.Grupo))
+{
+    <details class="mc-nav-group">
+        <summary>@grupo.Key</summary>
+        <ul class="nav flex-column">
+            @foreach (var enlace in grupo)
+            {
+                <li class="nav-item">
+                    <a class="nav-link" asp-controller="@enlace.Controlador" asp-action="@enlace.Accion">
+                        @enlace.Texto
+                        @if (enlace.Accion == "Pendientes" && ViewData["CantidadPendientes"] is int cantidad)
+                        {
+                            <span class="mc-count">@cantidad</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    </details>
+}

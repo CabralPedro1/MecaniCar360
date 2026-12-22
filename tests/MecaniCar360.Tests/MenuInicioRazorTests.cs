@@ -32,6 +32,7 @@ public class MenuInicioRazorTests
             _ => Array.Empty<string>() };
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = typeof(RegistroClienteController).Assembly.GetName().Name });
         builder.Services.AddControllersWithViews().AddApplicationPart(typeof(RegistroClienteController).Assembly);
+        builder.Services.AddSingleton<PresentacionCuentaService>(new TecnicoFalso(perfil == "MECANICO"));
         builder.Services.AddSingleton(new PermisosVista(_ => Task.FromResult(new PermisosVisuales(perfil == "ADMIN", patentes)), new HttpContextAccessor()));
         await using var app = builder.Build(); // No iniciar Program, host, worker ni SQL.
         using var scope = app.Services.CreateScope();
@@ -42,7 +43,7 @@ public class MenuInicioRazorTests
         var route = new RouteData(); route.Values["controller"] = "Inicio"; route.Values["action"] = "Index";
         route.Routers.Add(new TestRouter());
         var action = new ActionContext(http, route, new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor());
-        var path = "/Views/Shared/_AccesosInicio.cshtml";
+        var path = "/Views/Shared/_Navegacion.cshtml";
         var view = scope.ServiceProvider.GetRequiredService<ICompositeViewEngine>().GetView(null, path, false);
         Assert.True(view.Success, string.Join(",", view.SearchedLocations ?? Array.Empty<string>()));
         object model = habilitado;
@@ -52,9 +53,10 @@ public class MenuInicioRazorTests
         // Renderizar el cuerpo real sin _ViewStart: el layout tiene servicios que consultan SQL.
         await view.View.RenderAsync(new ViewContext(action, view.View, data, temp, writer, new HtmlHelperOptions()));
         var html = writer.ToString();
-        Assert.Contains("Mi inicio", html);
         Assert.Equal(perfil is "CAJA" or "ADMIN", html.Contains("/Turno/Agenda"));
         Assert.Equal(perfil is "STOCK" or "ADMIN", html.Contains("/Stock/Movimientos"));
+        Assert.DoesNotContain("Personal", html);
+        Assert.DoesNotContain("/Notificacion/Index", html);
         Assert.Equal(perfil == "CLIENTE" && habilitado, html.Contains("/PortalCliente/MisVehiculos"));
         Assert.DoesNotContain("<button", html);
     }
@@ -64,6 +66,11 @@ public class MenuInicioRazorTests
         public Task RouteAsync(RouteContext context) => Task.CompletedTask;
         public VirtualPathData GetVirtualPath(VirtualPathContext context) =>
             new(this, $"/{context.Values["controller"]}/{context.Values["action"]}");
+    }
+    // Sustituye sólo la consulta SQL del rol técnico; el resto del menú es el real.
+    private sealed class TecnicoFalso(bool tecnico) : PresentacionCuentaService(null!, null!, null!)
+    {
+        public override Task<bool> EsTecnicoAsync(int actor) => Task.FromResult(tecnico);
     }
     private sealed class MemoryTempData : ITempDataProvider
     {

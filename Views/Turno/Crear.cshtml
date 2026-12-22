@@ -4,7 +4,7 @@
 @inject MecaniCar360.Services.PermisoService Permisos
 @{ ViewData["Title"] = "Crear turno"; }
 <div class="mc-components">
-<header class="mc-page-header"><h2>Crear turno</h2></header>
+<header class="mc-page-header"><h1>Crear turno</h1></header>
 @{ int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
    var inmediata = await Permisos.TienePermisoAsync(actor, "INGRESO_REGISTRAR"); }
 <p>La reserva se confirma automáticamente. Este horario corresponde a la recepción del vehículo, no al inicio de la reparación.</p>
@@ -19,7 +19,7 @@
 <span asp-validation-for="VehiculoId" class="text-danger"></span><p id="aviso-vehiculos" role="status" class="text-danger"></p></div>
 <div class="mb-3"><label class="form-label" asp-for="Tipo">Tipo</label><select asp-for="Tipo" asp-items="Html.GetEnumSelectList<TipoTurno>()" class="form-select"></select><span asp-validation-for="Tipo" class="text-danger"></span></div>
 @if (inmediata) {
-<div class="form-check mb-3"><input asp-for="AtencionInmediata" class="form-check-input" /><label class="form-label" asp-for="AtencionInmediata">Atencion inmediata (hora del servidor)</label></div>
+<div class="form-check mb-3"><input asp-for="AtencionInmediata" class="form-check-input" /><label class="form-label" asp-for="AtencionInmediata">Atención inmediata (hora del servidor)</label></div>
 }
 <div class="mb-3"><label class="form-label" for="fecha-turno">Fecha</label><input id="fecha-turno" type="date" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" class="form-control" required /></div>
 <div class="mb-3"><label class="form-label" for="horario-turno">Horario</label>

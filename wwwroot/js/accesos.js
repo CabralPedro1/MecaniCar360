@@ -2,6 +2,12 @@
     const sidebar = document.getElementById('navigationSidebar');
     if (!sidebar) return;
 
+    // Los selectores de fecha de las consultas (GET) se aplican al elegir la fecha; sin JavaScript queda el botón.
+    document.addEventListener('change', event => {
+        const form = event.target.closest?.('form[data-mc-auto-submit]');
+        if (form && event.target.matches('input[type="date"]') && event.target.checkValidity()) form.requestSubmit();
+    });
+
     // Los destinos y los permisos proceden del HTML emitido por Razor.
     const links = [...sidebar.querySelectorAll('a.nav-link')];
     const toggle = document.getElementById('navigationToggle');
@@ -9,10 +15,7 @@
     const adapt = () => {
         if (!desktop.matches) return;
         bootstrap.Offcanvas.getInstance(sidebar)?.hide();
-        const technician = sidebar.querySelector('[data-tecnico="true"]');
-        sidebar.querySelectorAll('details:not([hidden])').forEach(group => {
-            if (!technician || group.querySelector('.active') || group.matches('.mc-workshop, .mc-personal')) group.open = true;
-        });
+        sidebar.querySelectorAll('details:not([hidden])').forEach(group => { group.open = true; });
     };
     desktop.addEventListener('change', adapt);
     sidebar.addEventListener('hidden.bs.offcanvas', () => {
@@ -45,36 +48,29 @@
         link.prepend(icon(icons[key] || 'file-text'));
     });
 
-    const account = document.getElementById('mc-account-link');
-    const accountMenu = document.getElementById('miCuentaMenu');
-    if (account && accountMenu) {
-        account.hidden = false;
-        account.prepend(icon('contact'));
-        account.addEventListener('click', event => {
-            if (desktop.matches) {
-                // Bootstrap cerraría el menú al recibir también el clic original en document.
-                event.stopPropagation();
-                return accountMenu.click();
-            }
-            sidebar.addEventListener('hidden.bs.offcanvas', () => accountMenu.click(), { once: true });
-            bootstrap.Offcanvas.getInstance(sidebar)?.hide();
-        });
-    }
-
     const mobile = document.getElementById('mc-mobile');
+    // Primero un inicio (el que corresponda al usuario) y luego los accesos de uso diario.
+    const homes = [
+        ['Dashboard', 'Inicio'], ['PortalCliente', 'Inicio'], ['Inicio/Mecanico', 'Mi trabajo'],
+        ['Inicio/Caja', 'Mostrador'], ['Inicio/Stock', 'Resumen']
+    ];
     const shortcuts = [
-        ['Account/Inicio', 'Inicio'], ['PortalCliente/MisTurnos', 'Turnos'],
-        ['PortalCliente/MisOrdenes', 'Órdenes'], ['Turno/Agenda', 'Agenda'],
-        ['OrdenTrabajo/DeMecanico', 'Órdenes'], ['OrdenTrabajo', 'Órdenes'], ['OrdenTrabajo/Pendientes', 'Libres'],
+        ['PortalCliente/MisTurnos', 'Turnos'], ['PortalCliente/MisOrdenes', 'Órdenes'], ['Turno/Agenda', 'Turnos'],
+        ['OrdenTrabajo/DeMecanico', 'Mis órdenes'], ['OrdenTrabajo', 'Órdenes'], ['OrdenTrabajo/Pendientes', 'Libres'],
         ['Stock', 'Repuestos'], ['Proveedor', 'Proveedores'], ['Factura', 'Facturas']
     ];
-    for (const [path, label] of shortcuts) {
-        const link = links.find(a => new URL(a.href).pathname.replace(/\/Index$/i, '').endsWith('/' + path));
-        if (!link || [...mobile.children].some(item => item.textContent === label)) continue;
+    const find = path => links.find(a => new URL(a.href).pathname.replace(/\/Index$/i, '').endsWith('/' + path));
+    const add = (link, label) => {
+        if (!link || [...mobile.children].some(item => item.textContent === label)) return false;
         const copy = link.cloneNode(false);
         copy.append(link.querySelector('svg').cloneNode(true), label);
         mobile.append(copy);
+        return true;
+    };
+    for (const [path, label] of homes) if (add(find(path), label)) break;
+    for (const [path, label] of shortcuts) {
         if (mobile.children.length === 3) break;
+        add(find(path), label);
     }
     const menu = document.createElement('button');
     menu.type = 'button';

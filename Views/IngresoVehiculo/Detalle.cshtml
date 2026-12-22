@@ -6,7 +6,7 @@
     int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId);
 }
 <div class="mc-components">
-<header class="mc-page-header"><h2>Ingreso #@Model.Id</h2></header>
+<header class="mc-page-header"><h1>Ingreso #@Model.Id</h1></header>
 @if (TempData["Ok"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
 @if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
 <div class="card mb-3"><div class="card-body"><dl class="mc-facts">

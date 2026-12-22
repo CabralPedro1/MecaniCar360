@@ -4,19 +4,25 @@
     ViewData["Title"] = "Dashboard administrativo";
     var es = CultureInfo.GetCultureInfo("es-AR");
     var maximo = Math.Max(1, Model.Meses.Max(m => m.Cantidad));
+    // Cada indicador enlaza a su listado sólo si el usuario tiene esa capacidad (el servidor sigue autorizando el destino).
+    string? Destino(string nombre, string controlador, string accion) =>
+        Model.Accesos.Any(a => a.Nombre == nombre) ? Url.Action(accion, controlador) : null;
+    var turnos = Destino("Turnos", "Turno", "Agenda");
+    var ordenes = Destino("Órdenes", "OrdenTrabajo", "Index");
+    var facturas = Destino("Facturación", "Factura", "Index");
     var tarjetas = new[] {
-        ("Turnos de hoy", Model.TurnosHoy.ToString()), ("Vehículos en taller", Model.EnTaller.ToString()),
-        ("Órdenes activas", Model.OrdenesActivas.ToString()), ("Esperando aprobación", Model.EsperandoAprobacion.ToString()),
-        ("En reparación", Model.EnReparacion.ToString()), ("Finalizadas pendientes de entrega", Model.PendientesEntrega.ToString()),
-        ("Facturado este mes", Model.FacturadoMes.ToString("C2", es)), ("Saldo pendiente de cobro", Model.SaldoPendiente.ToString("C2", es))
+        ("Turnos de hoy", Model.TurnosHoy.ToString(), turnos), ("Vehículos en taller", Model.EnTaller.ToString(), ordenes),
+        ("Órdenes activas", Model.OrdenesActivas.ToString(), ordenes), ("Esperando aprobación", Model.EsperandoAprobacion.ToString(), ordenes),
+        ("En reparación", Model.EnReparacion.ToString(), ordenes), ("Finalizadas pendientes de entrega", Model.PendientesEntrega.ToString(), ordenes),
+        ("Facturado este mes", Model.FacturadoMes.ToString("C2", es), facturas), ("Saldo pendiente de cobro", Model.SaldoPendiente.ToString("C2", es), facturas)
     };
 }
 <div class="mc-components">
-<header class="mc-page-header"><h1 class="mb-4">Dashboard MecaniCar360</h1></header>
+<header class="mc-page-header"><div><h1>Dashboard</h1><p>Resumen operativo del taller.</p></div></header>
 <div class="row g-3 mb-4">
 @foreach (var tarjeta in tarjetas) {
     <div class="col-12 col-sm-6 col-xl-3"><div class="card h-100"><div class="card-body">
-        <h2 class="h6 text-muted">@tarjeta.Item1</h2><p class="h3 mb-0">@tarjeta.Item2</p>
+        <h2 class="h6 text-muted">@if (tarjeta.Item3 != null) { <a class="stretched-link text-reset text-decoration-none" href="@tarjeta.Item3">@tarjeta.Item1</a> } else { @tarjeta.Item1 }</h2><p class="h3 mb-0">@tarjeta.Item2</p>
     </div></div></div>
 }
 </div>
@@ -45,8 +51,5 @@
 <thead class="mc-table-heading"><tr>@foreach (var m in Model.Meses) { <th scope="col">@m.Mes.ToString("MMMM yyyy", es)</th> }</tr></thead>
 <tbody><tr>@foreach (var m in Model.Meses) { <td>@m.Cantidad</td> }</tr></tbody>
 </table></div>
-</div></section>
-<section><h2 class="h4">Accesos rápidos</h2><div class="mc-actions">
-@foreach (var a in Model.Accesos) { <a class="btn btn-outline-primary" asp-controller="@a.Controller" asp-action="@a.Action">@a.Nombre</a> }
 </div></section>
 </div>

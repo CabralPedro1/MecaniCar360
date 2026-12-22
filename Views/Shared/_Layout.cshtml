@@ -1,15 +1,11 @@
 @inject MecaniCar360.Services.PresentacionCuentaService PresentacionCuenta
 @{ int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var cuentaActor); var cuentaVisible = await PresentacionCuenta.ObtenerAsync(cuentaActor); }
-@inject MecaniCar360.Services.PermisoService PermisosEfectivos
 @inject MecaniCar360.Services.PermisosVista Permisos
 @inject MecaniCar360.Services.NotificacionService Notificaciones
-@{ int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioFacturacionId); }
 @{
     var iniciales = string.Concat(cuentaVisible.Nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .Take(2).Select(p => System.Globalization.StringInfo.GetNextTextElement(p))).ToUpperInvariant();
     var buscarStock = ViewContext.RouteData.Values["controller"]?.ToString() == "Stock";
-    var verOrdenes = User.Identity?.IsAuthenticated == true && cuentaActor > 0 && await Permisos.TienePermisoAsync(cuentaActor, "ORDEN_VER");
-    var tecnico = verOrdenes && await PresentacionCuenta.EsTecnicoAsync(cuentaActor);
 }
 <!DOCTYPE html>
 <html lang="es">
@@ -116,128 +112,8 @@
             <h2 class="h5 mb-0" id="navigationTitle">Navegación</h2>
             <button type="button" class="btn-close btn-close-white mc-sidebar-close" data-bs-dismiss="offcanvas" aria-label="Cerrar navegación"></button>
         </div>
-        <nav class="offcanvas-body" aria-label="Navegación principal" data-tecnico="@(tecnico ? "true" : "false")">
-            <details class="mc-nav-group mc-workshop" open>
-                <summary>Taller</summary>
-                <ul class="nav flex-column">
-                    @if (usuarioFacturacionId > 0 && await Permisos.TienePermisoAsync(usuarioFacturacionId, "ORDEN_MODIFICAR")) { <li class="nav-item"><a class="nav-link" asp-controller="Inicio" asp-action="Mecanico">Mi trabajo</a></li> }
-                    @if (tecnico)
-                    {
-                        <li><a class="nav-link" asp-controller="OrdenTrabajo" asp-action="DeMecanico">Mis órdenes</a></li>
-                        <li>
-                            <a class="nav-link" asp-controller="OrdenTrabajo" asp-action="Pendientes">
-                                Pendientes libres
-                                @if (ViewData["CantidadPendientes"] is int cantidad)
-                                {
-                                    <span class="mc-count">@cantidad</span>
-                                }
-                            </a>
-                        </li>
-                    }
-                    @if (cuentaActor > 0 && await Permisos.TienePermisoAsync(cuentaActor, "STOCK_VER"))
-                    {
-                        <li><a class="nav-link" asp-controller="Stock" asp-action="Index">Repuestos</a></li>
-                    }
-                </ul>
-            </details>
-            <details class="mc-nav-group">
-                <summary>Inicio</summary>
-                <ul class="nav flex-column">
-@if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var dashboardActor) && await Permisos.TienePermisoAsync(dashboardActor, "DASHBOARD_VER")) { <li class="nav-item"><a class="nav-link" asp-controller="Dashboard" asp-action="Index">Dashboard</a></li> }
-@if (cuentaVisible.EsClienteHabilitado && int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioPortalId) &&
-                            await Permisos.TieneAlgunoAsync(usuarioPortalId, "CLIENTE_VEHICULO_VER", "CLIENTE_TURNO_VER", "CLIENTE_ORDEN_VER", "CLIENTE_PRESUPUESTO_VER", "CLIENTE_FACTURA_VER", "GARANTIA_VER_PROPIA"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="PortalCliente" asp-action="Index">Portal cliente</a>
-                            </li>
-                        }
-@if (usuarioFacturacionId > 0 && await Permisos.TienePermisoAsync(usuarioFacturacionId, "TURNO_VER")) { <li class="nav-item"><a class="nav-link" asp-controller="Inicio" asp-action="Caja">Mostrador</a></li> }
-
-@if (usuarioFacturacionId > 0 && await Permisos.TienePermisoAsync(usuarioFacturacionId, "STOCK_VER")) { <li class="nav-item"><a class="nav-link" asp-controller="Inicio" asp-action="Stock">Inventario</a></li> }
-                </ul>
-            </details>
-            <details class="mc-nav-group">
-                <summary>Operaciones</summary>
-                <ul class="nav flex-column">
-                    @if (verOrdenes)
-                    {
-                        <li><a class="nav-link" asp-controller="OrdenTrabajo" asp-action="Index">Órdenes de trabajo</a></li>
-                    }
-                    <partial name="_AccesosInicio" model="cuentaVisible.EsClienteHabilitado" />
-@if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var turnoActor) && await Permisos.TienePermisoAsync(turnoActor, "TURNO_VER"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Turno" asp-action="Index">Turnos</a>
-                            </li>
-                        }
-@if (usuarioFacturacionId > 0 &&
-                            await Permisos.TienePermisoAsync(usuarioFacturacionId, "PERSONA_VER"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Persona" asp-action="Clientes">Clientes</a>
-                            </li>
-                        }
-                </ul>
-            </details>
-            <details class="mc-nav-group">
-                <summary>Administración</summary>
-                <ul class="nav flex-column">
-@if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioCatalogoId) &&
-                            await Permisos.TienePermisoAsync(usuarioCatalogoId, "VEHICULO_VER"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Marca" asp-action="Index">Marcas y modelos</a>
-                            </li>
-                        }
-@if (usuarioFacturacionId > 0 &&
-                            await PermisosEfectivos.EsAdministradorAsync(usuarioFacturacionId) &&
-                            await Permisos.TienePermisoAsync(usuarioFacturacionId, "PERSONA_VER") &&
-                            await Permisos.TienePermisoAsync(usuarioFacturacionId, "USUARIO_VER"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Usuario" asp-action="Administracion">Personas y cuentas</a>
-                                <a class="nav-link" asp-controller="ConfiguracionAgenda" asp-action="Index">Cupos de recepción</a>
-                            </li>
-
-                        }
-                </ul>
-            </details>
-            <details class="mc-nav-group">
-                <summary>Gestión</summary>
-                <ul class="nav flex-column">
-@if (usuarioFacturacionId > 0 && await Permisos.TienePermisoAsync(usuarioFacturacionId, "FACTURA_VER"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Factura" asp-action="Index">Facturas</a>
-                            </li>
-                        }
-                        else if (cuentaVisible.EsClienteHabilitado && usuarioFacturacionId > 0 && await Permisos.TienePermisoAsync(usuarioFacturacionId, "CLIENTE_FACTURA_VER"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Factura" asp-action="MisFacturas">Mis facturas</a>
-                            </li>
-                        }
-@if (usuarioFacturacionId > 0 &&
-                            await Permisos.TienePermisoAsync(usuarioFacturacionId, "GARANTIA_VER"))
-                        {
-                            <li class="nav-item">
-                                <a class="nav-link" asp-controller="Garantia" asp-action="Index">Garantías</a>
-                            </li>
-                        }
-@if (usuarioFacturacionId > 0 && await Permisos.TienePermisoAsync(usuarioFacturacionId, "AUDITORIA_VER")) { <li class="nav-item"><a class="nav-link" asp-controller="Auditoria" asp-action="Index">Auditoría</a></li> }
-@if (usuarioFacturacionId > 0 && await Permisos.TienePermisoAsync(usuarioFacturacionId, "REPORTES_VER")) { <li class="nav-item"><a class="nav-link" asp-controller="Reportes" asp-action="Index">Reportes</a></li> }
-                </ul>
-            </details>
-            <details class="mc-nav-group mc-personal" open>
-                <summary>Personal</summary>
-                <ul class="nav flex-column">
-                    @if (cuentaActor > 0 && await Permisos.TienePermisoAsync(cuentaActor, "NOTIFICACION_VER"))
-                    {
-                        <li><a class="nav-link" asp-controller="Notificacion" asp-action="Index">Mis notificaciones</a></li>
-                    }
-                    <li><button class="nav-link" type="button" id="mc-account-link" hidden>Mi cuenta</button></li>
-                </ul>
-            </details>
+        <nav class="offcanvas-body" aria-label="Navegación principal">
+            <partial name="_Navegacion" model="cuentaVisible.EsClienteHabilitado" />
         </nav>
     </aside>
     <nav id="mc-mobile" aria-label="Accesos frecuentes" hidden></nav>
@@ -269,6 +145,7 @@
 
     <script src="~/js/navigation.js" asp-append-version="true"></script>
     <script src="~/js/accesos.js" asp-append-version="true"></script>
+    <script src="~/js/tablas.js" asp-append-version="true"></script>
 
     @await RenderSectionAsync("Scripts", required: false)
     <script src="~/js/forms.js" asp-append-version="true"></script>

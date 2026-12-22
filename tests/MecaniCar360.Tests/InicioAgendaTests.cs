@@ -7,7 +7,8 @@ namespace MecaniCar360.Tests;
 public class InicioAgendaTests
 {
     [Theory]
-    [InlineData(true, "TURNO_VER,DASHBOARD_VER", "Admin", "Inicio")]
+    [InlineData(true, "TURNO_VER,DASHBOARD_VER", "Index", "Dashboard")]
+    [InlineData(true, "TURNO_VER", "Admin", "Inicio")]
     [InlineData(false, "TURNO_VER", "Agenda", "Turno")]
     [InlineData(false, "ORDEN_MODIFICAR", "Mecanico", "Inicio")]
     [InlineData(false, "STOCK_VER", "Stock", "Inicio")]
@@ -41,9 +42,9 @@ public class InicioAgendaTests
     [Fact]
     public void DashboardConservaPermisoYNavegacion_PrimerIngresoConservaProteccion()
     {
-        var layout = CalificacionEntregaTests.Fuente("Views/Shared/_Layout.cshtml");
-        Assert.Contains("DASHBOARD_VER", layout);
-        Assert.Contains("asp-controller=" + '\"' + "Dashboard" + '\"', layout);
+        var menu = CalificacionEntregaTests.Fuente("Views/Shared/_Navegacion.cshtml");
+        Assert.Contains("DASHBOARD_VER", menu);
+        Assert.Contains("\"Dashboard\", \"Index\"", menu);
         Assert.Contains("DASHBOARD_VER", CalificacionEntregaTests.Fuente("Controllers/DashboardController.cs"));
         var account = CalificacionEntregaTests.Fuente("Controllers/AccountController.cs");
         Assert.Contains("DestinoInicialAsync(resultado.Usuario.Id)", account);

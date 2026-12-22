@@ -53,7 +53,7 @@ try {
  if(!ok)throw Error('Owned host readiness failed');
  // Separate browser before Playwright Test: no trace, video, screenshots or credentials in reports.
  browser=await chromium.launch();
- const destinations={ADMIN:'/Inicio/Admin',CAJA:'/Inicio/Caja',MECANICO:'/Inicio/Mecanico',STOCK:'/Inicio/Stock',CLIENTE_A:'/PortalCliente/Index',CLIENTE_B:'/PortalCliente/Index'};
+ const destinations={ADMIN:'/Dashboard/Index',CAJA:'/Inicio/Caja',MECANICO:'/Inicio/Mecanico',STOCK:'/Inicio/Stock',CLIENTE_A:'/PortalCliente/Index',CLIENTE_B:'/PortalCliente/Index'};
  for(const credential of credentials){
   const context=await browser.newContext({ignoreHTTPSErrors:true});
   let loginError;

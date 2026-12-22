@@ -7,7 +7,7 @@
     var ordenId = ViewData["OrdenTrabajoId"] as int?;
 }
 <div class="mc-components">
-<header class="mc-page-header"><h2>Mecanicos disponibles</h2></header>
+<header class="mc-page-header"><h1>Mecanicos disponibles</h1></header>
 <p>Mecanicos activos. Este listado no representa disponibilidad horaria.</p>
 @if (ordenId.HasValue) { <p>Asignar a la orden #@ordenId</p> }
 else { <p>Seleccione una orden desde el listado para iniciar su asignacion.</p> }
