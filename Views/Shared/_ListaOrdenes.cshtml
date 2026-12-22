@@ -23,8 +23,11 @@
         <details id="ot-@orden.Id" data-group="@(cerrada ? "cerradas" : "activas")">
             <summary class="mc-entry">
                 <partial name="_FichaVehiculo" model="orden" />
-                <span class="mc-status" data-state="@orden.EstadoActual">
-                    <partial name="~/Views/PortalCliente/_EstadoOrden.cshtml" model="orden.EstadoActual" />
+                <span class="mc-order-state">
+                    <span class="mc-status" data-state="@orden.EstadoActual">
+                        <partial name="~/Views/PortalCliente/_EstadoOrden.cshtml" model="orden.EstadoActual" />
+                    </span>
+                    <partial name="_SemaforoOrden" model="orden" />
                 </span>
                 <svg class="mc-chevron" aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#chevron-right"></use></svg>
             </summary>
@@ -37,7 +40,6 @@
                         <span>Cliente · @cliente.Nombre @cliente.Apellido</span>
                         <span>Mecánico · @(orden.Mecanico == null ? "Sin asignar" : $"{orden.Mecanico.Nombre} {orden.Mecanico.Apellido}")</span>
                     }
-                    <partial name="_SemaforoOrden" model="orden" />
                 </div>
                 <div class="mc-actions">
                     @if (Model.VerDetalle)

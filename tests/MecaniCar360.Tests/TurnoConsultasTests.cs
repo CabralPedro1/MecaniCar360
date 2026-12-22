@@ -1,6 +1,7 @@
 using System.Reflection;
 using MecaniCar360.Data;
 using MecaniCar360.Models;
+using MecaniCar360.Models.Enums;
 using MecaniCar360.Services;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -9,6 +10,24 @@ namespace MecaniCar360.Tests;
 
 public class TurnoConsultasTests
 {
+    [Fact]
+    public void PortalSeleccionaTresConfirmadosMasCercanosSinTurnosPasados()
+    {
+        var ahora = new DateTime(2026, 12, 22, 10, 0, 0);
+        Turno Cita(int id, int horas, EstadoTurno estado = EstadoTurno.Confirmado) =>
+            new() { Id = id, FechaInicio = ahora.AddHours(horas), Estado = estado };
+        var propios = new[]
+        {
+            Cita(1, -1), Cita(2, 1, EstadoTurno.Cancelado), Cita(3, 1, EstadoTurno.Finalizado),
+            Cita(4, 1, EstadoTurno.ClienteAusente), Cita(5, 48), Cita(6, 24), Cita(7, 0),
+            Cita(9, 2), Cita(8, 2)
+        }.AsQueryable();
+        var metodo = typeof(TurnoService).GetMethod("ProximosDelPortal", BindingFlags.Static | BindingFlags.NonPublic);
+        Assert.NotNull(metodo);
+        var resultado = Assert.IsAssignableFrom<IQueryable<Turno>>(metodo.Invoke(null, new object[] { propios, ahora }));
+        Assert.Equal(new[] { 7, 8, 9 }, resultado.Select(t => t.Id));
+    }
+
     [Theory]
     [InlineData("todos", QueryTrackingBehavior.TrackAll)]
     [InlineData("detalle", QueryTrackingBehavior.TrackAll)]

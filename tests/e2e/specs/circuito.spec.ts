@@ -33,7 +33,9 @@ test('reserva a entrega, servicio manual y aislamiento de propietario @circuito'
     await Promise.all([page.waitForNavigation(), page.getByRole('button', { name, exact: true }).click()]);
   }
   async function state(page: Page, expected: string) {
-    await expect(page.locator('span.badge.bg-primary').filter({ hasText: new RegExp(`^\\s*${expected}\\s*$`) })).toHaveCount(1);
+    const status = page.locator('.mc-order-detail .mc-page-header [data-state]');
+    await expect(status).toBeVisible();
+    await expect(status).toHaveAttribute('data-state', expected);
   }
   function resourceId(href: string, key = 'id') {
     const url = new URL(href, process.env.MC360_E2E_URL);
@@ -114,7 +116,9 @@ test('reserva a entrega, servicio manual y aislamiento de propietario @circuito'
       await submit(mechanic, 'Iniciar diagnóstico'); await state(mechanic, 'Diagnostico');
       await mechanic.getByLabel('Descripción del diagnóstico').fill(`Diagnostico ${label}`);
       await submit(mechanic, 'Guardar diagnóstico');
-      await expect(mechanic.getByText(`Diagnostico ${label}`, { exact: true })).toBeVisible();
+      const diagnostic = mechanic.locator('[data-diagnostico-actual]');
+      await expect(diagnostic).toBeVisible();
+      await expect(diagnostic).toHaveText(`Diagnostico ${label}`);
       await submit(mechanic, 'Crear presupuesto');
       await expect(mechanic).toHaveURL(/Presupuesto\/Detalle/);
       await mechanic.getByLabel('Descripción', { exact: true }).fill(`Servicio ${label}`);

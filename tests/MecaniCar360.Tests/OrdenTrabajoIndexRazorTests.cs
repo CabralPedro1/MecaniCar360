@@ -29,7 +29,8 @@ public class OrdenTrabajoIndexRazorTests
         var assembly = typeof(OrdenTrabajoController).Assembly;
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = assembly.GetName().Name });
         builder.Services.AddControllersWithViews().AddApplicationPart(assembly);
-        builder.Services.AddSingleton(TimeProvider.System);
+        var reloj = new Reloj();
+        builder.Services.AddSingleton<TimeProvider>(reloj);
         await using var app = builder.Build();
         using var scope = app.Services.CreateScope();
         var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
@@ -44,7 +45,11 @@ public class OrdenTrabajoIndexRazorTests
 
         var ordenes = new List<OrdenTrabajo>();
         if (conOrdenes)
-            ordenes.Add(new OrdenTrabajo { Id = 78, IngresoVehiculo = new() { Turno = new() { Cliente = new() }, Vehiculo = new() } });
+        {
+            var orden = SemaforoOrdenTests.Orden(Models.Enums.EstadoOrden.Diagnostico, reloj.GetLocalNow().Date.AddDays(-4));
+            orden.IngresoVehiculo = new() { Turno = new() { Cliente = new() }, Vehiculo = new() };
+            ordenes.Add(orden);
+        }
         var data = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { Model = ordenes };
         data["VerDetalle"] = detalle;
         if (habilitado.HasValue)
@@ -56,12 +61,24 @@ public class OrdenTrabajoIndexRazorTests
         var html = System.Net.WebUtility.HtmlDecode(writer.ToString());
 
         Assert.Equal(habilitado == true, html.Contains("href=\"/OrdenTrabajo/Pendientes\""));
-        Assert.Equal(conOrdenes, html.Contains("<details id=\"ot-78\""));
+        Assert.Equal(conOrdenes, html.Contains("<details id=\"ot-1\""));
         Assert.Equal(conOrdenes, html.Contains("data-group=\"activas\""));
+        if (conOrdenes)
+        {
+            var resumen = html[html.IndexOf("<summary", StringComparison.Ordinal)..html.IndexOf("</summary>", StringComparison.Ordinal)];
+            Assert.Contains("Rojo · 4 días en este estado", resumen);
+            Assert.Contains("bg-danger", resumen);
+        }
         Assert.Equal(conOrdenes && detalle, html.Contains("href=\"/OrdenTrabajo/Detalle\""));
         Assert.DoesNotContain("TomarOrden", html);
         Assert.DoesNotContain("MecanicosDisponibles", html);
         Assert.Equal(!conOrdenes, html.Contains("No hay órdenes de trabajo para mostrar."));
+    }
+
+    private sealed class Reloj : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
     }
 
     private sealed class Router : IRouter

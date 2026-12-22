@@ -50,8 +50,12 @@
     if (account && accountMenu) {
         account.hidden = false;
         account.prepend(icon('contact'));
-        account.addEventListener('click', () => {
-            if (desktop.matches) return accountMenu.click();
+        account.addEventListener('click', event => {
+            if (desktop.matches) {
+                // Bootstrap cerraría el menú al recibir también el clic original en document.
+                event.stopPropagation();
+                return accountMenu.click();
+            }
             sidebar.addEventListener('hidden.bs.offcanvas', () => accountMenu.click(), { once: true });
             bootstrap.Offcanvas.getInstance(sidebar)?.hide();
         });

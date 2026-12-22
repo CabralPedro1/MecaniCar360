@@ -99,7 +99,7 @@ namespace MecaniCar360.Services
 
 
         public async Task<ServiceResult<List<Turno>>> ObtenerTurnosPropiosAsync(
-            int usuarioId)
+            int usuarioId, DateTime? proximosDesde = null)
         {
             if (!await _permisoService.TienePermisoAsync(
                 usuarioId,
@@ -118,7 +118,7 @@ namespace MecaniCar360.Services
             }
 
             return ServiceResult<List<Turno>>.Ok(
-                await ObtenerTurnosDePersonaInternoAsync(personaId.Value));
+                await ObtenerTurnosDePersonaInternoAsync(personaId.Value, proximosDesde));
         }
 
         public async Task<ServiceResult<Turno>> ObtenerTurnoPropioAsync(
@@ -151,14 +151,18 @@ namespace MecaniCar360.Services
         }
 
         private async Task<List<Turno>> ObtenerTurnosDePersonaInternoAsync(
-            int personaId)
+            int personaId, DateTime? proximosDesde)
         {
             await _agendaService.ActualizarAusenciasAsync();
-            return await ConsultarConVehiculo()
-                .Where(t => t.ClienteId == personaId)
-                .OrderByDescending(t => t.FechaInicio)
-                .ToListAsync();
+            var propios = ConsultarConVehiculo().Where(t => t.ClienteId == personaId);
+            return proximosDesde is DateTime desde
+                ? await ProximosDelPortal(propios, desde).ToListAsync()
+                : await propios.OrderByDescending(t => t.FechaInicio).ToListAsync();
         }
+
+        private static IQueryable<Turno> ProximosDelPortal(IQueryable<Turno> propios, DateTime desde) =>
+            propios.Where(t => t.Estado == EstadoTurno.Confirmado && t.FechaInicio >= desde)
+                .OrderBy(t => t.FechaInicio).ThenBy(t => t.Id).Take(3);
 
         private async Task<Turno?> ObtenerTurnoPropioInternoAsync(
             int personaId,

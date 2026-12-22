@@ -68,11 +68,26 @@
             </div>
             @if (Model.Diagnostico != null)
             {
-                <div class="mc-info"><small>Diagnóstico</small>@Model.Diagnostico.DescripcionActual</div>
+                <div class="mc-info">
+                    <small>Diagnóstico</small>
+                    <span data-diagnostico-actual>@Model.Diagnostico.DescripcionActual</span>
+                </div>
             }
             @if (verPresupuesto && Model.Presupuesto != null)
             {
-                <div class="mc-info"><small>Presupuesto</small>$ @Model.Presupuesto.Total.ToString("N2") · @Model.Presupuesto.Estado</div>
+                <div class="mc-info">
+                    <small>Presupuesto</small>
+                    <span>$ @Model.Presupuesto.Total.ToString("N2") · @Model.Presupuesto.Estado</span>
+                    <small>Última modificación · @Model.Presupuesto.FechaUltimaModificacion.ToString("dd/MM/yyyy HH:mm")</small>
+                    @if (!string.IsNullOrWhiteSpace(Model.Presupuesto.MotivoRechazo))
+                    {
+                        <div class="alert alert-danger mb-0">
+                            <strong>Motivo del rechazo:</strong> @Model.Presupuesto.MotivoRechazo
+                        </div>
+                    }
+                    <a asp-controller="Presupuesto" asp-action="Detalle" asp-route-ordenTrabajoId="@Model.Id"
+                       class="mc-back">Administrar presupuesto →</a>
+                </div>
             }
             @if (Model.EstadoActual == EstadoOrden.Diagnostico || Model.Diagnostico != null)
             {
@@ -286,94 +301,6 @@
                     </button>
 
                 </form>
-
-            </div>
-
-        </div>
-    }
-
-
-    <!-- ===================================== -->
-    <!-- PRESUPUESTO EXISTENTE -->
-    <!-- ===================================== -->
-    @if (verPresupuesto && Model.Presupuesto != null)
-    {
-        <div class="card mb-4">
-
-            <div class="card-header">
-                <strong>Presupuesto</strong>
-            </div>
-
-            <div class="card-body">
-
-                <div class="row">
-
-                    <div class="col-md-4">
-
-                        <strong>
-                            Estado
-                        </strong>
-
-                        <p>
-                            @Model.Presupuesto.Estado
-                        </p>
-
-                    </div>
-
-
-                    <div class="col-md-4">
-
-                        <strong>
-                            Total
-                        </strong>
-
-                        <p>
-                            $ @Model.Presupuesto.Total.ToString("N2")
-                        </p>
-
-                    </div>
-
-
-                    <div class="col-md-4">
-
-                        <strong>
-                            Última modificación
-                        </strong>
-
-                        <p>
-                            @Model.Presupuesto.FechaUltimaModificacion.ToString("dd/MM/yyyy HH:mm")
-                        </p>
-
-                    </div>
-
-                </div>
-
-
-                @if (!string.IsNullOrWhiteSpace(
-                            Model.Presupuesto.MotivoRechazo))
-                {
-                    <div class="alert alert-danger">
-
-                        <strong>
-                            Motivo del rechazo:
-                        </strong>
-
-                        <br />
-
-                        @Model.Presupuesto.MotivoRechazo
-
-                    </div>
-                }
-
-
-                <a asp-controller="Presupuesto"
-                   asp-action="Detalle"
-                   asp-route-ordenTrabajoId="@Model.Id"
-                   class="btn btn-warning">
-
-                    Administrar presupuesto
-
-                </a>
 
             </div>
 

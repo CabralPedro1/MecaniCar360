@@ -63,10 +63,10 @@
     {
         <section class="card">
             <div class="mc-panel-title">
-                <h2>Mis turnos</h2>
+                <h2>Próximos turnos</h2>
                 <a asp-controller="PortalCliente" asp-action="MisTurnos">Ver agenda →</a>
             </div>
-            @if (Model.Turnos.Count == 0) { <p class="px-3 text-muted">No hay turnos para mostrar.</p> }
+            @if (Model.Turnos.Count == 0) { <p class="px-3 text-muted">No tenés próximos turnos confirmados.</p> }
             @foreach (var turno in Model.Turnos)
             {
                 <div class="mc-entry">

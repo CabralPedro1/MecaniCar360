@@ -60,11 +60,11 @@ public sealed class PortalClienteController(
         if (await permisos.TienePermisoAsync(Actor, "CLIENTE_TURNO_VER"))
         {
             inicio.Accesos.Add(new("Mis turnos", "PortalCliente", "MisTurnos"));
-            var propios = await turnos.ObtenerTurnosPropiosAsync(Actor);
+            var propios = await turnos.ObtenerTurnosPropiosAsync(Actor, proximosDesde: DateTime.Now);
             if (propios.Exitoso)
             {
                 inicio.VerTurnos = true;
-                inicio.Turnos = propios.Data!.OrderByDescending(t => t.FechaInicio).Take(3).ToList();
+                inicio.Turnos = propios.Data!;
             }
         }
         if (await permisos.TienePermisoAsync(Actor, "CLIENTE_VEHICULO_VER"))
