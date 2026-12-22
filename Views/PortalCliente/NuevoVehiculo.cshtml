@@ -6,7 +6,7 @@
 <form asp-action="NuevoVehiculo" method="post" class="mc-form-panel">
     @Html.AntiForgeryToken()
     @if (!ViewData.ModelState.IsValid) { <div asp-validation-summary="All" class="text-danger"></div> }
-    <div class="mb-3"><label asp-for="Patente" class="form-label"></label><input asp-for="Patente" class="form-control" /><span asp-validation-for="Patente" class="text-danger"></span></div>
+    <div class="mb-3"><label asp-for="Patente" class="form-label"></label><input asp-for="Patente" class="form-control" aria-describedby="patenteFormato" /><div id="patenteFormato" class="form-text">Formato AA123BB o ABC123; se ignoran espacios y guiones.</div><span asp-validation-for="Patente" class="text-danger"></span></div>
     @{ ViewData["ModelosUrl"] = Url.Action("ModelosVehiculo", "PortalCliente"); }
     <partial name="_ReferenciaVehiculo" model="@(new MecaniCar360.Models.Vehiculo { MarcaId = Model.MarcaId, ModeloId = Model.ModeloId, MarcaManual = Model.MarcaManual, ModeloManual = Model.ModeloManual })" />
     <div class="mb-3"><label asp-for="Anio" class="form-label">Año</label><input asp-for="Anio" class="form-control" /><span asp-validation-for="Anio" class="text-danger"></span></div>

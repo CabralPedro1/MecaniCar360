@@ -20,12 +20,20 @@ public class EnlaceSeguroPresentacionTests
     [InlineData("SeguridadCliente/Abrir")]
     [InlineData("SeguridadCliente/Restablecer")]
     [InlineData("SeguridadCliente/NoDisponible")]
+    [InlineData("SeguridadCliente/AbrirEmail")]
+    [InlineData("SeguridadCliente/ConfirmarEmail")]
+    [InlineData("SeguridadCliente/EmailCambiado")]
+    [InlineData("ActivacionAdmin/Abrir")]
+    [InlineData("ActivacionAdmin/Activar")]
+    [InlineData("ActivacionAdmin/Completada")]
+    [InlineData("ActivacionAdmin/NoDisponible")]
     public void PaginaMantieneAislamientoYRecursosLocales(string pagina)
     {
         var vista = Leer($"Views/{pagina}.cshtml");
         Assert.Contains("Layout = null", vista);
         Assert.Contains("<partial name=\"_EnlaceSeguroHead\"", vista);
-        Assert.Contains("<main class=\"enlace-seguro\">", vista);
+        Assert.Contains("<partial name=\"_EnlaceSeguroCabecera\" /><main class=\"enlace-seguro\">", vista);
+        Assert.Contains("</main><partial name=\"_EnlaceSeguroPie\" /></body>", vista);
         Assert.DoesNotContain("style=", vista);
         Assert.DoesNotContain("https://", vista);
         Assert.Contains("no-referrer", vista);
@@ -33,6 +41,12 @@ public class EnlaceSeguroPresentacionTests
         Assert.Contains("width=device-width, initial-scale=1.0", head);
         Assert.Contains("~/css/enlace-seguro.css", head);
         Assert.DoesNotContain("<script", head);
+        foreach (var parcial in new[] { "_EnlaceSeguroCabecera", "_EnlaceSeguroPie" })
+        {
+            var html = Leer($"Views/Shared/{parcial}.cshtml");
+            Assert.DoesNotContain("<script", html);
+            Assert.DoesNotContain("<a ", html);    // sin enlaces salientes desde páginas con token
+        }
     }
 
     [Theory]

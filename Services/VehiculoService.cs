@@ -219,6 +219,11 @@ namespace MecaniCar360.Services
         // Sólo para los casos de uso que ya resolvieron actor, permiso y titular en servidor.
         internal async Task<ServiceResult> CrearValidadoAsync(Vehiculo vehiculo, int? actor = null)
         {
+            var errorPatente = MecaniCar360.Helpers.PatenteVehiculo.Validar(vehiculo.Patente, null, out var patente);
+            if (errorPatente != null)
+                return ServiceResult.Error(errorPatente);
+            vehiculo.Patente = patente;
+
             var validacion = await ValidarVehiculoAsync(vehiculo);
 
             if (!validacion.Exitoso)
@@ -261,6 +266,11 @@ namespace MecaniCar360.Services
 
             if (!existente.Activo)
                 return ServiceResult.Error("No se puede editar un vehículo desactivado.");
+
+            var errorPatente = MecaniCar360.Helpers.PatenteVehiculo.Validar(vehiculo.Patente, existente.Patente, out var patente);
+            if (errorPatente != null)
+                return ServiceResult.Error(errorPatente);
+            vehiculo.Patente = patente;
 
             var validacion = await ValidarVehiculoAsync(vehiculo, vehiculo.Id);
 
