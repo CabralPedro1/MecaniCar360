@@ -1,7 +1,10 @@
 using System.Globalization;
 using System.Text;
 using ClosedXML.Excel;
+using MecaniCar360.Models;
+using MecaniCar360.Data;
 using MecaniCar360.Models.Enums;
+using Microsoft.EntityFrameworkCore;
 using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Services;
 using Xunit;
@@ -125,7 +128,7 @@ public class ReportesAmpliadosTests
         Assert.Contains("Carlos Domínguez;5;2;1200,00", texto);
         Assert.DoesNotContain(";=SUMA", texto);
         Assert.DoesNotContain("\r\n=SUMA", texto);
-        Assert.Contains("'=SUMA(A1)", texto);
+        Assert.Contains("\"\t=SUMA(A1)\"", texto);
         // Las variaciones numéricas no se alteran.
         Assert.Contains("Facturas emitidas;3;2;+50,0%", texto);
     }
@@ -133,8 +136,81 @@ public class ReportesAmpliadosTests
     [Theory]
     [InlineData("a;b", "\"a;b\"")]
     [InlineData("di\"jo", "\"di\"\"jo\"")]
-    [InlineData("@cmd", "'@cmd")]
-    [InlineData("-5,0%", "-5,0%")]
+    [InlineData("@cmd", "\"\t@cmd\"")]
+    [InlineData("-5,0%", "\"\t-5,0%\"")]
+    [InlineData("=1+2", "\"\t=1+2\"")]
+    [InlineData("  =1+2", "\"\t  =1+2\"")]
+    [InlineData("\n=1+2", "\"\t\n=1+2\"")]
+    [InlineData("\r=1+2", "\"\t\r=1+2\"")]
+    [InlineData("\t=1+2", "\"\t\t=1+2\"")]
+    [InlineData("＝1+2", "\"\t＝1+2\"")]
+    [InlineData("＋1", "\"\t＋1\"")]
     [InlineData("texto", "texto")]
     public void Csv_EscapaCeldas(string entrada, string esperado) => Assert.Equal(esperado, ReporteCsv.Celda(entrada));
+
+    [Fact]
+    public void MesesDelPeriodo_IncluyeMesesParciales_YNoDesbordaEnUltimoMes()
+    {
+        Assert.Equal(new[] { new DateTime(2026, 11, 1), new DateTime(2026, 12, 1) },
+            ReportesService.MesesDelPeriodo(new DateTime(2026, 11, 28), new DateTime(2026, 12, 16)));
+        Assert.Equal(new[] { new DateTime(9999, 12, 1) },
+            ReportesService.MesesDelPeriodo(new DateTime(9999, 12, 29), new DateTime(9999, 12, 31)));
+        Assert.Equal(new[] { new DateTime(2026, 11, 1) },
+            ReportesService.MesesDelPeriodo(new DateTime(2026, 11, 1), new DateTime(2026, 12, 1)));
+    }
+
+    [Fact]
+    public void RepuestosUsados_DistingueCierresYMovimientos_YExcluyeDiagnosticoYNoFinalizadas()
+    {
+        var desde = new DateTime(2026, 12, 1);
+        var fin = desde.AddMonths(1);
+        var filtro = new Repuesto { Id = 1, SKU = "F", Nombre = "Filtro" };
+        var otro = new Repuesto { Id = 2, SKU = "O", Nombre = "Otro" };
+        var normal = new OrdenTrabajo { Id = 1, FechaFin = desde, EstadoActual = EstadoOrden.Entregado };
+        var cancelada = new OrdenTrabajo { Id = 2, FechaFin = desde, EstadoActual = EstadoOrden.Finalizado };
+        var pendiente = new OrdenTrabajo { Id = 3, FechaFin = desde, EstadoActual = EstadoOrden.EnReparacion };
+        var fuera = new OrdenTrabajo { Id = 4, FechaFin = fin, EstadoActual = EstadoOrden.Finalizado };
+        var cierre = new CierreOrden { OrdenTrabajoId = cancelada.Id, OrdenTrabajo = cancelada };
+        cancelada.Cierre = cierre;
+        var materiales = new[] {
+            new CierreOrdenMaterial { CierreOrden = cierre, Repuesto = filtro, RepuestoId = filtro.Id,
+                CantidadComprometida = 10, CantidadUtilizada = 3, CantidadReintegrada = 7 },
+            new CierreOrdenMaterial { CierreOrden = cierre, Repuesto = otro, RepuestoId = otro.Id,
+                CantidadComprometida = 5, CantidadUtilizada = 0, CantidadReintegrada = 5 }
+        };
+        MovimientoStock M(OrdenTrabajo orden, Repuesto repuesto, int cantidad, TipoMovimientoStock tipo, string? detalle = null) =>
+            new() { OrdenTrabajo = orden, OrdenTrabajoId = orden.Id, Repuesto = repuesto, RepuestoId = repuesto.Id,
+                Cantidad = cantidad, Tipo = tipo, Observaciones = detalle };
+        var movimientos = new[] {
+            M(normal, filtro, -6, TipoMovimientoStock.EgresoOrdenTrabajo, "Aprobación de versión #1"),
+            M(normal, filtro, 2, TipoMovimientoStock.ReintegroOrdenTrabajo),
+            M(normal, filtro, -8, TipoMovimientoStock.EgresoOrdenTrabajo, "Consumible del diagnóstico"),
+            M(cancelada, filtro, -10, TipoMovimientoStock.EgresoOrdenTrabajo, "Aprobación de versión #2"),
+            M(cancelada, filtro, 7, TipoMovimientoStock.ReintegroOrdenTrabajo),
+            M(pendiente, filtro, -9, TipoMovimientoStock.EgresoOrdenTrabajo, "Aprobación de versión #3"),
+            M(fuera, filtro, -10, TipoMovimientoStock.EgresoOrdenTrabajo, "Aprobación de versión #4")
+        };
+        var deCierre = ReportesService.ConsumosDeCierres(materiales.AsQueryable(), desde, fin).ToList();
+        var deMovimientos = ReportesService.ConsumosDeMovimientos(movimientos.AsQueryable(), desde, fin).ToList();
+        Assert.Equal(3L, Assert.Single(deCierre).Cantidad);
+        Assert.Equal(4L, Assert.Single(deMovimientos).Cantidad);
+        Assert.Equal(new ReporteRepuesto("Filtro", 7L), Assert.Single(ReportesService.ResumirConsumos(deCierre.Concat(deMovimientos))));
+    }
+
+    [Fact]
+    public void ConsultasDeConsumo_TraduciblesASqlServer_SinAbrirConexion()
+    {
+        var opciones = new DbContextOptionsBuilder<MecaniCarContext>()
+            .UseSqlServer("Server=localhost;Database=MecaniCar360Pruebas;Integrated Security=true;TrustServerCertificate=true")
+            .Options;
+        using var db = new MecaniCarContext(opciones);
+        var desde = new DateTime(2026, 12, 1);
+        var fin = desde.AddMonths(1);
+        var cierre = ReportesService.ConsumosDeCierres(db.CierreOrdenMateriales.AsNoTracking(), desde, fin).ToQueryString();
+        var normal = ReportesService.ConsumosDeMovimientos(db.MovimientosStock.AsNoTracking(), desde, fin).ToQueryString();
+        Assert.Contains("CantidadUtilizada", cierre);
+        Assert.Contains("SUM(", normal);
+        Assert.Contains("CierresOrden", normal);
+    }
+
 }

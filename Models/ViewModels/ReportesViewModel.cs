@@ -49,7 +49,7 @@ public sealed record ReporteConcepto(string Descripcion, int Cantidad, decimal I
 }
 public sealed record ReporteMes(DateTime Mes, int Ordenes, decimal Facturado);
 public sealed record ReporteMecanico(string Nombre, int Ordenes, int Facturas, decimal Facturado);
-public sealed record ReporteRepuesto(string Nombre, int Cantidad);
+public sealed record ReporteRepuesto(string Nombre, long Cantidad);
 public sealed record ReporteStockCritico(string Nombre, int Stock, int Minimo);
 public sealed record ReporteTurnoEstado(EstadoTurno Estado, int Cantidad);
 /// Mismos indicadores del período inmediatamente anterior, de igual duración.

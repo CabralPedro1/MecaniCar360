@@ -228,7 +228,7 @@ namespace MecaniCar360.Services
         // (p. ej. consumibles del diagnóstico) no lo son: forman parte de la tarifa del diagnóstico y no se imputan a ninguna versión.
         internal const string PrefijoAprobacion = "Aprobación de versión #";
 
-        private static System.Linq.Expressions.Expression<Func<MovimientoStock, bool>> EsMaterialDeReparacion =>
+        internal static System.Linq.Expressions.Expression<Func<MovimientoStock, bool>> EsMaterialDeReparacion =>
             m => m.Tipo == TipoMovimientoStock.ReintegroOrdenTrabajo ||
                  (m.Tipo == TipoMovimientoStock.EgresoOrdenTrabajo && m.Observaciones != null && m.Observaciones.StartsWith(PrefijoAprobacion));
 

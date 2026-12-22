@@ -88,7 +88,7 @@ public static class ReporteExcel
             m.Meses.Select(x => new object[] { x.Mes.ToString("yyyy-MM"), x.Ordenes, x.Facturado }), 2);
         Tabla("Mecánicos", new[] { "Mecánico", "Órdenes", "Facturas", "Facturado" },
             m.Mecanicos.Select(x => new object[] { x.Nombre, x.Ordenes, x.Facturas, x.Facturado }), 4);
-        Tabla("Repuestos", new[] { "Repuesto", "Cantidad usada" }, m.RepuestosUsados.Select(x => new object[] { x.Nombre, x.Cantidad }), 2);
+        Tabla("Repuestos", new[] { "Repuesto", "Consumo registrado (sin diagnóstico)" }, m.RepuestosUsados.Select(x => new object[] { x.Nombre, x.Cantidad }), 2);
         Tabla("Stock crítico", new[] { "Repuesto", "Stock actual", "Stock mínimo" }, m.StockCritico.Select(x => new object[] { x.Nombre, x.Stock, x.Minimo }));
         Tabla("Turnos", new[] { "Estado", "Cantidad" }, m.Turnos.Select(x => new object[] { x.Estado.ToString(), x.Cantidad }), 2);
         var tiempo = libro.Worksheets.Add("Tiempo de reparación");

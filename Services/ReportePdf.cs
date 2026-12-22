@@ -137,6 +137,8 @@ public static class ReportePdf
         Linea(m.PromedioReparacionDias == null ? "Sin órdenes con finalización registrada en el período."
             : $"{m.PromedioReparacionDias.Value.ToString("N1", ar)} días (sobre {m.OrdenesConFinalizacion} órdenes con fin registrado)");
         y += 15; Linea("Repuestos más usados (trabajos finalizados del período)", negrita);
+        Linea("Cierres: material utilizado; circuito normal: egresos netos de reintegros.");
+        Linea("Se excluyen los consumibles del diagnóstico.");
         if (m.RepuestosUsados.Count == 0) Linea("Sin repuestos en trabajos finalizados del período.");
         else foreach (var x in m.RepuestosUsados) Fila((x.Nombre, 40), (x.Cantidad.ToString(), 400));
         y += 15; Linea("Repuestos con stock crítico (situación actual)", negrita);

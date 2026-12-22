@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using MecaniCar360.Data;
+using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
 using MecaniCar360.Models.ViewModels;
@@ -52,20 +53,20 @@ public sealed class ReportesService(MecaniCarContext db, PermisoService permisos
         m.Conceptos = conceptos.Select(c => new ReporteConcepto(c.Descripcion, c.Cantidad, c.Importe)).ToList();
         var cantidad = m.Conceptos.Sum(c => c.Cantidad);
         foreach (var c in m.Conceptos) c.Porcentaje = cantidad == 0 ? 0 : 100m * c.Cantidad / cantidad;
-        await CompletarIndicadoresAsync(m, ordenes, facturas, versiones, desde, fin);
+        await CompletarIndicadoresAsync(m, ordenes, facturas, desde, fin);
         return ServiceResult<ReportesViewModel>.Ok(m);
     }
 
     // Indicadores ampliados: sólo lecturas agregadas sobre las mismas consultas base del reporte.
     private async Task CompletarIndicadoresAsync(ReportesViewModel m, IQueryable<Models.OrdenTrabajo> ordenes,
-        IQueryable<Models.Factura> facturas, IQueryable<Models.PresupuestoVersion> versiones, DateTime desde, DateTime fin)
+        IQueryable<Models.Factura> facturas, DateTime desde, DateTime fin)
     {
         // Evolución mensual (los meses de los extremos pueden estar incompletos si el período no los abarca).
         var ordenesMes = await ordenes.GroupBy(o => new { o.FechaInicio.Year, o.FechaInicio.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Cantidad = g.Count() }).ToListAsync();
         var facturadoMes = await facturas.GroupBy(f => new { f.FechaEmision.Year, f.FechaEmision.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Total = g.Sum(f => f.Total) }).ToListAsync();
-        for (var mes = new DateTime(desde.Year, desde.Month, 1); mes < fin; mes = mes.AddMonths(1))
+        foreach (var mes in MesesDelPeriodo(desde, fin))
             m.Meses.Add(new ReporteMes(mes,
                 ordenesMes.FirstOrDefault(x => x.Year == mes.Year && x.Month == mes.Month)?.Cantidad ?? 0,
                 facturadoMes.FirstOrDefault(x => x.Year == mes.Year && x.Month == mes.Month)?.Total ?? 0));
@@ -89,12 +90,11 @@ public sealed class ReportesService(MecaniCarContext db, PermisoService permisos
         var minutos = await conFin.AverageAsync(o => (double?)EF.Functions.DateDiffMinute(o.FechaInicio, o.FechaFin));
         m.PromedioReparacionDias = minutos == null ? null : (decimal)minutos.Value / 1440m;
 
-        // Repuestos de la última versión aprobada de los trabajos finalizados en el período (mismo criterio que los conceptos).
-        m.RepuestosUsados = (await versiones.SelectMany(v => v.Items).Where(i => i.RepuestoId != null)
-            .GroupBy(i => new { i.RepuestoId, i.Repuesto!.Nombre }) // Repuesto existe: se filtró RepuestoId != null.
-            .Select(g => new { g.Key.Nombre, Cantidad = g.Sum(i => i.Cantidad) })
-            .OrderByDescending(x => x.Cantidad).ThenBy(x => x.Nombre).Take(10).ToListAsync())
-            .Select(x => new ReporteRepuesto(x.Nombre, x.Cantidad)).ToList();
+        // El cierre anticipado declara lo realmente utilizado; el circuito normal usa los egresos de aprobación
+        // netos de reintegros, excluyendo consumibles del diagnóstico. Las fuentes son excluyentes.
+        var declarados = await ConsumosDeCierres(db.CierreOrdenMateriales.AsNoTracking(), desde, fin).ToListAsync();
+        var normales = await ConsumosDeMovimientos(db.MovimientosStock.AsNoTracking(), desde, fin).ToListAsync();
+        m.RepuestosUsados = ResumirConsumos(declarados.Concat(normales));
 
         // Stock crítico: situación actual (no depende del período).
         var criticos = db.Repuestos.AsNoTracking().Where(r => r.Activo && r.StockActual <= r.StockMinimo);
@@ -122,4 +122,40 @@ public sealed class ReportesService(MecaniCarContext db, PermisoService permisos
                 await facturasAnteriores.SumAsync(f => (decimal?)f.Total) ?? 0, cobradoAnterior);
         }
     }
+
+    // fin es exclusivo; se evita sumar un mes luego de diciembre de 9999.
+    public static IEnumerable<DateTime> MesesDelPeriodo(DateTime desde, DateTime fin)
+    {
+        if (desde >= fin) yield break;
+        var ultimo = fin.AddDays(-1);
+        for (var mes = new DateTime(desde.Year, desde.Month, 1); mes < fin; mes = mes.AddMonths(1))
+        {
+            yield return mes;
+            if (mes.Year == ultimo.Year && mes.Month == ultimo.Month) yield break;
+        }
+    }
+
+    public sealed record ConsumoRepuesto(int RepuestoId, string Nombre, long Cantidad);
+
+    public static IQueryable<ConsumoRepuesto> ConsumosDeCierres(IQueryable<CierreOrdenMaterial> materiales, DateTime desde, DateTime fin) =>
+        materiales.Where(m => m.CantidadUtilizada > 0 &&
+            m.CierreOrden.OrdenTrabajo.FechaFin >= desde && m.CierreOrden.OrdenTrabajo.FechaFin < fin &&
+            (m.CierreOrden.OrdenTrabajo.EstadoActual == EstadoOrden.Finalizado || m.CierreOrden.OrdenTrabajo.EstadoActual == EstadoOrden.Entregado))
+            .GroupBy(m => new { m.RepuestoId, m.Repuesto.Nombre })
+            .Select(g => new ConsumoRepuesto(g.Key.RepuestoId, g.Key.Nombre, g.Sum(m => (long)m.CantidadUtilizada)));
+
+    public static IQueryable<ConsumoRepuesto> ConsumosDeMovimientos(IQueryable<MovimientoStock> movimientos, DateTime desde, DateTime fin) =>
+        movimientos.Where(StockService.EsMaterialDeReparacion)
+            .Where(m => m.OrdenTrabajo != null && m.OrdenTrabajo.Cierre == null &&
+                m.OrdenTrabajo.FechaFin >= desde && m.OrdenTrabajo.FechaFin < fin &&
+                (m.OrdenTrabajo.EstadoActual == EstadoOrden.Finalizado || m.OrdenTrabajo.EstadoActual == EstadoOrden.Entregado))
+            .GroupBy(m => new { m.RepuestoId, m.Repuesto.Nombre })
+            .Select(g => new ConsumoRepuesto(g.Key.RepuestoId, g.Key.Nombre, -g.Sum(m => (long)m.Cantidad)));
+
+    public static List<ReporteRepuesto> ResumirConsumos(IEnumerable<ConsumoRepuesto> consumos) =>
+        consumos.GroupBy(c => new { c.RepuestoId, c.Nombre })
+            .Select(g => new ReporteRepuesto(g.Key.Nombre, g.Sum(c => c.Cantidad)))
+            .Where(c => c.Cantidad > 0)
+            .OrderByDescending(c => c.Cantidad).ThenBy(c => c.Nombre).Take(10).ToList();
+
 }

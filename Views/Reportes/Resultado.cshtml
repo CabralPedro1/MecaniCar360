@@ -71,7 +71,7 @@ else { <div class="table-responsive" role="region" aria-label="Órdenes y factur
 @if (Model.PromedioReparacionDias == null) { <p class="text-muted">Sin órdenes con finalización registrada en el período.</p> }
 else { <p><strong>@Model.PromedioReparacionDias.Value.ToString("N1", es) días</strong> en promedio, desde el inicio hasta la finalización registrada (@Model.OrdenesConFinalizacion órdenes del período).</p> }
 <h3 class="h5 mt-3">Repuestos más usados</h3>
-<p class="text-muted">Última versión aprobada de los trabajos finalizados en el período; hasta 10 repuestos.</p>
+<p class="text-muted">Trabajos finalizados en el período: material utilizado declarado en cierres anticipados y egresos de aprobación netos de reintegros en el circuito normal. No incluye consumibles del diagnóstico; hasta 10 repuestos.</p>
 @if (Model.RepuestosUsados.Count == 0) { <p class="text-muted">Sin repuestos en trabajos finalizados del período.</p> }
 else { <div class="table-responsive" role="region" aria-label="Repuestos más usados" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Repuesto</th><th scope="col">Cantidad</th></tr></thead><tbody>
 @foreach (var x in Model.RepuestosUsados) { <tr><td class="text-break">@x.Nombre</td><td>@x.Cantidad</td></tr> }
