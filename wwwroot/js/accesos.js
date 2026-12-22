@@ -9,7 +9,10 @@
     const adapt = () => {
         if (!desktop.matches) return;
         bootstrap.Offcanvas.getInstance(sidebar)?.hide();
-        sidebar.querySelectorAll('details:not([hidden])').forEach(group => group.open = true);
+        const technician = sidebar.querySelector('[data-tecnico="true"]');
+        sidebar.querySelectorAll('details:not([hidden])').forEach(group => {
+            if (!technician || group.querySelector('.active') || group.matches('.mc-workshop, .mc-personal')) group.open = true;
+        });
     };
     desktop.addEventListener('change', adapt);
     sidebar.addEventListener('hidden.bs.offcanvas', () => {
@@ -25,7 +28,7 @@
         OrdenTrabajo: 'clipboard-list', Stock: 'package', Factura: 'receipt-text',
         Auditoria: 'shield-check', Usuario: 'contact', Reportes: 'chart-no-axes-combined',
         Proveedor: 'users-round', Categoria: 'tags', Notificacion: 'bell',
-        Pendientes: 'inbox', Mecanico: 'wrench', MisOrdenes: 'clipboard-list',
+        Pendientes: 'inbox', Mecanico: 'layout-dashboard', DeMecanico: 'clipboard-list', MisOrdenes: 'clipboard-list',
         MisTurnos: 'calendar-days', MisPresupuestos: 'file-text', MisFacturas: 'receipt-text'
     };
     const icon = name => {
@@ -42,16 +45,32 @@
         link.prepend(icon(icons[key] || 'file-text'));
     });
 
+    const account = document.getElementById('mc-account-link');
+    const accountMenu = document.getElementById('miCuentaMenu');
+    if (account && accountMenu) {
+        account.hidden = false;
+        account.prepend(icon('contact'));
+        account.addEventListener('click', event => {
+            if (desktop.matches) {
+                // Bootstrap cerraría el menú al recibir también el clic original en document.
+                event.stopPropagation();
+                return accountMenu.click();
+            }
+            sidebar.addEventListener('hidden.bs.offcanvas', () => accountMenu.click(), { once: true });
+            bootstrap.Offcanvas.getInstance(sidebar)?.hide();
+        });
+    }
+
     const mobile = document.getElementById('mc-mobile');
     const shortcuts = [
         ['Account/Inicio', 'Inicio'], ['PortalCliente/MisTurnos', 'Turnos'],
         ['PortalCliente/MisOrdenes', 'Órdenes'], ['Turno/Agenda', 'Agenda'],
-        ['OrdenTrabajo', 'Órdenes'], ['OrdenTrabajo/Pendientes', 'Libres'],
+        ['OrdenTrabajo/DeMecanico', 'Órdenes'], ['OrdenTrabajo', 'Órdenes'], ['OrdenTrabajo/Pendientes', 'Libres'],
         ['Stock', 'Repuestos'], ['Proveedor', 'Proveedores'], ['Factura', 'Facturas']
     ];
     for (const [path, label] of shortcuts) {
         const link = links.find(a => new URL(a.href).pathname.replace(/\/Index$/i, '').endsWith('/' + path));
-        if (!link) continue;
+        if (!link || [...mobile.children].some(item => item.textContent === label)) continue;
         const copy = link.cloneNode(false);
         copy.append(link.querySelector('svg').cloneNode(true), label);
         mobile.append(copy);
@@ -76,51 +95,54 @@
     const results = document.getElementById('mc-results');
     const normalize = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\s#-]/g, '');
     // El filtro es local: el término no viaja por URL ni se conserva entre sesiones.
-    for (const table of document.querySelectorAll('table[data-mc-orders]')) {
-        const rows = [...table.tBodies[0].rows];
-        const headers = [...table.tHead.rows[0].cells].map(cell => cell.textContent.trim());
-        for (const row of rows) {
-            for (const cell of row.cells) {
-                const name = headers[cell.cellIndex];
-                if (name) cell.dataset.label = name;
-            }
-        }
-        table.classList.add('mc-labeled');
-        const field = document.createElement('input');
-        field.type = 'search';
-        field.className = 'form-control';
-        field.placeholder = 'Patente, vehículo, estado o número';
-        const counter = document.createElement('output');
-        const label = document.createElement('label');
-        label.append('Filtrar órdenes', field);
-        const bar = document.createElement('div');
-        bar.className = 'mc-filter-orders';
-        bar.append(label, counter);
-        table.parentElement.before(bar);
-        const entries = rows.map(row => [row, normalize(row.innerText)]);
+    for (const list of document.querySelectorAll('[data-mc-list]')) {
+        const bar = list.querySelector('.mc-filter-orders');
+        const field = bar.querySelector('input');
+        const counter = bar.querySelector('output');
+        const buttons = bar.querySelectorAll('button[data-filter]');
+        const entries = [...list.querySelectorAll('details')].map(row => {
+            const text = [row.querySelector('summary'), row.querySelector('.mc-order-info > div')];
+            return [row, normalize(text.map(element => element.textContent).join(' '))];
+        });
+        let group = 'todas';
         function filter() {
             const text = normalize(field.value);
             let count = 0;
             for (const [row, value] of entries) {
-                row.hidden = !value.includes(text);
+                row.hidden = (group !== 'todas' && row.dataset.group !== group) || !value.includes(text);
                 if (!row.hidden) count++;
             }
-            counter.textContent = count + ' de ' + rows.length;
+            counter.textContent = count + ' de ' + entries.length;
+            list.querySelector('.mc-empty').hidden = count !== 0;
         }
+        function openTarget() {
+            const target = document.getElementById(location.hash.slice(1));
+            if (target && list.contains(target) && target.matches('details')) target.open = true;
+        }
+        for (const button of buttons) {
+            button.addEventListener('click', () => {
+                group = button.dataset.filter;
+                for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+                filter();
+            });
+        }
+        bar.hidden = false;
         field.addEventListener('input', filter);
         window.addEventListener('pageshow', filter);
+        window.addEventListener('hashchange', openTarget);
+        openTarget();
         filter();
     }
 
     const destinations = links.map(link => ({ link, text: link.textContent.trim() }));
     function indexRows() {
         destinations.length = links.length;
-        // Se limita a fichas de órdenes visibles, nunca a acciones POST ni campos ocultos.
-        const rows = document.querySelectorAll('main .mc-entry, main [data-mc-orders] tbody tr');
+        // Se limita a fichas visibles, nunca a acciones POST ni campos ocultos.
+        const rows = document.querySelectorAll('main .mc-entry:not(summary), main [data-mc-list] details');
         for (const row of rows) {
-            const link = row.querySelector('a[href]');
+            const link = row.matches('details') ? { href: '#' + row.id } : row.querySelector('a[href]');
             if (!link || !row.getClientRects().length) continue;
-            const text = row.innerText.trim().replace(/\s+/g, ' ');
+            const text = (row.querySelector('summary') || row).innerText.trim().replace(/\s+/g, ' ');
             destinations.push({ link, text });
         }
     }
@@ -133,7 +155,14 @@
             const result = document.createElement('a');
             result.href = link.href;
             result.textContent = text;
-            result.addEventListener('click', () => dialog.close());
+            result.addEventListener('click', () => {
+                dialog.close();
+                if (link.href.startsWith('#')) {
+                    const row = document.getElementById(link.href.slice(1));
+                    row.open = true;
+                    row.querySelector('summary').focus();
+                }
+            });
             results.append(result);
         }
         if (!results.children.length) results.textContent = 'Sin coincidencias en esta pantalla.';

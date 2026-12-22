@@ -14,7 +14,8 @@ public class SidebarNavigationTests
     }
     [Theory]
     [InlineData("Account", "Inicio")]
-    [InlineData("Notificacion", "Index")]
+    [InlineData("OrdenTrabajo", "Pendientes")]
+    [InlineData("OrdenTrabajo", "DeMecanico")]
     [InlineData("SeguridadCliente", "SolicitarEnlace")]
     [InlineData("Account", "CambiarContraseña")]
     [InlineData("Account", "Logout")]
@@ -38,6 +39,16 @@ public class SidebarNavigationTests
     {
         var layout = Source("Views/Shared/_Layout.cshtml");
         Assert.Single(Regex.Matches(layout, $"asp-controller=\"{controller}\"\\s+asp-action=\"{action}\""));
+    }
+    [Fact]
+    public void NotificationsAppearOnceInHeaderAndOnceInPersonalMenu()
+    {
+        var layout = Source("Views/Shared/_Layout.cshtml");
+        const string destination = "asp-controller=\"Notificacion\" asp-action=\"Index\"";
+        var sidebar = layout.IndexOf("<aside", StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(layout[..sidebar], destination));
+        Assert.Single(Regex.Matches(layout[sidebar..], destination));
+        Assert.Contains("<summary>Personal</summary>", layout[sidebar..]);
     }
     [Fact]
     public void HeaderKeepsMenuFirstAndBrandInIndependentCenteredColumn()
@@ -67,7 +78,7 @@ public class SidebarNavigationTests
         Assert.Contains("Escape", bootstrap);
         Assert.DoesNotContain("data-bs-keyboard=\"false\"", layout);
         Assert.DoesNotContain("data-bs-backdrop=\"false\"", layout);
-        Assert.Equal(5, Regex.Matches(layout, "<summary>").Count);
+        Assert.Equal(6, Regex.Matches(layout, "<summary>").Count);
         Assert.Contains("data-bs-dismiss=\"offcanvas\"", layout);
         Assert.Contains("asp-action=\"Logout\" method=\"post\"", layout);
         Assert.Contains("@Html.AntiForgeryToken()", layout);

@@ -1,0 +1,9 @@
+@model OrdenTrabajo
+@{ var auto = Model.IngresoVehiculo.Vehiculo; }
+<span class="mc-car mc-car-@(Model.Id % 4)">
+    <svg aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#car-front"></use></svg>
+</span>
+<span class="mc-name">
+    <strong>@auto.MarcaVisible @auto.ModeloVisible</strong>
+    <small>@auto.Patente &nbsp;·&nbsp; #@Model.Id</small>
+</span>

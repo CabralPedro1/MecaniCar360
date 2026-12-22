@@ -1,0 +1,69 @@
+@model MecaniCar360.Models.ViewModels.ListaOrdenesViewModel
+@using MecaniCar360.Models.Enums
+<section class="card mc-orders" data-mc-list aria-label="Listado de órdenes">
+    <div class="mc-filter-orders" hidden>
+        @if (Model.FiltrarEstado)
+        {
+            <div role="group" aria-label="Estado de las órdenes">
+                <button type="button" data-filter="todas" aria-pressed="true">Todas</button>
+                <button type="button" data-filter="activas" aria-pressed="false">Activas</button>
+                <button type="button" data-filter="cerradas" aria-pressed="false">Cerradas</button>
+            </div>
+        }
+        <label>
+            <svg aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#search"></use></svg>
+            <input type="search" aria-label="Filtrar órdenes" placeholder="Buscar…" />
+        </label>
+        <output class="visually-hidden"></output>
+    </div>
+    @foreach (var orden in Model.Ordenes)
+    {
+        var cerrada = orden.FechaFin.HasValue || orden.EstadoActual is EstadoOrden.Finalizado or EstadoOrden.Entregado;
+        var libre = !cerrada && orden.MecanicoId == null;
+        <details id="ot-@orden.Id" data-group="@(cerrada ? "cerradas" : "activas")">
+            <summary class="mc-entry">
+                <partial name="_FichaVehiculo" model="orden" />
+                <span class="mc-order-state">
+                    <span class="mc-status" data-state="@orden.EstadoActual">
+                        <partial name="~/Views/PortalCliente/_EstadoOrden.cshtml" model="orden.EstadoActual" />
+                    </span>
+                    <partial name="_SemaforoOrden" model="orden" />
+                </span>
+                <svg class="mc-chevron" aria-hidden="true"><use href="@Url.Content("~/img/menu.svg")#chevron-right"></use></svg>
+            </summary>
+            <div class="mc-order-info">
+                <div>
+                    <span>Inicio · @orden.FechaInicio.ToString("dd/MM/yyyy HH:mm")</span>
+                    @if (Model.MostrarPersonas)
+                    {
+                        var cliente = orden.IngresoVehiculo.Turno.Cliente;
+                        <span>Cliente · @cliente.Nombre @cliente.Apellido</span>
+                        <span>Mecánico · @(orden.Mecanico == null ? "Sin asignar" : $"{orden.Mecanico.Nombre} {orden.Mecanico.Apellido}")</span>
+                    }
+                </div>
+                <div class="mc-actions">
+                    @if (Model.VerDetalle)
+                    {
+                        <a asp-controller="@(Model.EsPortal ? "PortalCliente" : "OrdenTrabajo")"
+                           asp-action="@(Model.EsPortal ? "Orden" : "Detalle")" asp-route-id="@orden.Id"
+                           class="btn btn-outline-primary">Ver detalle</a>
+                    }
+                    @if (Model.Asignar && libre)
+                    {
+                        <a asp-controller="OrdenTrabajo" asp-action="MecanicosDisponibles"
+                           asp-route-ordenTrabajoId="@orden.Id" class="btn btn-primary">Asignar mecánico</a>
+                    }
+                    @if (Model.Tomar && libre && orden.EstadoActual == EstadoOrden.Pendiente)
+                    {
+                        <form asp-controller="OrdenTrabajo" asp-action="TomarOrden" method="post">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="ordenTrabajoId" value="@orden.Id" />
+                            <button type="submit" class="btn btn-primary">Tomar orden</button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </details>
+    }
+    <p class="mc-empty" hidden>Sin coincidencias. Probá con otra patente o número de orden.</p>
+</section>
