@@ -1,17 +1,6 @@
 @model MecaniCar360.Models.ViewModels.InicioOperativoViewModel
+@* Los accesos del área están en el menú lateral; el inicio sólo resume las notificaciones recientes. *@
 <div class="mc-overview">
-    @if (Model.Accesos.Any(a => a.Action != "NuevoTurno"))
-    {
-        <section class="card card-body">
-            <h2 class="h5">Accesos del área</h2>
-            <div class="mc-actions">
-                @foreach (var acceso in Model.Accesos.Where(a => a.Action != "NuevoTurno"))
-                {
-                    <a class="btn btn-outline-primary" asp-controller="@acceso.Controller" asp-action="@acceso.Action">@acceso.Texto</a>
-                }
-            </div>
-        </section>
-    }
     <div class="card card-body">
         @await Component.InvokeAsync("NotificacionesInicio")
     </div>

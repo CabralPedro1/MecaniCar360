@@ -243,7 +243,7 @@ namespace MecaniCar360.Controllers
             bool administrador, Func<string[], Task<bool>> tiene, bool caja = false)
         {
             if (administrador)
-                return ("Admin", "Inicio");
+                return await tiene(new[] { "DASHBOARD_VER" }) ? ("Index", "Dashboard") : ("Admin", "Inicio");
             if (!administrador && caja && await tiene(new[] { "TURNO_VER" }))
                 return ("Caja", "Inicio");
             if (await tiene(new[] { "DASHBOARD_VER" }))

@@ -24,7 +24,7 @@ public class SidebarNavigationTests
     [InlineData("Inicio", "Caja")]
     [InlineData("Inicio", "Mecanico")]
     [InlineData("Inicio", "Stock")]
-    [InlineData("Turno", "Index")]
+    [InlineData("Turno", "Agenda")]
     [InlineData("Persona", "Clientes")]
     [InlineData("OrdenTrabajo", "Index")]
     [InlineData("Stock", "Index")]
@@ -37,18 +37,22 @@ public class SidebarNavigationTests
     [InlineData("Reportes", "Index")]
     public void ExistingDestinationAppearsOnce(string controller, string action)
     {
+        // Los destinos de cuenta viven en el encabezado; el resto se declara una sola vez en el menú agrupado.
         var layout = Source("Views/Shared/_Layout.cshtml");
-        Assert.Single(Regex.Matches(layout, $"asp-controller=\"{controller}\"\\s+asp-action=\"{action}\""));
+        var menu = Source("Views/Shared/_Navegacion.cshtml");
+        var enLayout = Regex.Matches(layout, $"asp-controller=\"{controller}\"\\s+asp-action=\"{action}\"").Count;
+        var enMenu = Regex.Matches(menu, $"\"{controller}\", \"{action}\"").Count;
+        Assert.Equal(1, enLayout + enMenu);
     }
     [Fact]
-    public void NotificationsAppearOnceInHeaderAndOnceInPersonalMenu()
+    public void NotificationsAppearOnceInHeaderAndNotInSidebar()
     {
         var layout = Source("Views/Shared/_Layout.cshtml");
         const string destination = "asp-controller=\"Notificacion\" asp-action=\"Index\"";
         var sidebar = layout.IndexOf("<aside", StringComparison.Ordinal);
         Assert.Single(Regex.Matches(layout[..sidebar], destination));
-        Assert.Single(Regex.Matches(layout[sidebar..], destination));
-        Assert.Contains("<summary>Personal</summary>", layout[sidebar..]);
+        Assert.Empty(Regex.Matches(layout[sidebar..], destination));
+        Assert.DoesNotContain("Personal", Source("Views/Shared/_Navegacion.cshtml"));
     }
     [Fact]
     public void HeaderKeepsMenuFirstAndBrandInIndependentCenteredColumn()
@@ -78,7 +82,8 @@ public class SidebarNavigationTests
         Assert.Contains("Escape", bootstrap);
         Assert.DoesNotContain("data-bs-keyboard=\"false\"", layout);
         Assert.DoesNotContain("data-bs-backdrop=\"false\"", layout);
-        Assert.Equal(6, Regex.Matches(layout, "<summary>").Count);
+        Assert.Contains("<details class=\"mc-nav-group\">", Source("Views/Shared/_Navegacion.cshtml"));
+        Assert.Contains("<partial name=\"_Navegacion\"", layout);
         Assert.Contains("data-bs-dismiss=\"offcanvas\"", layout);
         Assert.Contains("asp-action=\"Logout\" method=\"post\"", layout);
         Assert.Contains("@Html.AntiForgeryToken()", layout);

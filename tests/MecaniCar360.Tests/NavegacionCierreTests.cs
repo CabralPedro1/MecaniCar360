@@ -177,7 +177,7 @@ public class NavegacionCierreTests
         var portal = Fuente("Views/PortalCliente/Index.cshtml");
         Assert.DoesNotContain("asp-action=\"MisDatos\"", portal);
         Assert.Contains("model=\"cuentaVisible.EsClienteHabilitado\"", layout);
-        Assert.Contains("|| Model)", Fuente("Views/Shared/_AccesosInicio.cshtml"));
+        Assert.Contains("var esCliente = Model;", Fuente("Views/Shared/_Navegacion.cshtml"));
         Assert.DoesNotContain("SolicitarEnlace", portal);
         Assert.Single(Regex.Matches(layout, "asp-action=\"SolicitarEnlace\""));
         var cuenta = Fuente("Services/PresentacionCuentaService.cs");

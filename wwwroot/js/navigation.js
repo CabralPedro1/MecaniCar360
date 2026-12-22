@@ -28,8 +28,8 @@
     });
     sidebar.querySelectorAll('details').forEach(group => {
         const options = group.querySelectorAll('a.nav-link');
-        group.hidden = options.length === 0 && !group.querySelector('button.nav-link');
-        if (options.length === 1 && !group.classList.contains('mc-personal')) {
+        group.hidden = options.length === 0;
+        if (options.length === 1) {
             group.classList.add('mc-single');
             group.open = true;
         }

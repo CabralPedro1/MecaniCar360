@@ -1,0 +1,37 @@
+@model (DateTime Fecha, string Vista)
+@* Barra común de Turnos: dos modalidades de consulta (agenda del día y calendario por horario) y navegación por semana. *@
+@{
+    var fecha = Model.Fecha.Date;
+    var lunes = fecha.AddDays(-(((int)fecha.DayOfWeek + 6) % 7));
+    var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    string Iso(DateTime d) => d.ToString("yyyy-MM-dd");
+}
+<nav class="mc-tabs" aria-label="Modalidad de consulta de turnos">
+    <a asp-action="Agenda" asp-route-fecha="@Iso(fecha)" aria-current="@(Model.Vista == "Agenda" ? "page" : null)">Agenda del día</a>
+    <a asp-action="Index" asp-route-fecha="@Iso(fecha)" aria-current="@(Model.Vista == "Index" ? "page" : null)">Calendario por horario</a>
+</nav>
+<div class="mc-week-bar">
+    @if (lunes > DateTime.MinValue.Date.AddDays(7))
+    {
+        <a class="mc-week-step" asp-action="@Model.Vista" asp-route-fecha="@Iso(lunes.AddDays(-7))" aria-label="Semana anterior">&lsaquo;</a>
+    }
+    <nav class="mc-week" aria-label="Semana de recepción">
+        @for (var i = 0; i < 7 && lunes <= DateTime.MaxValue.Date.AddDays(-1 - i); i++)
+        {
+            var dia = lunes.AddDays(i);
+            <a asp-action="@Model.Vista" asp-route-fecha="@Iso(dia)"
+               aria-label="@dia.ToString("D", cultura)" aria-current="@(dia == fecha ? "date" : null)">
+                @dia.ToString("ddd", cultura)<strong>@dia.Day</strong>
+            </a>
+        }
+    </nav>
+    @if (lunes < DateTime.MaxValue.Date.AddDays(-14))
+    {
+        <a class="mc-week-step" asp-action="@Model.Vista" asp-route-fecha="@Iso(lunes.AddDays(7))" aria-label="Semana siguiente">&rsaquo;</a>
+    }
+</div>
+<form asp-action="@Model.Vista" method="get" class="mc-toolbar mb-3" data-mc-auto-submit>
+    <label class="form-label" for="fecha">Ir a la fecha</label>
+    <input id="fecha" name="fecha" class="form-control mc-filter-field" type="date" value="@Iso(fecha)" required />
+    <noscript><button class="btn btn-secondary" type="submit">Consultar</button></noscript>
+</form>
