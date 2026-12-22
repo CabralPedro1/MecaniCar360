@@ -2,7 +2,7 @@
 @{ Layout = null; }
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Activar ADMIN</title>
 <partial name="_EnlaceSeguroHead" />
-</head><body><main class="enlace-seguro">
+</head><body><partial name="_EnlaceSeguroCabecera" /><main class="enlace-seguro">
 <h1>Activación inicial de ADMIN</h1>
 <p>Establezca su contraseña. El enlace sólo puede utilizarse una vez y vence a los 10 minutos.</p>
 <form asp-controller="ActivacionAdmin" asp-action="Activar" method="post">
@@ -14,4 +14,4 @@
     <label asp-for="ConfirmarPassword">Confirmar contraseña</label><input class="form-control" asp-for="ConfirmarPassword" autocomplete="new-password" required /><span asp-validation-for="ConfirmarPassword"></span>
     <p>Al menos 8 caracteres: mayúscula, minúscula, número y símbolo. Máximo 72 bytes UTF-8; los caracteres acentuados y emojis pueden ocupar varios bytes.</p>
     <button type="submit" class="btn btn-primary w-100">Activar cuenta</button>
-</form></main></body></html>
+</form></main><partial name="_EnlaceSeguroPie" /></body></html>

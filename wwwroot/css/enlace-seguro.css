@@ -1,24 +1,93 @@
+/* Páginas de enlace seguro: sin layout ni scripts comunes, pero con los mismos colores,
+   tipografías y componentes que el resto de la aplicación (taller.css y _Layout.cshtml.css). */
+@font-face {
+    font-family: Inter;
+    src: url("../fonts/inter.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+@font-face {
+    font-family: Manrope;
+    src: url("../fonts/manrope.woff2") format("woff2");
+    font-weight: 200 800;
+    font-display: swap;
+}
+
+:root {
+    --mc-bg: #f4f7fa;
+    --mc-primary: #006e65;
+    --mc-primary-hover: #00594e;
+    --mc-text: #152739;
+    --mc-muted: #586b7e;
+    --mc-border: #e1e7ec;
+    --mc-radius: 1rem;
+}
+
 body {
     margin: 0;
-    padding: 1rem;
-    background: #f8f9fa;
-    color: #212529;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--mc-bg);
+    color: var(--mc-text);
+    font-family: Inter, system-ui, sans-serif;
+    line-height: 1.6;
 }
+
+.enlace-seguro-cabecera {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 4.75rem;
+    padding: .65rem 1.25rem;
+    background: white;
+    border-bottom: 1px solid var(--mc-border);
+}
+.enlace-seguro-marca {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font: 800 1.3rem Manrope, sans-serif;
+    letter-spacing: -.045em;
+    color: var(--mc-text);
+}
+.enlace-seguro-marca::before {
+    content: "";
+    width: 2.2rem;
+    height: 2.4rem;
+    background: url("../img/marca.svg") center/contain no-repeat;
+}
+.enlace-seguro-marca b { color: #008177; font-weight: inherit; }
 
 .enlace-seguro {
-    max-width: 36rem;
-    margin: 1rem auto;
-    padding: clamp(1rem, 4vw, 2rem);
-    background: #fff;
-    border: 1px solid #dee2e6;
-    border-radius: .5rem;
+    width: min(36rem, calc(100% - 2rem));
+    margin: 2rem auto;
+    padding: clamp(1.25rem, 4vw, 2rem);
+    background: white;
+    border: 1px solid var(--mc-border);
+    border-radius: var(--mc-radius);
+    box-shadow: 0 .125rem .375rem rgb(20 38 61 / 4%);
     overflow-wrap: anywhere;
 }
-
-.enlace-seguro h1 { font-size: 1.75rem; margin-bottom: 1rem; }
-.enlace-seguro label { display: block; margin-top: 1rem; margin-bottom: .25rem; }
+.enlace-seguro h1 {
+    margin-bottom: 1rem;
+    font-family: Manrope, system-ui, sans-serif;
+    font-size: clamp(1.65rem, 3vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -.04em;
+    line-height: 1.25;
+}
+.enlace-seguro label { display: block; margin-top: 1rem; margin-bottom: .375rem; font-weight: 600; }
 .enlace-seguro input:not([type="hidden"]) { width: 100%; min-width: 0; }
+.enlace-seguro .form-control { min-height: 44px; border-color: #8397aa; border-radius: .6rem; }
+.enlace-seguro .form-control:focus { border-color: var(--mc-primary); box-shadow: 0 0 0 .2rem rgb(0 110 101 / 18%); }
+.enlace-seguro .btn { min-height: 44px; margin-top: 1.25rem; border-radius: .6rem; font-weight: 600; }
+.enlace-seguro .btn-primary { background-color: var(--mc-primary); border-color: var(--mc-primary); color: white; }
+.enlace-seguro .btn-primary:is(:hover, :focus, :active) { background-color: var(--mc-primary-hover); border-color: var(--mc-primary-hover); color: white; }
 .enlace-seguro .field-validation-error,
-.enlace-seguro .validation-summary-errors { color: #b02a37; }
-.enlace-seguro form > p { margin-top: 1rem; }
-.enlace-seguro :focus-visible { outline: 3px solid #0a58ca; outline-offset: 3px; }
+.enlace-seguro .validation-summary-errors { display: block; margin-block: .5rem; color: #b02a37; font-weight: 600; }
+.enlace-seguro form > p { margin-top: 1rem; color: var(--mc-muted); }
+.enlace-seguro #estado { color: var(--mc-muted); }
+.enlace-seguro :focus-visible { outline: 3px solid var(--mc-primary); outline-offset: 3px; }
+
+.enlace-seguro-pie { margin-top: auto; padding: 1.25rem; color: var(--mc-muted); font-size: .875rem; text-align: center; }

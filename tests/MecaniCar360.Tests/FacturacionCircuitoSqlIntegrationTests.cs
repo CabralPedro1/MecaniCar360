@@ -301,7 +301,8 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
     private async Task<(int OrdenId, int VehiculoId)> AbrirOrdenAsync(WebApplication app,
         DbContextOptions<MecaniCarContext> opciones, string marca, int adminId, int mecanicoId, int clienteId, string sufijo)
     {
-        var patente = $"{marca[..3]}{sufijo}1";
+        // Formato Mercosur válido (AA123BB), aleatorio como en los demás escenarios SQL.
+        var patente = "ZW" + Random.Shared.Next(100, 1000) + (char)('A' + Random.Shared.Next(26)) + (char)('A' + Random.Shared.Next(26));
         int marcaId, modeloId;
         await using (var db = new MecaniCarContext(opciones))
         {

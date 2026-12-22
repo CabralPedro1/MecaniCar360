@@ -10,7 +10,7 @@
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>
     <input asp-for="PersonaId" type="hidden" />
     <div class="row">
-        <div class="col-md-6 mb-3"><label asp-for="Vehiculo.Patente" class="form-label">Patente</label><input asp-for="Vehiculo.Patente" class="form-control" /><span asp-validation-for="Vehiculo.Patente" class="text-danger"></span></div>
+        <div class="col-md-6 mb-3"><label asp-for="Vehiculo.Patente" class="form-label">Patente</label><input asp-for="Vehiculo.Patente" class="form-control" aria-describedby="patenteFormato" /><div id="patenteFormato" class="form-text">Formato AA123BB o ABC123; se ignoran espacios y guiones.</div><span asp-validation-for="Vehiculo.Patente" class="text-danger"></span></div>
         <div class="col-md-6 mb-3"><label asp-for="Vehiculo.Vin" class="form-label">VIN</label><input asp-for="Vehiculo.Vin" class="form-control" /><span asp-validation-for="Vehiculo.Vin" class="text-danger"></span></div>
         <div class="col-md-6 mb-3"><label asp-for="Vehiculo.Anio" class="form-label">Año</label><input asp-for="Vehiculo.Anio" class="form-control" /><span asp-validation-for="Vehiculo.Anio" class="text-danger"></span></div>
         <div class="col-md-6 mb-3"><label asp-for="Vehiculo.Color" class="form-label">Color</label><input asp-for="Vehiculo.Color" class="form-control" /><span asp-validation-for="Vehiculo.Color" class="text-danger"></span></div>

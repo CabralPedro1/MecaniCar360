@@ -1,13 +1,15 @@
 import { test, expect, type Profile } from '../fixtures/profiles';
 import type { BrowserContext, Page } from '@playwright/test';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 
 // All writes use real MVC forms/antiforgery. No API fixtures or database access.
 test('reserva a entrega, servicio manual y aislamiento de propietario @circuito', async ({ browser }, info) => {
   test.setTimeout(240_000);
   const label = `E2E_${randomUUID()}`;
-  const plate = randomUUID().replaceAll('-', '').slice(0, 10).toUpperCase();
+  // Formato Mercosur válido (AA123BB): el alta rechaza otros formatos.
+  const letra = () => String.fromCharCode(65 + randomInt(26));
+  const plate = `ZE${randomInt(100, 1000)}${letra()}${letra()}`;
   const evidence: Record<string, string> = { label, plate };
   const contexts: { profile: Profile; context: BrowserContext; page: Page }[] = [];
   const browserErrors: string[] = [];

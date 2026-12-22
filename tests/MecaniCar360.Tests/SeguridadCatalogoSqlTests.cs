@@ -2106,6 +2106,60 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         Assert.False(r.Data.Truncada);
         Assert.Empty(await e.ErroresIntegridad());
     }
+
+    // Patente registrada antes de la normalización (con guiones): el alta canónicamente igual se rechaza,
+    // la búsqueda la encuentra y la edición sin cambio de patente conserva el valor histórico.
+    [SegSqlFact]
+    public async Task Patente_HistoricaConSeparadores_BloqueaDuplicadoCanonicoYSeEditaSinCambio()
+    {
+        await using var e = Entorno.Crear();
+        var t = await TallerAsync(e);
+        var n = Random.Shared.Next(100, 1000);
+        var historica = $"ZH-{n}-QQ";
+        int historicoId;
+        await using (var db = e.NuevoContexto())
+        {
+            var v = new Vehiculo { Patente = historica, Anio = 2015, MarcaManual = "Historico", ModeloManual = "Historico", Activo = true, FechaCreacion = DateTime.Now };
+            db.Vehiculos.Add(v); await db.SaveChangesAsync(); historicoId = v.Id;
+        }
+
+        var alta = await e.Usar(t.Admin, sp => sp.GetRequiredService<VehiculoService>().CrearAsync(
+            new Vehiculo { Patente = $"zh{n}qq", Anio = 2020, MarcaManual = "Otra", ModeloManual = "Otra" }, t.Admin));
+        Assert.False(alta.Exitoso);
+        Assert.Equal("Ya existe un vehículo con esa patente.", alta.Mensaje);
+
+        var buscada = await e.Usar(t.Admin, sp => sp.GetRequiredService<VehiculoService>().ObtenerPorPatenteAsync($"ZH {n} QQ", t.Admin));
+        Assert.True(buscada.Exitoso, buscada.Mensaje);
+        Assert.Equal(historicoId, buscada.Data!.Id);
+
+        var edicion = await e.Usar(t.Admin, sp => sp.GetRequiredService<VehiculoService>().EditarAsync(
+            new Vehiculo { Id = historicoId, Patente = $"zh{n}qq", Anio = 2015, Color = "Verde", MarcaManual = "Historico", ModeloManual = "Historico" }, t.Admin));
+        Assert.True(edicion.Exitoso, edicion.Mensaje);
+        await using (var db = e.NuevoContexto())
+        {
+            var v = await db.Vehiculos.AsNoTracking().SingleAsync(x => x.Id == historicoId);
+            Assert.Equal(historica, v.Patente);
+            Assert.Equal("Verde", v.Color);
+            Assert.Equal(1, await VehiculoService.ConPatenteCanonica(db.Vehiculos, $"ZH{n}QQ").CountAsync());
+        }
+
+        // Históricas con tabulación y espacio duro internos (el código anterior sólo hacía Trim/ToUpper).
+        foreach (var (sep, prefijo) in new[] { ("\t", "ZJ"), (" ", "ZK") })
+        {
+            await using (var db = e.NuevoContexto())
+            {
+                db.Vehiculos.Add(new Vehiculo { Patente = $"{prefijo}{sep}{n}{sep}QQ", Anio = 2015, MarcaManual = "Historico", ModeloManual = "Historico", Activo = true, FechaCreacion = DateTime.Now });
+                await db.SaveChangesAsync();
+            }
+            var duplicada = await e.Usar(t.Admin, sp => sp.GetRequiredService<VehiculoService>().CrearAsync(
+                new Vehiculo { Patente = $"{prefijo}{n}QQ", Anio = 2020, MarcaManual = "Otra", ModeloManual = "Otra" }, t.Admin));
+            Assert.False(duplicada.Exitoso);
+            Assert.Equal("Ya existe un vehículo con esa patente.", duplicada.Mensaje);
+            var encontrada = await e.Usar(t.Admin, sp => sp.GetRequiredService<VehiculoService>().ObtenerPorPatenteAsync($"{prefijo}-{n}-QQ", t.Admin));
+            Assert.True(encontrada.Exitoso, encontrada.Mensaje);
+        }
+        Assert.Empty(await e.ErroresIntegridad());
+    }
 }
 
 internal static class TallerServiciosPrueba
