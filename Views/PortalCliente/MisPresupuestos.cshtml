@@ -10,7 +10,7 @@ else {
 <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-striped mc-table mc-table--apilada" >
 <thead class="mc-table-heading"><tr><th scope="col">Orden</th><th scope="col">Vehículo</th><th scope="col">Versión</th><th scope="col">Enviado</th><th scope="col">Decisión</th><th scope="col" class="text-end">Total</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
 <tbody>@foreach (var p in Model) {
-<tr><td>#@p.OrdenTrabajoId</td><td>@p.Patente</td><td>@p.NumeroVersion</td><td>@p.FechaEnvio.ToString("dd/MM/yyyy HH:mm")</td><td><span class="mc-state">@p.Decision</span></td><td class="text-end">@p.Total.ToString("C2")</td>
+<tr><td data-label="Orden">#@p.OrdenTrabajoId</td><td data-label="Vehículo">@p.Patente</td><td data-label="Versión">@p.NumeroVersion</td><td data-label="Enviado">@p.FechaEnvio.ToString("dd/MM/yyyy HH:mm")</td><td data-label="Decisión"><span class="mc-state">@p.Decision</span></td><td data-label="Total" class="text-end">@p.Total.ToString("C2")</td>
 <td><a asp-controller="Presupuesto" asp-action="Propio" asp-route-ordenTrabajoId="@p.OrdenTrabajoId" class="btn btn-outline-primary btn-sm">Ver presupuesto</a></td></tr>
 }</tbody></table></div>
 }

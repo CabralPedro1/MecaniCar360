@@ -1,16 +1,8 @@
-// Tablas: etiquetas para el formato apilado en pantallas angostas y, donde se declara, búsqueda y paginación locales.
+// Tablas: búsqueda y paginación locales donde se declaran (data-mc-filtrable). Las etiquetas del formato apilado vienen del servidor (data-label).
 // Sin JavaScript las tablas se muestran completas. No sustituye a los filtros del servidor ni a la autorización.
 (() => {
     'use strict';
     const normalizar = texto => texto.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-
-    for (const tabla of document.querySelectorAll('table.mc-table--apilada')) {
-        // Las columnas de acciones (encabezado sólo para lectores de pantalla) no llevan etiqueta visible.
-        const titulos = [...tabla.querySelectorAll('thead th')].map(th => th.querySelector('.visually-hidden') ? '' : th.textContent.trim());
-        for (const fila of tabla.querySelectorAll('tbody tr')) {
-            [...fila.children].forEach((celda, i) => { if (titulos[i]) celda.dataset.label = titulos[i]; });
-        }
-    }
 
     let contador = 0;
     for (const tabla of document.querySelectorAll('table[data-mc-filtrable]')) {

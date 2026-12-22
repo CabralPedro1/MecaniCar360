@@ -8,9 +8,9 @@
 else
 {
     <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-striped mc-table mc-table--apilada">
-    <thead class="mc-table-heading"><tr><th scope="col">Patente</th><th scope="col">Marca</th><th scope="col">Modelo</th><th scope="col">Año</th><th scope="col"></th></tr></thead>
+    <thead class="mc-table-heading"><tr><th scope="col">Patente</th><th scope="col">Marca</th><th scope="col">Modelo</th><th scope="col">Año</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
     <tbody>@foreach (var v in Model) {
-        <tr><td>@v.Patente</td><td>@v.MarcaVisible</td><td>@v.ModeloVisible</td><td>@v.Anio</td>
+        <tr><td data-label="Patente">@v.Patente</td><td data-label="Marca">@v.MarcaVisible</td><td data-label="Modelo">@v.ModeloVisible</td><td data-label="Año">@v.Anio</td>
         <td><a asp-action="Vehiculo" asp-route-id="@v.Id" class="btn btn-outline-primary btn-sm">Ver detalle</a></td></tr>
     }</tbody></table></div>
 }

@@ -19,9 +19,9 @@ else
             @foreach (var factura in Model)
             {
                 <tr>
-                    <td class="text-break">@factura.NumeroFactura</td><td>@factura.FechaEmision.ToString("dd/MM/yyyy")</td>
-                    <td>@factura.OrdenTrabajo.IngresoVehiculo.Vehiculo.Patente</td>
-                    <td class="text-end">@factura.Total.ToString("C2")</td><td><span class="mc-state">@factura.Estado</span></td>
+                    <td data-label="Número" class="text-break">@factura.NumeroFactura</td><td data-label="Fecha">@factura.FechaEmision.ToString("dd/MM/yyyy")</td>
+                    <td data-label="Vehículo">@factura.OrdenTrabajo.IngresoVehiculo.Vehiculo.Patente</td>
+                    <td data-label="Total" class="text-end">@factura.Total.ToString("C2")</td><td data-label="Estado"><span class="mc-state">@factura.Estado</span></td>
                     <td><a asp-action="DetallePropio" asp-route-facturaId="@factura.Id" class="btn btn-sm btn-outline-primary">Ver detalle</a></td>
                 </tr>
             }
