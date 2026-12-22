@@ -137,9 +137,10 @@ public sealed class ReportesService(MecaniCarContext db, PermisoService permisos
 
     public sealed record ConsumoRepuesto(int RepuestoId, string Nombre, long Cantidad);
 
+    // Un cierre anticipado no registra FechaFin en la orden (CierreOrdenService): el período se toma de la fecha del cierre.
     public static IQueryable<ConsumoRepuesto> ConsumosDeCierres(IQueryable<CierreOrdenMaterial> materiales, DateTime desde, DateTime fin) =>
         materiales.Where(m => m.CantidadUtilizada > 0 &&
-            m.CierreOrden.OrdenTrabajo.FechaFin >= desde && m.CierreOrden.OrdenTrabajo.FechaFin < fin &&
+            m.CierreOrden.Fecha >= desde && m.CierreOrden.Fecha < fin &&
             (m.CierreOrden.OrdenTrabajo.EstadoActual == EstadoOrden.Finalizado || m.CierreOrden.OrdenTrabajo.EstadoActual == EstadoOrden.Entregado))
             .GroupBy(m => new { m.RepuestoId, m.Repuesto.Nombre })
             .Select(g => new ConsumoRepuesto(g.Key.RepuestoId, g.Key.Nombre, g.Sum(m => (long)m.CantidadUtilizada)));

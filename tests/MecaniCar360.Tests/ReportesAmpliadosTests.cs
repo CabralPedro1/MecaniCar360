@@ -167,16 +167,23 @@ public class ReportesAmpliadosTests
         var filtro = new Repuesto { Id = 1, SKU = "F", Nombre = "Filtro" };
         var otro = new Repuesto { Id = 2, SKU = "O", Nombre = "Otro" };
         var normal = new OrdenTrabajo { Id = 1, FechaFin = desde, EstadoActual = EstadoOrden.Entregado };
-        var cancelada = new OrdenTrabajo { Id = 2, FechaFin = desde, EstadoActual = EstadoOrden.Finalizado };
+        // Como en CierreOrdenService: la orden cerrada queda Finalizado sin FechaFin; la fecha está en el cierre.
+        var cancelada = new OrdenTrabajo { Id = 2, FechaFin = null, EstadoActual = EstadoOrden.Finalizado };
+        var cerradaFuera = new OrdenTrabajo { Id = 5, FechaFin = null, EstadoActual = EstadoOrden.Finalizado };
         var pendiente = new OrdenTrabajo { Id = 3, FechaFin = desde, EstadoActual = EstadoOrden.EnReparacion };
         var fuera = new OrdenTrabajo { Id = 4, FechaFin = fin, EstadoActual = EstadoOrden.Finalizado };
-        var cierre = new CierreOrden { OrdenTrabajoId = cancelada.Id, OrdenTrabajo = cancelada };
+        var cierre = new CierreOrden { OrdenTrabajoId = cancelada.Id, OrdenTrabajo = cancelada, Fecha = desde.AddDays(3) };
         cancelada.Cierre = cierre;
+        var cierreFuera = new CierreOrden { OrdenTrabajoId = cerradaFuera.Id, OrdenTrabajo = cerradaFuera, Fecha = fin };
+        cerradaFuera.Cierre = cierreFuera;
         var materiales = new[] {
             new CierreOrdenMaterial { CierreOrden = cierre, Repuesto = filtro, RepuestoId = filtro.Id,
                 CantidadComprometida = 10, CantidadUtilizada = 3, CantidadReintegrada = 7 },
             new CierreOrdenMaterial { CierreOrden = cierre, Repuesto = otro, RepuestoId = otro.Id,
-                CantidadComprometida = 5, CantidadUtilizada = 0, CantidadReintegrada = 5 }
+                CantidadComprometida = 5, CantidadUtilizada = 0, CantidadReintegrada = 5 },
+            // Cierre posterior al período: no se cuenta.
+            new CierreOrdenMaterial { CierreOrden = cierreFuera, Repuesto = filtro, RepuestoId = filtro.Id,
+                CantidadComprometida = 4, CantidadUtilizada = 4, CantidadReintegrada = 0 }
         };
         MovimientoStock M(OrdenTrabajo orden, Repuesto repuesto, int cantidad, TipoMovimientoStock tipo, string? detalle = null) =>
             new() { OrdenTrabajo = orden, OrdenTrabajoId = orden.Id, Repuesto = repuesto, RepuestoId = repuesto.Id,
