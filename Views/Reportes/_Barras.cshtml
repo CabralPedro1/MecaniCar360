@@ -12,6 +12,7 @@
 }
 else
 {
+    <div class="mc-grafico">
     <svg viewBox="0 0 700 260" class="w-100" role="img" aria-labelledby="@(Model.Id)-titulo">
         <title id="@(Model.Id)-titulo">@Model.Titulo</title>
         <line x1="30" y1="210" x2="690" y2="210" stroke="currentColor" />
@@ -21,7 +22,7 @@ else
             var alto = (double)(170m * b.Valor / tope);
             var x = 40 + i * paso + (paso - ancho) / 2;
             <g>
-                <rect x="@N(x)" y="@N(210 - alto)" width="@N(ancho)" height="@N(alto)" fill="@Model.Color" />
+                <rect x="@N(x)" y="@N(210 - alto)" width="@N(ancho)" height="@N(alto)" fill="@Model.Color" class="mc-graf-item" data-indice="@i" data-etiqueta="@b.Etiqueta" data-valor="@b.Texto" />
                 <text x="@N(x + ancho / 2)" y="@N(210 - alto - 5)" text-anchor="middle" font-size="12">@b.Texto</text>
                 <text x="@N(x + ancho / 2)" y="228" text-anchor="middle" font-size="12">@b.Etiqueta</text>
             </g>
@@ -32,8 +33,9 @@ else
             <caption>Datos del gráfico: @Model.Titulo</caption>
             <thead class="mc-table-heading"><tr><th scope="col">Categoría</th><th scope="col">Valor</th></tr></thead>
             <tbody>
-            @foreach (var b in Model.Barras) { <tr><td>@b.Etiqueta</td><td>@b.Texto</td></tr> }
+            @for (var j = 0; j < Model.Barras.Count; j++) { <tr data-indice="@j" tabindex="0"><td>@Model.Barras[j].Etiqueta</td><td>@Model.Barras[j].Texto</td></tr> }
             </tbody>
         </table>
+    </div>
     </div>
 }
