@@ -221,7 +221,7 @@
     .mc-feature { display: block; padding: 1.25rem; }
     .mc-feature img { width: 100%; height: auto; }
     .mc-panel-title, .mc-entry { padding: .875rem; gap: .55rem; }
-    .mc-status { font-size: .72rem; padding-inline: .45rem; }
+    .mc-status { font-size: .75rem; padding-inline: .45rem; }
     .mc-app main .mc-panel-title h2 { font-size: 1.04rem; }
     .mc-page-header time { display: none; }
     .mc-progress li { font-size: .7rem; }
@@ -286,7 +286,7 @@
 .mc-status::before { content: ''; flex: none; height: 6px; width: 6px; background: currentColor; border-radius: 50%; }
 .mc-age-since, .mc-age-unknown { display: block; }
 .mc-order-state { min-width: 0; display: grid; justify-items: end; text-align: right; }
-.mc-order-state .mc-age .badge { white-space: normal; line-height: 1.3; font-size: .7rem; border-radius: 1rem; }
+.mc-order-state .mc-age .badge { white-space: normal; line-height: 1.3; font-size: .75rem; border-radius: 1rem; }
 .mc-orders details:not([open]) :is(.mc-age-since, .mc-age-unknown) { display: none; }
 .mc-orders details:not([open]) .mc-age-label {
     position: absolute;
@@ -356,7 +356,7 @@
     .mc-filter-orders button { padding-inline: .6rem; }
     .mc-order-state, .mc-entry > .mc-status { max-width: 36%; }
     .mc-order-state { overflow-wrap: anywhere; }
-    .mc-entry .mc-status { font-size: .69rem; gap: .25rem; }
+    .mc-entry .mc-status { font-size: .75rem; gap: .25rem; }
     .mc-entry .mc-car { width: 2.15rem; height: 2.15rem; }
     .mc-entry .mc-car svg { width: 1.25rem; height: 1.25rem; }
 }
@@ -459,3 +459,6 @@
 .mc-app main .nav-link { color: #0a58ca; }
 .mc-app main .nav-link.active, .mc-app main .nav-link:hover { color: #084298; }
 .mc-table-tools .btn { min-height: 2.25rem; }
+
+/* Tamaño mínimo de texto legible (12 px) en etiquetas y antigüedad de las listas */
+.mc-app main .badge, .mc-app main .mc-age-label { font-size: max(.75rem, 12px); }
