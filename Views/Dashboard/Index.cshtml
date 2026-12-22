@@ -9,9 +9,10 @@
         Model.Accesos.Any(a => a.Nombre == nombre) ? Url.Action(accion, controlador) : null;
     var turnos = Destino("Turnos", "Turno", "Agenda");
     var ordenes = Destino("Órdenes", "OrdenTrabajo", "Index");
+    var enTaller = Destino("Vehículos en taller", "IngresoVehiculo", "EnTaller");
     var facturas = Destino("Facturación", "Factura", "Index");
     var tarjetas = new[] {
-        ("Turnos de hoy", Model.TurnosHoy.ToString(), turnos), ("Vehículos en taller", Model.EnTaller.ToString(), ordenes),
+        ("Turnos de hoy", Model.TurnosHoy.ToString(), turnos), ("Vehículos en taller", Model.EnTaller.ToString(), enTaller),
         ("Órdenes activas", Model.OrdenesActivas.ToString(), ordenes), ("Esperando aprobación", Model.EsperandoAprobacion.ToString(), ordenes),
         ("En reparación", Model.EnReparacion.ToString(), ordenes), ("Finalizadas pendientes de entrega", Model.PendientesEntrega.ToString(), ordenes),
         ("Facturado este mes", Model.FacturadoMes.ToString("C2", es), facturas), ("Saldo pendiente de cobro", Model.SaldoPendiente.ToString("C2", es), facturas)

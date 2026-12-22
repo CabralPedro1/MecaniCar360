@@ -47,7 +47,7 @@ public sealed class DashboardService(MecaniCarContext db, PermisoService permiso
         model.Meses = Enumerable.Range(0, 6).Select(n => inicio.AddMonths(n))
             .Select(m => new DashboardMes(m, grupos.SingleOrDefault(g => g.Year == m.Year && g.Month == m.Month)?.Cantidad ?? 0)).ToList();
         foreach (var a in new[] {
-            ("Turnos", "Turno", "Index", "TURNO_VER"), ("Órdenes", "OrdenTrabajo", "Index", "ORDEN_VER"),
+            ("Turnos", "Turno", "Index", "TURNO_VER"), ("Vehículos en taller", "IngresoVehiculo", "EnTaller", "INGRESO_VER"), ("Órdenes", "OrdenTrabajo", "Index", "ORDEN_VER"),
             ("Clientes", "Persona", "Clientes", "PERSONA_VER"), ("Stock", "Stock", "Index", "STOCK_VER"),
             ("Facturación", "Factura", "Index", "FACTURA_VER"), ("Garantías", "Garantia", "Index", "GARANTIA_VER"),
             ("Auditoría", "Auditoria", "Index", "AUDITORIA_VER") })
