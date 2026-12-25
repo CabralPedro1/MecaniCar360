@@ -1,0 +1,58 @@
+# Compila y ejecuta las pruebas que no necesitan SQL Server.
+# La integración SQL, la concurrencia y el E2E del circuito exigen una base aislada y se ejecutan aparte.
+name: Pruebas
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    # La protección de master exige este nombre: si cambia, hay que actualizar la regla.
+    name: pruebas
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Compilar
+        run: dotnet build tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false
+
+      - name: Pruebas .NET sin SQL
+        run: dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --no-build --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~SqlTests&FullyQualifiedName!~SqlIntegrationTests'
+
+      - name: Pruebas de JavaScript
+        run: node --test "tests/browser/*.test.cjs"
+
+      - name: Preparar Playwright
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npx playwright install chromium
+
+      - name: Pruebas de configuración y navegador
+        working-directory: tests/e2e
+        # cmd evita que powershell.exe 5.1 herede los módulos de PowerShell 7 y pierda Get-FileHash.
+        shell: cmd
+        env:
+          # Sólo para los procesos de este paso: dos pruebas ejecutan scripts .ps1 del repositorio.
+          PSExecutionPolicyPreference: Bypass
+        run: node --test "config-tests/*.test.mjs"
