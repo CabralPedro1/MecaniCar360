@@ -50,6 +50,8 @@ jobs:
 
       - name: Pruebas de configuración y navegador
         working-directory: tests/e2e
+        # cmd evita que powershell.exe 5.1 herede los módulos de PowerShell 7 y pierda Get-FileHash.
+        shell: cmd
         env:
           # Sólo para los procesos de este paso: dos pruebas ejecutan scripts .ps1 del repositorio.
           PSExecutionPolicyPreference: Bypass
