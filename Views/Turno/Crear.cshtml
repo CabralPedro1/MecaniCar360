@@ -22,7 +22,7 @@
 @if (inmediata) {
 <div class="form-check mb-3"><input asp-for="AtencionInmediata" class="form-check-input" /><label class="form-label" asp-for="AtencionInmediata">Atención inmediata (hora del servidor)</label></div>
 }
-<div class="mb-3"><label class="form-label" for="fecha-turno">Fecha</label><input id="fecha-turno" type="date" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+<div class="mb-3"><label class="form-label" for="fecha-turno">Fecha</label><input id="fecha-turno" type="date" max="@(((DateTime)ViewBag.FechaMaxima).ToString("yyyy-MM-dd"))" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" class="form-control" required /></div>
 <div class="mb-3"><label class="form-label" for="horario-turno">Horario</label>
 <select asp-for="FechaInicio" id="horario-turno" data-seleccionado="@Model.FechaInicio?.ToString("yyyy-MM-ddTHH:mm")" class="form-select" required><option value="">Seleccione horario</option></select>
 <span asp-validation-for="FechaInicio" class="text-danger"></span><p id="aviso-horarios" role="status" class="text-danger"></p></div>

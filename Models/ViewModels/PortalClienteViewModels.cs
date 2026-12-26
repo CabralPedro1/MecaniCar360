@@ -29,6 +29,8 @@ public sealed class NuevoTurnoPropioViewModel
     public TipoTurno Tipo { get; set; }
     [Range(1, int.MaxValue), Display(Name = "Servicio")]
     public int? ServicioId { get; set; }
+    /// Precio que mostró el formulario por cada servicio: permite detectar un cambio antes de aceptar.
+    public Dictionary<int, decimal> PreciosVistos { get; set; } = new();
     [Required, Display(Name = "Fecha y hora")]
     public DateTime? FechaInicio { get; set; }
     [Required, StringLength(500)]

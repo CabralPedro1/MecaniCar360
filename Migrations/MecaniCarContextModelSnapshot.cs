@@ -409,6 +409,9 @@ namespace MecaniCar360.Migrations
                     b.Property<int>("CupoDiario")
                         .HasColumnType("int");
 
+                    b.Property<int>("DiasMaximosReserva")
+                        .HasColumnType("int");
+
                     b.Property<int>("ToleranciaMinutos")
                         .HasColumnType("int");
 
@@ -423,6 +426,8 @@ namespace MecaniCar360.Migrations
                         {
                             t.HasCheckConstraint("CK_ConfiguracionRecepcion_Cupo", "[CupoDiario] >= 0");
 
+                            t.HasCheckConstraint("CK_ConfiguracionRecepcion_DiasMaximos", "[DiasMaximosReserva] BETWEEN 1 AND 365");
+
                             t.HasCheckConstraint("CK_ConfiguracionRecepcion_Tolerancia", "[ToleranciaMinutos] BETWEEN 0 AND 1440");
 
                             t.HasCheckConstraint("CK_ConfiguracionRecepcion_Unica", "[Id] = 1");
@@ -433,6 +438,7 @@ namespace MecaniCar360.Migrations
                         {
                             Id = 1,
                             CupoDiario = 24,
+                            DiasMaximosReserva = 30,
                             ToleranciaMinutos = 30,
                             ZonaHoraria = "Argentina Standard Time"
                         });
@@ -2327,6 +2333,9 @@ namespace MecaniCar360.Migrations
 
                     b.Property<string>("Observaciones")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ServicioAceptadoEl")
+                        .HasColumnType("datetime2");
 
                     b.Property<int?>("ServicioId")
                         .HasColumnType("int");

@@ -119,6 +119,7 @@ public sealed class TurnoAtencionInmediataSqlTests
             var vehiculos = Enumerable.Range(0, 2).Select(i => new Vehiculo { Marca = marca, Modelo = modelo,
                 Patente = "AI" + s[..3].ToUpper() + i, Anio = 2024, Kilometraje = 100 }).ToArray();
             foreach (var v in vehiculos) db.DominiosVehiculares.Add(new DominioVehicular { PersonaId = persona, Vehiculo = v, FechaDesde = DateTime.Now.AddDays(-1) });
+            (await db.ConfiguracionRecepcion.SingleAsync()).DiasMaximosReserva = 365; // Las fechas de prueba superan el plazo predeterminado.
             await db.SaveChangesAsync();
             return new Cliente(usuario, persona, vehiculos.Select(v => v.Id).ToArray());
         }
@@ -296,7 +297,7 @@ public sealed class TurnoAtencionInmediataSqlTests
         await using var e = await Entorno.CrearAsync(TodoElDia);
         var s = Sufijo();
         var cliente = await e.ClienteHabilitado(s);
-        var fecha = Futuro(400 + Random.Shared.Next(0, 300));
+        var fecha = Futuro(30 + Random.Shared.Next(0, 300));
         var r = await e.Usar(cliente.UsuarioId, sp => sp.GetRequiredService<TurnoService>()
             .CrearPropioAsync(cliente.UsuarioId, cliente.Vehiculos[0], TipoTurno.Diagnostico, fecha, "Reserva del cliente"));
         Assert.True(r.Exitoso, r.Mensaje);

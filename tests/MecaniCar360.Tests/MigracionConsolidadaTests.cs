@@ -22,7 +22,7 @@ public class MigracionConsolidadaTests
         var ids = tipos.Select(t => Assert.Single(t.GetCustomAttributes(typeof(MigrationAttribute), false).Cast<MigrationAttribute>()).Id)
             .OrderBy(id => id, StringComparer.Ordinal);
         // Toda migración posterior a la consolidada es incremental y debe declararse aquí.
-        Assert.Equal(new[] { "20261217012633_InitialCreate", "20261226003000_CatalogoServicios" }, ids);
+        Assert.Equal(new[] { "20261217012633_InitialCreate", "20261226003000_CatalogoServicios", "20261226010000_AceptacionYAnticipacion" }, ids);
     }
 
     [Fact]

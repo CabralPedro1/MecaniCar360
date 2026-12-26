@@ -33,6 +33,9 @@ namespace MecaniCar360.Models
 
         public decimal? ServicioPrecio { get; set; }
 
+        // Momento en que el cliente aceptó ese precio: al reservar en el portal o en la recepción.
+        public DateTime? ServicioAceptadoEl { get; set; }
+
         // =====================================
         // AGENDA
         // =====================================

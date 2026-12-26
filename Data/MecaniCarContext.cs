@@ -486,10 +486,11 @@ namespace MecaniCar360.Data
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_Unica", "[Id] = 1");
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_Cupo", "[CupoDiario] >= 0");
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_Tolerancia", "[ToleranciaMinutos] BETWEEN 0 AND 1440");
+                    t.HasCheckConstraint("CK_ConfiguracionRecepcion_DiasMaximos", "[DiasMaximosReserva] BETWEEN 1 AND 365");
                 });
                 e.Property(x => x.Id).ValueGeneratedNever();
                 e.Property(x => x.ZonaHoraria).HasMaxLength(100).IsRequired();
-                e.HasData(new ConfiguracionRecepcion { Id = 1, CupoDiario = 24, ToleranciaMinutos = 30,
+                e.HasData(new ConfiguracionRecepcion { Id = 1, CupoDiario = 24, ToleranciaMinutos = 30, DiasMaximosReserva = 30,
                     ZonaHoraria = "Argentina Standard Time" });
             });
             modelBuilder.Entity<CupoRecepcionFecha>(e =>

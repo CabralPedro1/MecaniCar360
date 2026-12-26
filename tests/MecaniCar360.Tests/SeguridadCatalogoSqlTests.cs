@@ -1459,8 +1459,9 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         var marca = new Marca { Nombre = "TT" + s }; var modelo = new Modelo { Nombre = "TT" + s, Marca = marca };
         var vehiculos = Enumerable.Range(0, 3).Select(i => new Vehiculo { Marca = marca, Modelo = modelo, Patente = "ZT" + s[..3].ToUpper() + i, Anio = 2024, Kilometraje = 100 }).ToArray();
         foreach (var v in vehiculos) db.DominiosVehiculares.Add(new DominioVehicular { PersonaId = cliente, Vehiculo = v, FechaDesde = DateTime.Now.AddDays(-1) });
+        (await db.ConfiguracionRecepcion.SingleAsync()).DiasMaximosReserva = 365; // Las fechas de prueba superan el plazo predeterminado.
         await db.SaveChangesAsync();
-        var slot = DateTime.Today.AddDays(60 + Random.Shared.Next(0, 600)).AddHours(10);
+        var slot = DateTime.Today.AddDays(60 + Random.Shared.Next(0, 240)).AddHours(10);
         while (await db.Turnos.AnyAsync(t => t.FechaInicio.Date == slot.Date) || await db.CuposRecepcionFecha.AnyAsync(x => x.Fecha == slot.Date)) slot = slot.AddDays(1);
         return new Taller(admin, m1, m2, cliente, vehiculos.Select(v => v.Id).ToArray(), slot);
     }

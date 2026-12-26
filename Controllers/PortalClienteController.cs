@@ -156,7 +156,8 @@ public sealed class PortalClienteController(
         if (ModelState.IsValid)
         {
             var r = await turnos.CrearPropioAsync(Actor, model.VehiculoId, model.Tipo,
-                model.FechaInicio, model.Motivo, model.Observaciones, model.ServicioId);
+                model.FechaInicio, model.Motivo, model.Observaciones, model.ServicioId,
+                model.ServicioId is { } elegido && model.PreciosVistos.TryGetValue(elegido, out var visto) ? visto : null);
             if (r.Exitoso)
             {
                 TempData["Ok"] = r.Mensaje;
@@ -172,6 +173,7 @@ public sealed class PortalClienteController(
         var r = await vehiculos.ObtenerVehiculosPropiosAsync(Actor);
         if (!r.Exitoso) return false;
         ViewBag.Servicios = await turnos.ObtenerServiciosOfrecidosAsync();
+        ViewBag.FechaMaxima = await turnos.FechaMaximaReservaAsync();
         ViewBag.Vehiculos = new SelectList(r.Data!.Select(v => new
         { v.Id, Nombre = $"{v.Patente} — {v.MarcaVisible} {v.ModeloVisible}" }), "Id", "Nombre", model.VehiculoId);
         return true;

@@ -21,7 +21,7 @@ public sealed class ConfiguracionAgendaController(RecepcionAgendaService agenda)
     public async Task<IActionResult> Guardar(ConfiguracionAgendaViewModel model)
     {
         if (!ModelState.IsValid) return View("Index", model);
-        var r = await agenda.GuardarAsync(Actor, model.CupoDiario, model.ToleranciaMinutos);
+        var r = await agenda.GuardarAsync(Actor, model.CupoDiario, model.ToleranciaMinutos, diasMaximos: model.DiasMaximosReserva);
         if (!r.Exitoso) { ModelState.AddModelError("", r.Mensaje); return View("Index", model); }
         TempData["Ok"] = r.Mensaje;
         return RedirectToAction(nameof(Index));

@@ -384,6 +384,23 @@ namespace MecaniCar360.Services
 
 
                 // =====================================
+                // SERVICIO DE PRECIO YA ACEPTADO
+                // =====================================
+
+                var aceptadoAlReservar = turno.ServicioAceptadoEl.HasValue;
+                if (!aceptadoAlReservar && turno.ServicioNombre != null && model.AceptaPrecioServicio)
+                    turno.ServicioAceptadoEl = DateTime.Now;
+                var presupuesto = PresupuestoService.AprobadoPorAceptacion(orden, turno, usuarioSolicitanteId, aceptadoAlReservar);
+                if (presupuesto != null)
+                {
+                    _context.Presupuestos.Add(presupuesto);
+                    await _context.SaveChangesAsync();
+                    _auditoria.RegistrarOperacion("PRESUPUESTO_APROBADO", "PresupuestoVersion", presupuesto.Versiones.Single().Id, usuarioSolicitanteId,
+                        $"Orden #{orden.Id}; servicio aceptado por el cliente {(aceptadoAlReservar ? "al reservar" : "en la recepción")}.");
+                }
+
+
+                // =====================================
                 // CONFIRMAR TRANSACCIÓN
                 // =====================================
 
@@ -395,7 +412,8 @@ namespace MecaniCar360.Services
 
                 return ServiceResult<OrdenTrabajo>.Ok(
                     orden,
-                    "Ingreso del vehículo y orden de trabajo registrados correctamente.");
+                    "Ingreso del vehículo y orden de trabajo registrados correctamente." +
+                    (presupuesto != null ? " El presupuesto del servicio quedó aprobado." : ""));
             }
             catch (DbUpdateException ex)
                 when (EsViolacionUnicidad(ex))

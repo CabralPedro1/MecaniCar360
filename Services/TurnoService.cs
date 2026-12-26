@@ -248,8 +248,12 @@ namespace MecaniCar360.Services
                 usuarioId,
                 observaciones,
                 atencionInmediata,
-                servicioId);
+                servicioId,
+                precioVisto: null); // el cliente acepta el precio en la recepción
         }
+
+        /// Último día que admite reservas.
+        public Task<DateTime> FechaMaximaReservaAsync() => _agendaService.FechaMaximaReservaAsync();
 
         /// Servicios que se ofrecen al reservar. Sin permiso propio: lo piden los formularios de alta, ya autorizados.
         public Task<List<Servicio>> ObtenerServiciosOfrecidosAsync() =>
@@ -266,7 +270,8 @@ namespace MecaniCar360.Services
             DateTime? fechaInicio,
             string motivo,
             string? observaciones = null,
-            int? servicioId = null)
+            int? servicioId = null,
+            decimal? precioVisto = null)
         {
             if (!await _permisoService.TienePermisoAsync(
                 usuarioId,
@@ -278,6 +283,10 @@ namespace MecaniCar360.Services
 
             if (FaltaServicioDelCliente(tipo, servicioId))
                 return ServiceResult.Error("Seleccione el servicio que necesita.");
+
+            // Reservar equivale a aceptar el precio: no se admite sin saber cuál vio el cliente.
+            if (tipo == TipoTurno.Servicio && !precioVisto.HasValue)
+                return ServiceResult.Error("Revise el precio del servicio y vuelva a confirmar.");
 
             var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
@@ -304,7 +313,8 @@ namespace MecaniCar360.Services
                 usuarioId,
                 observaciones,
                 atencionInmediata: false, // el cliente sólo reserva turnos programados
-                servicioId);
+                servicioId,
+                precioVisto);
         }
 
         private async Task<ServiceResult> CrearInternoAsync(
@@ -316,7 +326,8 @@ namespace MecaniCar360.Services
             int usuarioId,
             string? observaciones,
             bool atencionInmediata,
-            int? servicioId)
+            int? servicioId,
+            decimal? precioVisto)
         {
             // ---------------------------------
             // VALIDACIONES BÁSICAS
@@ -413,6 +424,8 @@ namespace MecaniCar360.Services
                     .FirstOrDefaultAsync(s => s.Id == servicioId.Value && s.Activo);
                 if (servicio == null)
                     return ServiceResult.Error("El servicio elegido ya no está disponible. Seleccione otro.");
+                if (precioVisto.HasValue && precioVisto.Value != servicio.Precio)
+                    return ServiceResult.Error($"El precio de {servicio.Nombre} cambió a $ {servicio.Precio:N2}. Revíselo y vuelva a confirmar.");
             }
 
 
@@ -429,6 +442,7 @@ namespace MecaniCar360.Services
                 ServicioId = servicio?.Id,
                 ServicioNombre = servicio?.Nombre,
                 ServicioPrecio = servicio?.Precio,
+                ServicioAceptadoEl = servicio != null && precioVisto.HasValue ? DateTime.Now : null,
                 FechaInicio = fechaEfectiva,
                 Estado = EstadoTurno.Confirmado,
                 FechaCreacion = DateTime.Now,

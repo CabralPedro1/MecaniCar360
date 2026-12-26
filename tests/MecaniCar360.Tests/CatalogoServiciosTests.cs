@@ -55,7 +55,7 @@ public class CatalogoServiciosTests
     {
         var servicio = new Servicio { Id = 4, Nombre = "Cambio de aceite", Precio = 60000m };
         var turno = new Turno { Tipo = TipoTurno.Servicio, ServicioId = 4, Servicio = servicio, ServicioNombre = "Cambio de aceite", ServicioPrecio = 45000m };
-        var presupuesto = PresupuestoService.BorradorInicial(new OrdenTrabajo { Id = 8, IngresoVehiculo = new IngresoVehiculo { Turno = turno } });
+        var presupuesto = PresupuestoService.BorradorInicial(new OrdenTrabajo { Id = 8 }, turno);
         var item = Assert.Single(presupuesto.Items);
         Assert.Equal("Cambio de aceite", item.Descripcion);
         Assert.Equal(1, item.Cantidad);
@@ -68,10 +68,77 @@ public class CatalogoServiciosTests
     [Fact]
     public void Presupuesto_SinServicioElegido_SigueVacio()
     {
-        var presupuesto = PresupuestoService.BorradorInicial(new OrdenTrabajo { Id = 8, IngresoVehiculo = new IngresoVehiculo { Turno = new Turno() } });
+        var presupuesto = PresupuestoService.BorradorInicial(new OrdenTrabajo { Id = 8 }, new Turno());
         Assert.Empty(presupuesto.Items);
         Assert.Equal(0m, presupuesto.Total);
     }
+
+    private static Turno Reservado(DateTime? aceptado) => new()
+    {
+        Tipo = TipoTurno.Servicio, ServicioId = 4, ServicioNombre = "Cambio de aceite", ServicioPrecio = 45000m,
+        ServicioAceptadoEl = aceptado, CreadoPorUsuarioId = 21
+    };
+
+    [Theory]
+    [InlineData(true, 21)]
+    [InlineData(false, 7)]
+    public void ServicioAceptado_GeneraPresupuestoAprobado_ConQuienLoDecidio(bool alReservar, int decide)
+    {
+        var aceptado = new DateTime(2026, 12, 20, 10, 0, 0);
+        var presupuesto = PresupuestoService.AprobadoPorAceptacion(new OrdenTrabajo { Id = 8 }, Reservado(aceptado), 7, alReservar)!;
+        Assert.Equal(EstadoPresupuesto.Aprobado, presupuesto.Estado);
+        Assert.Equal(45000m, presupuesto.Total);
+        var version = Assert.Single(presupuesto.Versiones);
+        Assert.Equal((1, 45000m, EstadoPresupuestoVersion.Aprobado), (version.NumeroVersion, version.Total, version.Decision));
+        Assert.Equal((aceptado, decide), (version.FechaDecision, version.DecididaPorUsuarioId));
+        Assert.Equal(7, version.EnviadaPorUsuarioId);
+        var item = Assert.Single(version.Items);
+        Assert.Equal(("Cambio de aceite", 1, 45000m), (item.Descripcion, item.Cantidad, item.PrecioUnitario));
+    }
+
+    [Fact]
+    public void SinAceptacionOSinServicio_NoSeApruebaNada()
+    {
+        Assert.Null(PresupuestoService.AprobadoPorAceptacion(new OrdenTrabajo { Id = 8 }, Reservado(null), 7, false));
+        Assert.Null(PresupuestoService.AprobadoPorAceptacion(new OrdenTrabajo { Id = 8 }, new Turno { ServicioAceptadoEl = DateTime.Now }, 7, true));
+    }
+
+    [Theory]
+    [InlineData("Cambio de aceite", 45000, null, true)]
+    [InlineData("Cambio de aceite", 40000, null, false)]
+    [InlineData("Pastillas de freno", 45000, null, false)]
+    [InlineData("Cambio de aceite", 45000, 3, false)]
+    public void ItemDelServicio_SeProtegeSoloSiFueAceptado(string descripcion, int precio, int? repuesto, bool esperado)
+    {
+        var item = new PresupuestoItem { Descripcion = descripcion, Cantidad = 1, PrecioUnitario = precio, RepuestoId = repuesto };
+        Assert.Equal(esperado, PresupuestoService.EsServicioAceptado(Reservado(DateTime.Now), item));
+        Assert.False(PresupuestoService.EsServicioAceptado(Reservado(null), item));
+    }
+
+    [Fact]
+    public void FechaMaxima_IncluyeElUltimoDiaDelPlazo() =>
+        Assert.Equal(new DateTime(2027, 1, 24), RecepcionAgendaService.FechaMaxima(new DateTime(2026, 12, 25, 21, 0, 0), 30));
+
+    [Fact]
+    public async Task Formulario_RecibeElPrecioQueVioElCliente()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddControllersWithViews(o => o.ModelBinderProviders.Insert(0, new MecaniCar360.Helpers.DecimalFormularioBinderProvider()));
+        await using var app = builder.Build();
+        using var scope = app.Services.CreateScope();
+        var controller = new BindingController { ControllerContext = new ControllerContext {
+            HttpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider } } };
+        var campos = new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
+        { ["ServicioId"] = "9", ["PreciosVistos[4]"] = "45000.00", ["PreciosVistos[9]"] = "80000.50" };
+        var modelo = new NuevoTurnoPropioViewModel();
+        Assert.True(await controller.TryUpdateModelAsync(modelo, "", new FormValueProvider(BindingSource.Form, new FormCollection(campos),
+            System.Globalization.CultureInfo.GetCultureInfo("es-AR")), m => m.ServicioId, m => m.PreciosVistos));
+        Assert.Equal(9, modelo.ServicioId);
+        Assert.Equal(80000.50m, modelo.PreciosVistos[9]);
+        Assert.Equal(2, modelo.PreciosVistos.Count);
+    }
+
+    private sealed class BindingController : Controller { }
 
     [Fact]
     public async Task ActorSinPermiso_NoConsultaNiModificaElCatalogo()
@@ -125,6 +192,7 @@ public class CatalogoServiciosTests
         Assert.Equal(!conServicios, html.Contains("Todavía no hay servicios publicados."));
         if (!conServicios) return;
         Assert.Contains($"Cambio de aceite — $ {45000m:N2}", html);
+        Assert.Contains("name=\"PreciosVistos[4]\" value=\"45000.00\"", html);
         Assert.Matches("<option[^>]*value=\"9\"[^>]*selected", html);
         Assert.DoesNotMatch("<option[^>]*value=\"4\"[^>]*selected", html);
     }

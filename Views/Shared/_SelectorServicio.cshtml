@@ -18,6 +18,17 @@
         </select>
         <span class="text-danger field-validation-valid" data-valmsg-for="ServicioId" data-valmsg-replace="true"></span>
         <p id="descripcion-servicio" class="text-muted mb-0" role="status"></p>
-        <small class="text-muted">Ese es el precio del servicio. Cualquier trabajo adicional se presupuesta aparte.</small>
+        @if (Model.Obligatorio)
+        {
+            @foreach (var s in Model.Servicios)
+            {
+                <input type="hidden" name="PreciosVistos[@s.Id]" value="@s.Precio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" />
+            }
+            <small class="text-muted">Al confirmar el turno acepta el servicio al precio indicado. Cualquier trabajo adicional se presupuesta aparte y requiere su aprobación.</small>
+        }
+        else
+        {
+            <small class="text-muted">El cliente confirma el precio al entregar el vehículo.</small>
+        }
     }
 </div>
