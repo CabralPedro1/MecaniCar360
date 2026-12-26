@@ -59,7 +59,7 @@
         }
         else if (editar)
         {
-            <form asp-action="EliminarItem" method="post" onsubmit="return confirm('¿Eliminar este ítem del presupuesto?');">
+            <form asp-action="EliminarItem" method="post" data-confirmar="¿Eliminar este ítem del presupuesto?" data-confirmar-detalle="@item.Descripcion">
                 @Html.AntiForgeryToken()
         <input type="hidden" name="ordenTrabajoId" value="@Model.OrdenTrabajoId" />
                 <input type="hidden" name="presupuestoId" value="@Model.Id" />

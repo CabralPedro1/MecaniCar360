@@ -56,7 +56,7 @@ namespace MecaniCar360.Patterns.Observer
 
                 <p>
                     Estado actual:
-                    <strong>{orden.EstadoActual}</strong>
+                    <strong>{MecaniCar360.Helpers.PresentacionOrden.Estado(orden.EstadoActual)}</strong>
                 </p>
 
                 <p>
