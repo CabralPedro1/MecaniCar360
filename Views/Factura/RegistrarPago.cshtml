@@ -19,7 +19,7 @@
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>
     @if (factura.Estado == EstadoFactura.Emitida && saldo > 0)
     {
-        <form asp-action="RegistrarPago" method="post" class="mc-form-panel">
+        <form asp-action="RegistrarPago" method="post" class="mc-form-panel" data-confirmar="¿Registrar el pago?" data-confirmar-detalle="Una vez registrado no se puede modificar ni anular." data-confirmar-campos="Monto MetodoPago" data-confirmar-boton="Registrar pago" data-confirmar-tipo="principal">
             @Html.AntiForgeryToken()
             <input asp-for="FacturaId" type="hidden" />
             <input asp-for="SaldoEsperado" type="hidden" />

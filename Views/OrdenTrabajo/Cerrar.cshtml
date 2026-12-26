@@ -22,7 +22,7 @@
     }
     <p><strong>Diagnóstico:</strong> @(Model.DiagnosticoCobrable ? $"se cobrará {Model.CostoDiagnostico:C2}" : "no se cobrará (sin diagnóstico realizado o sin costo establecido por el mecánico o ADMIN)")</p>
 
-    <form asp-action="Cerrar" method="post" class="mc-form-panel">
+    <form asp-action="Cerrar" method="post" class="mc-form-panel" data-confirmar="@(cancelacion ? "¿Cancelar la reparación?" : "¿Cerrar la orden?")" data-confirmar-detalle="La orden no se puede reabrir. Se rechaza el presupuesto pendiente, si lo hay, y el material no utilizado vuelve al stock." data-confirmar-campos="cierre-motivo">
         <input type="hidden" name="OrdenTrabajoId" value="@Model.OrdenTrabajoId" />
 
         <div class="mb-3">

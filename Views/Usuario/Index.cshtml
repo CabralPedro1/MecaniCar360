@@ -57,7 +57,7 @@
                     }
                     @if (puedeCambiarEstado)
                     {
-                        <form asp-action="CambiarEstado" asp-route-id="@usuario.Id" method="post" class="d-inline">
+                        <form asp-action="CambiarEstado" asp-route-id="@usuario.Id" method="post" class="d-inline" data-confirmar="@(usuario.Activo ? $"¿Desactivar la cuenta {usuario.Username}?" : null)" data-confirmar-detalle="La persona no podrá iniciar sesión. Puede volver a activarse cuando quiera.">
                             @Html.AntiForgeryToken()
                             <button type="submit" class="btn btn-secondary btn-sm">@(usuario.Activo ? "Desactivar" : "Activar")</button>
                         </form>

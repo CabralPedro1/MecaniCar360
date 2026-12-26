@@ -70,6 +70,15 @@
     border-radius: 1rem;
     color: var(--mc-text);
 }
+#mc-confirmar { width: min(28rem, calc(100% - 2rem)); padding: 1.5rem; border: 0; border-radius: var(--mc-radius); color: var(--mc-text); box-shadow: 0 24px 60px rgb(13 36 54 / 30%); }
+#mc-confirmar::backdrop { background: rgb(13 36 54 / 55%); }
+.mc-app main #mc-confirmar h2 { margin: 0 0 .6rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+#mc-confirmar p { margin: 0; color: var(--mc-muted); overflow-wrap: anywhere; }
+#mc-confirmar dl:not([hidden]) { display: grid; grid-template-columns: auto 1fr; gap: .35rem 1rem; margin: 1rem 0 0; padding: .8rem 1rem; background: var(--mc-bg); border-radius: .65rem; }
+#mc-confirmar dt { font-weight: 500; color: var(--mc-muted); }
+#mc-confirmar dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+#mc-confirmar .mc-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.4rem; }
+.mc-app main #mc-confirmar .btn-danger { --mc-btn-fondo: #a3352b; --mc-btn-texto: white; --mc-btn-borde: #a3352b; --mc-btn-fondo-activo: #862a22; --mc-btn-borde-activo: #862a22; }
 #mc-finder::backdrop { background: rgb(13 36 54 / 55%); }
 #mc-finder form { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; font-weight: 650; }
 #mc-results { margin-top: 1rem; max-height: 52vh; overflow-y: auto; }

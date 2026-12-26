@@ -79,7 +79,7 @@
         Model.OrdenTrabajo.EstadoActual is EstadoOrden.Finalizado or EstadoOrden.Rechazado &&
         Model.OrdenTrabajo.IngresoVehiculo.FechaEgreso == null)
     {
-        <form asp-controller="OrdenTrabajo" asp-action="Entregar" method="post">
+        <form asp-controller="OrdenTrabajo" asp-action="Entregar" method="post" data-confirmar="¿Entregar el vehículo?" data-confirmar-detalle="Se registra el egreso y la orden queda cerrada. No se puede deshacer." data-confirmar-tipo="principal">
             @Html.AntiForgeryToken()
             <input type="hidden" name="ordenTrabajoId" value="@Model.OrdenTrabajoId" />
             <button class="btn btn-dark" type="submit">Entregar vehículo</button>

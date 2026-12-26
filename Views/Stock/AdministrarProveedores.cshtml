@@ -227,7 +227,7 @@
 
                                     <form asp-action="EliminarProveedor"
                                           method="post"
-                                          class="d-inline">
+                                          class="d-inline" data-confirmar="¿Quitar este proveedor del repuesto?">
 
                                         @Html.AntiForgeryToken()
 
@@ -236,8 +236,7 @@
                                                value="@item.Id" />
 
                                         <button type="submit"
-                                                class="btn btn-danger btn-sm"
-                                                onclick="return confirm('¿Está seguro de quitar este proveedor del repuesto?');">
+                                                class="btn btn-danger btn-sm">
                                             Eliminar
                                         </button>
 

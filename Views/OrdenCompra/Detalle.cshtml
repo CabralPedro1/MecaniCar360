@@ -88,7 +88,7 @@
                 <td>
                     @if (borrador && puedeEditar)
                     {
-                        <form asp-action="QuitarItem" method="post" class="d-inline">
+                        <form asp-action="QuitarItem" method="post" class="d-inline" data-confirmar="¿Quitar este repuesto de la orden?">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="id" value="@Model.Id" />
                             <input type="hidden" name="itemId" value="@i.Id" />
@@ -157,11 +157,10 @@
 
     @if (borrador && puedeConfirmar && Model.Items.Any())
     {
-        <form asp-action="Confirmar" method="post" class="d-inline">
+        <form asp-action="Confirmar" method="post" class="d-inline" data-confirmar="¿Confirmar la compra?" data-confirmar-detalle="Los repuestos ingresan al stock. Después no se puede modificar ni anular." data-confirmar-boton="Confirmar compra" data-confirmar-tipo="principal">
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.Id" />
-            <button class="btn btn-success"
-                    onclick="return confirm('Al confirmar se ingresan los repuestos al stock. ¿Continúa?')">
+            <button class="btn btn-success">
                 Confirmar e ingresar al stock
             </button>
         </form>
@@ -169,11 +168,10 @@
 
     @if (borrador && puedeAnular)
     {
-        <form asp-action="Anular" method="post" class="d-inline">
+        <form asp-action="Anular" method="post" class="d-inline" data-confirmar="¿Anular la orden de compra?" data-confirmar-detalle="No se puede reactivar: habrá que crear otra." data-confirmar-boton="Anular orden">
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.Id" />
-            <button class="btn btn-outline-danger"
-                    onclick="return confirm('¿Anular la orden?')">Anular</button>
+            <button class="btn btn-outline-danger">Anular</button>
         </form>
     }
 </div>
