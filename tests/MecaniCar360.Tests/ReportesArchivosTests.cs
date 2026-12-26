@@ -62,7 +62,7 @@ public class ReportesArchivosTests
         var r = new AuditoriaResumen { Total = 600, LoginExitosos = 40, LoginFallidos = 5, AccesosDenegados = 7 };
         r.PorDia = Enumerable.Range(1, dias).Select(d => new AuditoriaDato($"{d:00}/12/2026", d * 3)).ToList();
         r.PorModulo = Enumerable.Range(1, 10).Select(i => new AuditoriaDato($"Modulo {i}", 100 - i)).ToList();
-        r.PorOperacion = Enumerable.Range(1, 8).Select(i => new AuditoriaDato($"Operacion {i}", 50 - i)).ToList();
+        r.PorOperacion = Enumerable.Range(1, 12).Select(i => new AuditoriaDato($"Operacion {i}", 50 - i)).ToList();
         r.PorResultado = new() { new("Exito", 590), new("Rechazado", 10) };
         var e = new AuditoriaExportacion { Resumen = r };
         for (var i = 0; i < 120; i++) e.Registros.Add(new AuditoriaConsultaViewModel { Id = i + 1, Fecha = new DateTime(2026, 12, 1).AddHours(i), Actor = "admin", Accion = "LOGIN_EXITOSO", Entidad = "Usuario", EntidadId = 1, Resultado = "Exito" });

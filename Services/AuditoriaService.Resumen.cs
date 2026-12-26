@@ -16,7 +16,26 @@ public sealed class AuditoriaResumen
     public List<AuditoriaDato> PorModulo { get; set; } = new();
     public List<AuditoriaDato> PorOperacion { get; set; } = new();
     public List<AuditoriaDato> PorResultado { get; set; } = new();
+    /// Usuarios con más eventos. El resto queda en <see cref="ConUsuario"/>, que cuenta todos los eventos con usuario.
     public List<AuditoriaDato> PorUsuario { get; set; } = new();
+    public int ConUsuario { get; set; }
+
+    /// Todas las operaciones del filtro, sin recortar: la suma es el total de eventos.
+    public static List<AuditoriaDato> Operaciones(IEnumerable<(string Accion, int Cantidad)> datos) =>
+        datos.OrderByDescending(x => x.Cantidad).ThenBy(x => x.Accion, StringComparer.Ordinal)
+            .Select(x => new AuditoriaDato(CatalogoAuditoria.Describir(x.Accion).Etiqueta, x.Cantidad)).ToList();
+
+    /// Porciones de la torta, iguales en la pantalla y en el PDF: las cinco categorías mayores y «Otros» hasta completar el total.
+    /// El total se indica cuando la lista llega recortada.
+    public static List<ReportePorcion> Porciones(IEnumerable<AuditoriaDato> datos, int? total = null)
+    {
+        var principales = datos.OrderByDescending(d => d.Cantidad).ToList();
+        var completo = Math.Max(total ?? 0, principales.Sum(d => d.Cantidad));
+        if (principales.Count > 5) principales = principales.Take(5).ToList();
+        var valores = principales.Select(d => (d.Etiqueta == "Exito" ? "Éxito" : d.Etiqueta, d.Cantidad)).ToList();
+        valores.Add(("Otros", completo - principales.Sum(d => d.Cantidad)));
+        return ReporteGraficos.Porciones(valores); // omite «Otros» si no queda resto
+    }
 }
 
 public sealed class AuditoriaExportacion
@@ -43,8 +62,7 @@ public sealed partial class AuditoriaService
         r.LoginExitosos = porAccion.Where(x => x.Key == "LOGIN_EXITOSO").Sum(x => x.N);
         r.LoginFallidos = porAccion.Where(x => x.Key == "LOGIN_FALLIDO").Sum(x => x.N);
         r.AccesosDenegados = porAccion.Where(x => x.Key == "ACCESO_DENEGADO").Sum(x => x.N);
-        r.PorOperacion = porAccion.OrderByDescending(x => x.N).ThenBy(x => x.Key).Take(8)
-            .Select(x => new AuditoriaDato(CatalogoAuditoria.Describir(x.Key).Etiqueta, x.N)).ToList();
+        r.PorOperacion = AuditoriaResumen.Operaciones(porAccion.Select(x => (x.Key, x.N)));
         r.PorModulo = porAccion.GroupBy(x => CatalogoAuditoria.Describir(x.Key).Modulo)
             .Select(g => new AuditoriaDato(g.Key, g.Sum(x => x.N))).OrderByDescending(x => x.Cantidad).ThenBy(x => x.Etiqueta).ToList();
         r.PorResultado = (await q.GroupBy(a => a.Resultado).Select(g => new { g.Key, N = g.Count() }).ToListAsync())
@@ -52,6 +70,7 @@ public sealed partial class AuditoriaService
         var dias = await q.GroupBy(a => (a.FechaUtc ?? a.Fecha).Date).Select(g => new { Dia = g.Key, N = g.Count() })
             .OrderByDescending(x => x.Dia).Take(31).ToListAsync();
         r.PorDia = dias.OrderBy(x => x.Dia).Select(x => new AuditoriaDato(x.Dia.ToString("dd/MM"), x.N)).ToList();
+        r.ConUsuario = await q.CountAsync(a => a.UsuarioId != null);
         var usuarios = await q.Where(a => a.UsuarioId != null).GroupBy(a => a.UsuarioId).Select(g => new { Id = g.Key, N = g.Count() })
             .OrderByDescending(x => x.N).ThenBy(x => x.Id).Take(8).ToListAsync();
         var ids = usuarios.Select(x => x.Id).ToList();

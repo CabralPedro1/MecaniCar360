@@ -6,8 +6,6 @@
     var resumen = ViewData["Resumen"] as AuditoriaResumen;
     var otrosFiltros = Model.Filtro.UsuarioId.HasValue || Model.Filtro.EntidadId.HasValue
         || !string.IsNullOrEmpty(Model.Filtro.Resultado) || !string.IsNullOrEmpty(Model.Filtro.Entidad);
-    List<ReportePorcion> Porciones(List<AuditoriaDato> datos) => ReporteGraficos.Porciones(
-        ReporteGraficos.ConOtros(datos.OrderByDescending(d => d.Cantidad).Select(d => (d.Etiqueta == "Exito" ? "Éxito" : d.Etiqueta, d.Cantidad)), 5));
 }
 <div class="mc-components">
 <header class="mc-page-header">
@@ -48,12 +46,12 @@
     <div class="@(resumen.AccesosDenegados > 0 ? "mc-cifra-alerta" : null)"><dt>Accesos denegados</dt><dd>@resumen.AccesosDenegados</dd></div>
 </dl>
 <div class="mc-tortas">
-    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-modulo", "Eventos por módulo", Porciones(resumen.PorModulo))' />
-    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-operacion", "Operaciones más frecuentes", Porciones(resumen.PorOperacion))' />
-    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-resultado", "Eventos por resultado", Porciones(resumen.PorResultado))' />
+    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-modulo", "Eventos por módulo", AuditoriaResumen.Porciones(resumen.PorModulo))' />
+    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-operacion", "Operaciones más frecuentes", AuditoriaResumen.Porciones(resumen.PorOperacion))' />
+    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-resultado", "Eventos por resultado", AuditoriaResumen.Porciones(resumen.PorResultado))' />
     @if (resumen.PorUsuario.Count > 0)
     {
-    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-usuario", "Actividad por usuario", Porciones(resumen.PorUsuario))' />
+    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-usuario", "Actividad por usuario", AuditoriaResumen.Porciones(resumen.PorUsuario, resumen.ConUsuario))' />
     }
 </div>
 </section>

@@ -68,7 +68,9 @@ public static class AuditoriaArchivos
         }
         Grupo("Total de eventos", new[] { new AuditoriaDato("Eventos", e.Resumen.Total), new AuditoriaDato("Inicios de sesión", e.Resumen.LoginExitosos), new AuditoriaDato("Inicios de sesión rechazados", e.Resumen.LoginFallidos), new AuditoriaDato("Accesos denegados", e.Resumen.AccesosDenegados) });
         Grupo("Por día", e.Resumen.PorDia); Grupo("Por módulo", e.Resumen.PorModulo); Grupo("Por operación", e.Resumen.PorOperacion);
-        Grupo("Por resultado", e.Resumen.PorResultado); Grupo("Por usuario", e.Resumen.PorUsuario);
+        Grupo("Por resultado", e.Resumen.PorResultado); 
+        var otrosUsuarios = e.Resumen.ConUsuario - e.Resumen.PorUsuario.Sum(d => d.Cantidad);
+        Grupo("Por usuario", otrosUsuarios > 0 ? e.Resumen.PorUsuario.Append(new AuditoriaDato("Otros", otrosUsuarios)) : e.Resumen.PorUsuario);
         a.Columns(1, 2).AdjustToContents();
         using var s = new MemoryStream(); libro.SaveAs(s); return s.ToArray();
     }
@@ -90,8 +92,7 @@ public static class AuditoriaArchivos
         // Torta con sus referencias; las primeras cinco categorías y el resto en «Otros».
         void Torta(string t, IReadOnlyList<AuditoriaDato> datos)
         {
-            var porciones = ReporteGraficos.Porciones(ReporteGraficos.ConOtros(
-                datos.OrderByDescending(d => d.Cantidad).Select(d => (d.Etiqueta == "Exito" ? "Éxito" : d.Etiqueta, d.Cantidad)), 5));
+            var porciones = AuditoriaResumen.Porciones(datos);
             if (porciones.Count == 0) return;
             if (y > 650) Nueva(); // título, torta y referencias quedan juntos
             Linea(t, negrita, 10);
