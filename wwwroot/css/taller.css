@@ -494,19 +494,55 @@
     .mc-app main .mc-table--apilada > tbody > tr > td:first-child { flex-direction: column; gap: 0; text-align: left; font-size: .9rem; }
     .mc-app main .mc-table--apilada > tbody > tr > td:first-child::before { font-size: .75rem; }
 }
+/* Reportes, Dashboard y Auditoría: cifras, gráficos de torta y filtros */
+.mc-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; margin: 0 0 1.5rem; }
+.mc-cifras > div { padding: 1.1rem 1.3rem; background: white; border: 1px solid var(--mc-border); border-radius: var(--mc-radius); }
+.mc-cifras dt { color: var(--mc-muted); font-size: .8125rem; font-weight: 600; }
+.mc-cifras dd { margin: .3rem 0 0; font: 800 1.55rem/1.2 Manrope, system-ui, sans-serif; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.mc-cifras dd small { display: block; margin-top: .2rem; font: 500 .8125rem Inter, sans-serif; letter-spacing: 0; color: var(--mc-muted); }
+.mc-cifras--importes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); }
+.mc-cifras--importes dd { font-size: 1.3rem; }
+.mc-cifras .mc-cifra-alerta dd { color: #a3352b; }
+.mc-tortas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; }
+.mc-tortas > .card { padding: 1.3rem 1.4rem; }
+.mc-tortas > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.mc-tortas .mc-torta { grid-template-columns: minmax(7rem, 9.5rem) minmax(0, 1fr); }
+.mc-app main .mc-tortas h3 { margin: 0 0 1rem; font-size: 1.0625rem; }
+.mc-app .mc-components .mc-tortas .table-responsive { border: 0; }
+.mc-app main .mc-components .mc-tortas .mc-table > :not(caption) > * > * { padding: .5rem .4rem; }
+.mc-tortas .mc-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mc-app .mc-components .mc-tortas .mc-table { min-width: 0; margin: 0; }
+/* La tabla de cada torta funciona como leyenda: los encabezados quedan para lectores de pantalla. */
+.mc-tortas .mc-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mc-tortas .mc-table td:first-child { width: 100%; }
+.mc-tortas .mc-table td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mc-tortas .mc-table td:nth-child(2) { font-weight: 650; }
+.mc-tortas .mc-table td:nth-child(3) { color: var(--mc-muted); }
+.mc-app .mc-components .mc-tortas .mc-table tbody tr:last-child td { border-bottom: 0; }
+.mc-app main .mc-components .mc-table.mc-table--breve { min-width: 0; }
+.mc-app main .mc-seccion { margin-block: 2.25rem; }
+.mc-app main .mc-seccion > h2 { font-size: 1.35rem; margin-bottom: .5rem; }
+.mc-app main .mc-seccion > h3 { font-size: 1.0625rem; margin: 1.75rem 0 .5rem; }
+.mc-app main .mc-seccion > .text-muted { max-width: 52rem; font-size: .9rem; }
+.mc-filtros { padding: 1.3rem 1.4rem; margin-bottom: 1.5rem; }
+.mc-filtros-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
+.mc-filtros details { margin-top: 1rem; }
+.mc-filtros summary { width: fit-content; color: var(--mc-primary); font-size: .9rem; font-weight: 650; cursor: pointer; }
+.mc-filtros details .mc-filtros-campos { margin-top: 1rem; }
+.mc-filtros .mc-actions { margin-top: 1.25rem; }
+.mc-paginas { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-block: 1.25rem; font-size: .9rem; color: var(--mc-muted); }
+.mc-status[data-resultado="Exito"] { background: #ddf7eb; color: #08674c; }
+.mc-status[data-resultado="Rechazado"] { background: #fff1d9; color: #905003; }
+.mc-status[data-resultado="Fallo"] { background: #ffeeec; color: #9e3f36; }
+@media (max-width: 36rem) {
+    .mc-cifras { gap: .75rem; }
+    .mc-cifras:not(.mc-cifras--importes) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mc-cifras > div { padding: .9rem 1rem; }
+    .mc-tortas .mc-torta { grid-template-columns: minmax(0, 1fr); }
+    .mc-tortas .mc-torta-svg { max-width: 11rem; }
+    .mc-app main .mc-tortas .mc-table > :not(caption) > * > * { padding: .4rem .25rem; }
+}
 
-/* Gráficos de torta de Reportes: la torta y su tabla de datos, una junto a la otra cuando hay lugar */
-.mc-torta { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
-.mc-torta-svg { width: 100%; height: auto; max-width: 14rem; }
-@media (max-width: 36rem) { .mc-torta { grid-template-columns: minmax(0, 1fr); justify-items: center; } .mc-torta > .table-responsive { width: 100%; } }
-.mc-grafico svg text { pointer-events: none; }
-.mc-graf-item { cursor: pointer; transition: opacity .15s ease, transform .15s ease; transform-box: fill-box; transform-origin: center; }
-.mc-grafico-activo .mc-graf-item:not(.mc-graf-sel) { opacity: .35; }
-.mc-torta-svg .mc-graf-item.mc-graf-sel { transform: scale(1.06); }
-.mc-grafico tr[data-indice] { cursor: pointer; }
-.mc-app .mc-grafico .mc-table tbody tr.mc-graf-sel > td { background: var(--mc-mint); --bs-table-accent-bg: transparent; }
-.mc-grafico-tip { position: fixed; z-index: 1080; pointer-events: none; max-width: 16rem; padding: .35rem .6rem; border-radius: .375rem; background: rgba(33, 37, 41, .92); color: #fff; font-size: .875rem; line-height: 1.3; box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .2); }
-@media (prefers-reduced-motion: reduce) { .mc-graf-item { transition: none; } .mc-torta-svg .mc-graf-item.mc-graf-sel { transform: none; } }
 
 /* Bloques que siguen a un botón, una tabla o un formulario */
 .mc-app main .btn.btn.btn:not(.mc-actions > *):has(+ :is(p, .mb-3, h1, h2, h3, h4, ul, label, .form-label, .table-responsive, .mc-table-tools, .mc-components, .mc-page-header)) { margin-bottom: 1rem; }
@@ -557,51 +593,15 @@
 :where(.mc-app main) a { color: var(--mc-primary); }
 :where(.mc-app main) a:hover { color: var(--mc-primary-hover); }
 
-/* Reportes, Dashboard y Auditoría: cifras, gráficos de torta y filtros */
-.mc-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; margin: 0 0 1.5rem; }
-.mc-cifras > div { padding: 1.1rem 1.3rem; background: white; border: 1px solid var(--mc-border); border-radius: var(--mc-radius); }
-.mc-cifras dt { color: var(--mc-muted); font-size: .8125rem; font-weight: 600; }
-.mc-cifras dd { margin: .3rem 0 0; font: 800 1.55rem/1.2 Manrope, system-ui, sans-serif; letter-spacing: -.03em; overflow-wrap: anywhere; }
-.mc-cifras dd small { display: block; margin-top: .2rem; font: 500 .8125rem Inter, sans-serif; letter-spacing: 0; color: var(--mc-muted); }
-.mc-cifras--importes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr)); }
-.mc-cifras--importes dd { font-size: 1.3rem; }
-.mc-cifras .mc-cifra-alerta dd { color: #a3352b; }
-.mc-tortas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; }
-.mc-tortas > .card { padding: 1.3rem 1.4rem; }
-.mc-tortas > .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.mc-tortas .mc-torta { grid-template-columns: minmax(7rem, 9.5rem) minmax(0, 1fr); }
-.mc-app main .mc-tortas h3 { margin: 0 0 1rem; font-size: 1.0625rem; }
-.mc-app .mc-components .mc-tortas .table-responsive { border: 0; }
-.mc-app main .mc-components .mc-tortas .mc-table > :not(caption) > * > * { padding: .5rem .4rem; }
-.mc-tortas .mc-table caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.mc-app .mc-components .mc-tortas .mc-table { min-width: 0; margin: 0; }
-/* La tabla de cada torta funciona como leyenda: los encabezados quedan para lectores de pantalla. */
-.mc-tortas .mc-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.mc-tortas .mc-table td:first-child { width: 100%; }
-.mc-tortas .mc-table td:not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.mc-tortas .mc-table td:nth-child(2) { font-weight: 650; }
-.mc-tortas .mc-table td:nth-child(3) { color: var(--mc-muted); }
-.mc-app .mc-components .mc-tortas .mc-table tbody tr:last-child td { border-bottom: 0; }
-.mc-app main .mc-components .mc-table.mc-table--breve { min-width: 0; }
-.mc-app main .mc-seccion { margin-block: 2.25rem; }
-.mc-app main .mc-seccion > h2 { font-size: 1.35rem; margin-bottom: .5rem; }
-.mc-app main .mc-seccion > h3 { font-size: 1.0625rem; margin: 1.75rem 0 .5rem; }
-.mc-app main .mc-seccion > .text-muted { max-width: 52rem; font-size: .9rem; }
-.mc-filtros { padding: 1.3rem 1.4rem; margin-bottom: 1.5rem; }
-.mc-filtros-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 1rem; }
-.mc-filtros details { margin-top: 1rem; }
-.mc-filtros summary { width: fit-content; color: var(--mc-primary); font-size: .9rem; font-weight: 650; cursor: pointer; }
-.mc-filtros details .mc-filtros-campos { margin-top: 1rem; }
-.mc-filtros .mc-actions { margin-top: 1.25rem; }
-.mc-paginas { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-block: 1.25rem; font-size: .9rem; color: var(--mc-muted); }
-.mc-status[data-resultado="Exito"] { background: #ddf7eb; color: #08674c; }
-.mc-status[data-resultado="Rechazado"] { background: #fff1d9; color: #905003; }
-.mc-status[data-resultado="Fallo"] { background: #ffeeec; color: #9e3f36; }
-@media (max-width: 36rem) {
-    .mc-cifras { gap: .75rem; }
-    .mc-cifras:not(.mc-cifras--importes) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .mc-cifras > div { padding: .9rem 1rem; }
-    .mc-tortas .mc-torta { grid-template-columns: minmax(0, 1fr); }
-    .mc-tortas .mc-torta-svg { max-width: 11rem; }
-    .mc-app main .mc-tortas .mc-table > :not(caption) > * > * { padding: .4rem .25rem; }
-}
+/* Gráficos de torta de Reportes: la torta y su tabla de datos, una junto a la otra cuando hay lugar */
+.mc-torta { display: grid; grid-template-columns: minmax(10rem, 14rem) minmax(0, 1fr); gap: 1rem; align-items: center; }
+.mc-torta-svg { width: 100%; height: auto; max-width: 14rem; }
+@media (max-width: 36rem) { .mc-torta { grid-template-columns: minmax(0, 1fr); justify-items: center; } .mc-torta > .table-responsive { width: 100%; } }
+.mc-grafico svg text { pointer-events: none; }
+.mc-graf-item { cursor: pointer; transition: opacity .15s ease, transform .15s ease; transform-box: fill-box; transform-origin: center; }
+.mc-grafico-activo .mc-graf-item:not(.mc-graf-sel) { opacity: .35; }
+.mc-torta-svg .mc-graf-item.mc-graf-sel { transform: scale(1.06); }
+.mc-grafico tr[data-indice] { cursor: pointer; }
+.mc-app .mc-grafico .mc-table tbody tr.mc-graf-sel > td { background: var(--mc-mint); --bs-table-accent-bg: transparent; }
+.mc-grafico-tip { position: fixed; z-index: 1080; pointer-events: none; max-width: 16rem; padding: .35rem .6rem; border-radius: .375rem; background: rgba(33, 37, 41, .92); color: #fff; font-size: .875rem; line-height: 1.3; box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .2); }
+@media (prefers-reduced-motion: reduce) { .mc-graf-item { transition: none; } .mc-torta-svg .mc-graf-item.mc-graf-sel { transform: none; } }
