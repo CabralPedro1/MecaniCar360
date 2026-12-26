@@ -344,7 +344,7 @@ public sealed class TurnoAtencionInmediataSqlTests
         var admin = await e.Admin(s);
         var caja = await e.Usuario("CAJA", "cajag" + s);
         var cliente = await e.ClienteHabilitado(s);
-        var dia = await e.DiaLibre(700);
+        var dia = await e.DiaLibre(60);
 
         var fuera = await e.Crear(caja.UsuarioId, cliente.PersonaId, cliente.Vehiculos[0], dia.AddHours(10).AddMinutes(10), "Fuera de grilla", false);
         Assert.False(fuera.Exitoso);

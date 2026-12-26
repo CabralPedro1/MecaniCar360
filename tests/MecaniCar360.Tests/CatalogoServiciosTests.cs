@@ -131,8 +131,10 @@ public class CatalogoServiciosTests
         var campos = new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
         { ["ServicioId"] = "9", ["PreciosVistos[4]"] = "45000.00", ["PreciosVistos[9]"] = "80000.50" };
         var modelo = new NuevoTurnoPropioViewModel();
-        Assert.True(await controller.TryUpdateModelAsync(modelo, "", new FormValueProvider(BindingSource.Form, new FormCollection(campos),
-            System.Globalization.CultureInfo.GetCultureInfo("es-AR")), m => m.ServicioId, m => m.PreciosVistos));
+        // Se ignora la validez global: el formulario de prueba omite vehículo, fecha y motivo.
+        await controller.TryUpdateModelAsync(modelo, "", new FormValueProvider(BindingSource.Form, new FormCollection(campos),
+            System.Globalization.CultureInfo.GetCultureInfo("es-AR")), m => m.ServicioId, m => m.PreciosVistos);
+        Assert.DoesNotContain(controller.ModelState, e => e.Key.StartsWith("PreciosVistos") && e.Value!.Errors.Count > 0);
         Assert.Equal(9, modelo.ServicioId);
         Assert.Equal(80000.50m, modelo.PreciosVistos[9]);
         Assert.Equal(2, modelo.PreciosVistos.Count);
