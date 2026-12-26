@@ -322,7 +322,7 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
         if (DateTime.Now.TimeOfDay >= new TimeSpan(23, 58, 45))
             await Task.Delay(DateTime.Today.AddDays(1).AddSeconds(2) - DateTime.Now);
         var turno = await Usar<TurnoService, ServiceResult>(app, s => s.CrearAsync(clienteId, vehiculoId,
-            TipoTurno.Servicio, null, $"Circuito {sufijo}", adminId, null, true), adminId);
+            TipoTurno.Diagnostico, null, $"Circuito {sufijo}", adminId, null, true), adminId);
         Check(turno.Exitoso, $"[{sufijo}] turno creado (atencion inmediata): {turno.Mensaje}");
 
         int turnoId;

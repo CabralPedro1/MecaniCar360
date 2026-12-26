@@ -21,7 +21,7 @@ var abierto = Model.Estado == EstadoTurno.Confirmado;
         <a asp-controller="IngresoVehiculo" asp-action="PorTurno" asp-route-turnoId="@Model.Id" class="btn btn-info mb-3">Ver ingreso</a>
     }
 }
-else if (abierto && await Permisos.TienePermisoAsync(usuarioId, "INGRESO_REGISTRAR"))
+else if (abierto && Model.FechaInicio.Date == DateTime.Today && await Permisos.TienePermisoAsync(usuarioId, "INGRESO_REGISTRAR"))
 {
     <a asp-controller="IngresoVehiculo" asp-action="Registrar" asp-route-turnoId="@Model.Id" class="btn btn-primary mb-3">Registrar ingreso</a>
 }
@@ -34,6 +34,7 @@ else if (abierto && await Permisos.TienePermisoAsync(usuarioId, "INGRESO_REGISTR
 <dt>Cliente</dt><dd>@Model.Cliente.Apellido, @Model.Cliente.Nombre</dd>
 <dt>Vehículo previsto</dt><dd>@(Model.Vehiculo == null ? "No especificado" : $"{Model.Vehiculo.Patente} - {Model.Vehiculo.MarcaVisible} {Model.Vehiculo.ModeloVisible}")</dd>
 <dt>Estado</dt><dd><span class="mc-state">@MecaniCar360.Helpers.PresentacionTurno.Estado(Model.Estado)</span></dd><dt>Tipo</dt><dd>@Model.Tipo</dd>
+@if (Model.ServicioNombre != null) { <dt>Servicio</dt><dd>@Model.ServicioNombre · $ @Model.ServicioPrecio?.ToString("N2") (precio al reservar)</dd> }
 <dt>Motivo</dt><dd>@Model.Motivo</dd><dt>Observaciones</dt><dd>@(Model.Observaciones ?? "—")</dd>
 <dt>Creado</dt><dd>@Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</dd>
 </dl></div></div>

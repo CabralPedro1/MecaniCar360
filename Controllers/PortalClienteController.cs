@@ -151,16 +151,21 @@ public sealed class PortalClienteController(
     public async Task<IActionResult> NuevoTurno(NuevoTurnoPropioViewModel model)
     {
         if (!await CargarVehiculosAsync(model)) return Forbid();
+        if (TurnoService.FaltaServicio(model.Tipo, model.ServicioId))
+            ModelState.AddModelError(nameof(model.ServicioId), "Seleccione el servicio que necesita.");
         if (ModelState.IsValid)
         {
             var r = await turnos.CrearPropioAsync(Actor, model.VehiculoId, model.Tipo,
-                model.FechaInicio, model.Motivo, model.Observaciones);
+                model.FechaInicio, model.Motivo, model.Observaciones, model.ServicioId,
+                model.ServicioId is { } elegido && model.VersionesVistas.TryGetValue(elegido, out var visto) ? visto : null);
             if (r.Exitoso)
             {
                 TempData["Ok"] = r.Mensaje;
                 return RedirectToAction(nameof(MisTurnos));
             }
             ModelState.AddModelError(string.Empty, r.Mensaje);
+            // El catálogo pudo cambiar mientras se procesaba: el formulario debe mostrar lo que se va a aceptar.
+            ViewBag.Servicios = await turnos.ObtenerServiciosOfrecidosAsync();
         }
         return View(model);
     }
@@ -169,6 +174,8 @@ public sealed class PortalClienteController(
     {
         var r = await vehiculos.ObtenerVehiculosPropiosAsync(Actor);
         if (!r.Exitoso) return false;
+        ViewBag.Servicios = await turnos.ObtenerServiciosOfrecidosAsync();
+        ViewBag.FechaMaxima = await turnos.FechaMaximaReservaAsync();
         ViewBag.Vehiculos = new SelectList(r.Data!.Select(v => new
         { v.Id, Nombre = $"{v.Patente} — {v.MarcaVisible} {v.ModeloVisible}" }), "Id", "Nombre", model.VehiculoId);
         return true;

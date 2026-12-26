@@ -111,5 +111,25 @@ public static class NombresPermisos
     /// <summary>Denominación descriptiva del módulo a partir de su clave técnica (prefijo de la patente).</summary>
     public static string NombreModulo(string modulo) => Modulos.TryGetValue(modulo ?? "", out var n) ? n : modulo ?? "";
 
+    public static string NombreRol(string rol) => rol switch
+    {
+        "MECANICO" => "Mecánico", "CAJA" => "Caja", "STOCK" => "Depósito", "ADMIN" => "Administrador", "CLIENTE" => "Cliente", _ => rol
+    };
+
+    /// <summary>Texto de una configuración (Heredar, Permitir, Denegar) para quien administra.</summary>
+    public static string NombreConfiguracion(string accion) => accion switch
+    {
+        "Permitir" => "Concedido a la persona", "Denegar" => "Bloqueado", _ => "Según su rol"
+    };
+
+    /// <summary>Resumen de un área. permisos.js arma el mismo texto al cambiar una opción.</summary>
+    public static string ResumenModulo(int permitidos, int total, int sinEfecto) =>
+        $"{permitidos} de {total} permitidos" + (sinEfecto > 0 ? $" · {sinEfecto} sin efecto" : "");
+
+    /// <summary>Acceso real de la persona antes y después de un cambio.</summary>
+    public static string AccesoEfectivo(bool antes, bool despues) => antes == despues
+        ? $"Acceso efectivo: sigue en {(antes ? "Sí" : "No")}"
+        : $"Acceso efectivo: de {(antes ? "Sí" : "No")} a {(despues ? "Sí" : "No")}";
+
     public static IReadOnlyCollection<string> Catalogadas => Nombres.Keys;
 }

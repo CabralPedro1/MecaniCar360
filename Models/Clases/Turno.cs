@@ -24,6 +24,18 @@ namespace MecaniCar360.Models
 
         public string Motivo { get; set; } = string.Empty;
 
+        // Servicio elegido del catálogo. Nombre y precio se copian al reservar.
+        public int? ServicioId { get; set; }
+
+        public Servicio? Servicio { get; set; }
+
+        public string? ServicioNombre { get; set; }
+
+        public decimal? ServicioPrecio { get; set; }
+
+        // Momento en que el cliente aceptó ese precio: al reservar en el portal o en la recepción.
+        public DateTime? ServicioAceptadoEl { get; set; }
+
         // =====================================
         // AGENDA
         // =====================================

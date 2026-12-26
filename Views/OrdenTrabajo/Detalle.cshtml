@@ -63,6 +63,12 @@
     <div class="mc-overview">
         <section class="card mc-job">
             <div class="card-header"><h2>Trabajo solicitado</h2></div>
+            @if (Model.IngresoVehiculo.Turno.ServicioNombre is { } servicioPedido)
+            {
+                <div class="mc-info"><small>Servicio pedido</small>
+                    <span>@servicioPedido@(verPresupuesto ? $" · $ {Model.IngresoVehiculo.Turno.ServicioPrecio:N2} al reservar" : "")</span>
+                </div>
+            }
             <div class="mc-info"><small>Motivo del ingreso</small>
                 @(string.IsNullOrWhiteSpace(Model.IngresoVehiculo.Turno.Motivo) ? "Sin motivo registrado" : Model.IngresoVehiculo.Turno.Motivo)
             </div>

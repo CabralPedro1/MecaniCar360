@@ -16,6 +16,7 @@
 <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 <label asp-for="CupoDiario" class="form-label">Cupo diario predeterminado</label><input asp-for="CupoDiario" class="form-control" min="0" /><span asp-validation-for="CupoDiario"></span>
 <label asp-for="ToleranciaMinutos" class="form-label">Tolerancia de ausencia (minutos)</label><input asp-for="ToleranciaMinutos" class="form-control" min="0" max="1440" /><span asp-validation-for="ToleranciaMinutos"></span>
+<label asp-for="DiasMaximosReserva" class="form-label">Anticipación máxima para reservar (días)</label><input asp-for="DiasMaximosReserva" class="form-control" min="1" max="365" /><span asp-validation-for="DiasMaximosReserva"></span>
 <p>Los cambios se aplican a las reservas existentes sin cancelarlas. Reducir la tolerancia puede marcar ausentes los turnos ya vencidos en la próxima revisión.</p>
 <button class="btn btn-primary" type="submit">Guardar configuración</button>
 </form>

@@ -60,6 +60,7 @@ public sealed class ConcurrencyFixtures
             Anio=2024, Kilometraje=100 }).ToArray();
         foreach (var v in vehicles) db.DominiosVehiculares.Add(new DominioVehicular {
             PersonaId=f.Client, Vehiculo=v, FechaDesde=DateTime.Now.AddDays(-1) });
+        (await db.ConfiguracionRecepcion.SingleAsync()).DiasMaximosReserva = 365; // Las fechas de prueba superan el plazo predeterminado.
         await db.SaveChangesAsync();
         f.Vehicles=vehicles.Select(v=>v.Id).ToArray();
         f.Slot=DateTime.Today.AddDays(30).AddHours(10);

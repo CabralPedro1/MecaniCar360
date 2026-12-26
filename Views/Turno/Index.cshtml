@@ -57,7 +57,7 @@
                                             {
                                                 <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@t.IngresoVehiculo.OrdenTrabajo.Id" class="btn btn-sm btn-dark">Ver orden</a>
                                             }
-                                            else if (puedeIngresar && t.Estado == EstadoTurno.Confirmado)
+                                            else if (puedeIngresar && t.Estado == EstadoTurno.Confirmado && t.FechaInicio.Date == DateTime.Today)
                                             {
                                                 <a asp-controller="IngresoVehiculo" asp-action="Registrar" asp-route-turnoId="@t.Id" class="btn btn-sm btn-success">Registrar recepción</a>
                                             }

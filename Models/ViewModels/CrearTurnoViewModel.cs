@@ -28,6 +28,10 @@ namespace MecaniCar360.Models.ViewModels
         [Required]
         public TipoTurno Tipo { get; set; }
 
+        [Range(1, int.MaxValue)]
+        [Display(Name = "Servicio")]
+        public int? ServicioId { get; set; }
+
 
         // =====================================
         // FECHA Y HORARIO

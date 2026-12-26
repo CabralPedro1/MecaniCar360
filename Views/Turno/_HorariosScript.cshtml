@@ -31,7 +31,7 @@
             data.horarios.forEach(h => horario.add(new Option(`${h.hora} — ${h.cuposRestantes} cupo(s) disponible(s)`, h.valor)));
             if (data.horarios.some(h => h.valor === seleccionado)) horario.value = seleccionado;
             horario.disabled = false;
-            aviso.textContent = data.horarios.length ? '' : 'No hay horarios disponibles.';
+            aviso.textContent = data.horarios.length ? '' : (data.mensaje || 'No hay horarios disponibles.');
         } catch (error) {
             if (error.name !== 'AbortError' && solicitud === actual)
                 aviso.textContent = 'No se pudieron cargar los horarios. Vuelva a seleccionar la fecha.';
