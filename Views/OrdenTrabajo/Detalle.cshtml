@@ -224,7 +224,7 @@
                 {
                     <form asp-controller="OrdenTrabajo"
                           asp-action="Entregar"
-                          method="post">
+                          method="post" data-confirmar="¿Entregar el vehículo?" data-confirmar-detalle="Se registra el egreso y la orden queda cerrada. No se puede deshacer." data-confirmar-tipo="principal">
 
                         @Html.AntiForgeryToken()
 
@@ -347,7 +347,7 @@
                 Model.EstadoActual == EstadoOrden.Finalizado)
             {
                 <p>La orden finalizada se factura desde la última versión aprobada; la cerrada anticipadamente, desde su registro de cierre. La orden con presupuesto rechazado debe cerrarse antes de facturar: se cobra el diagnóstico y el material declarado como utilizado.</p>
-                <form asp-controller="Factura" asp-action="Emitir" method="post" class="row g-2 align-items-end">
+                <form asp-controller="Factura" asp-action="Emitir" method="post" class="row g-2 align-items-end" data-confirmar="¿Emitir la factura?" data-confirmar-detalle="Una vez emitida no se puede modificar ni anular. Revise el descuento." data-confirmar-campos="tipoDescuento descuentoValor" data-confirmar-tipo="principal">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="ordenTrabajoId" value="@Model.Id" />
 

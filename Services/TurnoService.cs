@@ -255,6 +255,9 @@ namespace MecaniCar360.Services
                 versionVista: null); // el cliente acepta el precio en la recepción
         }
 
+        /// Con cuánta anticipación puede ingresar el vehículo y cuánta demora se tolera, según la configuración vigente.
+        public Task<ReglasLlegada> ReglasLlegadaAsync() => _agendaService.ReglasLlegadaAsync();
+
         /// Último día que admite reservas.
         public Task<DateTime> FechaMaximaReservaAsync() => _agendaService.FechaMaximaReservaAsync();
 

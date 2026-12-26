@@ -29,7 +29,7 @@ namespace MecaniCar360.Services
 
         public const int MinutosAnticipoPredeterminado = 15;
 
-        private static int MinutosAnticipo(IConfiguration? configuracion) =>
+        internal static int MinutosAnticipo(IConfiguration? configuracion) =>
             int.TryParse(configuracion?["ConfiguracionTaller:MinutosAnticipoIngreso"], out var minutos) && minutos >= 0
                 ? minutos : MinutosAnticipoPredeterminado;
 

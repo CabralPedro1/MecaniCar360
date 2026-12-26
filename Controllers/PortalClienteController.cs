@@ -175,6 +175,7 @@ public sealed class PortalClienteController(
         var r = await vehiculos.ObtenerVehiculosPropiosAsync(Actor);
         if (!r.Exitoso) return false;
         ViewBag.Servicios = await turnos.ObtenerServiciosOfrecidosAsync();
+        ViewBag.Llegada = await turnos.ReglasLlegadaAsync();
         ViewBag.FechaMaxima = await turnos.FechaMaximaReservaAsync();
         ViewBag.Vehiculos = new SelectList(r.Data!.Select(v => new
         { v.Id, Nombre = $"{v.Patente} — {v.MarcaVisible} {v.ModeloVisible}" }), "Id", "Nombre", model.VehiculoId);

@@ -27,7 +27,7 @@ else
                 <td>
                     @if (rol.PuedeQuitar)
                     {
-                        <form asp-action="QuitarRol" method="post">
+                        <form asp-action="QuitarRol" method="post" data-confirmar="¿Quitar el rol @MecaniCar360.Helpers.NombresPermisos.NombreRol(rol.Nombre)?" data-confirmar-detalle="La persona pierde los permisos que le daba ese rol.">
                             @Html.AntiForgeryToken()
                             <input type="hidden" name="personaId" value="@Model.PersonaId" />
                             <input type="hidden" name="rolId" value="@rol.Id" />

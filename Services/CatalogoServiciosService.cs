@@ -57,7 +57,7 @@ public sealed class CatalogoServiciosService(MecaniCarContext context, PermisoSe
             };
             context.Servicios.Add(nuevo);
             await context.SaveChangesAsync();
-            auditoria.RegistrarOperacion("SERVICIO_CREADO", "Servicio", nuevo.Id, actor);
+            auditoria.RegistrarOperacion("SERVICIO_CREADO", "Servicio", nuevo.Id, actor, $"«{nuevo.Nombre}»: precio {Dinero(nuevo.Precio)}.");
             return ServiceResult.Ok("Servicio creado correctamente.");
         });
     }
@@ -73,10 +73,12 @@ public sealed class CatalogoServiciosService(MecaniCarContext context, PermisoSe
             var servicio = await context.Servicios.FirstOrDefaultAsync(s => s.Id == datos.Id);
             if (servicio == null) return ServiceResult.Error("Servicio no encontrado.");
             if (await ExisteNombreAsync(datos.Nombre, datos.Id)) return ServiceResult.Error("Ya existe otro servicio con ese nombre.");
+            var anterior = new Servicio { Nombre = servicio.Nombre, Descripcion = servicio.Descripcion, Precio = servicio.Precio };
             servicio.Nombre = datos.Nombre.Trim();
             servicio.Descripcion = Texto(datos.Descripcion);
             servicio.Precio = datos.Precio!.Value;
-            auditoria.RegistrarOperacion("SERVICIO_MODIFICADO", "Servicio", servicio.Id, actor);
+            if (DescribirCambios(anterior, servicio) is not { } cambios) return ServiceResult.Ok("No había cambios para guardar.");
+            auditoria.RegistrarOperacion("SERVICIO_MODIFICADO", "Servicio", servicio.Id, actor, cambios);
             return ServiceResult.Ok("Servicio actualizado. Los turnos ya reservados conservan su precio.");
         });
     }
@@ -91,10 +93,22 @@ public sealed class CatalogoServiciosService(MecaniCarContext context, PermisoSe
             var servicio = await context.Servicios.FirstOrDefaultAsync(s => s.Id == id);
             if (servicio == null) return ServiceResult.Error("Servicio no encontrado.");
             servicio.Activo = !servicio.Activo;
-            auditoria.RegistrarOperacion(servicio.Activo ? "SERVICIO_ACTIVADO" : "SERVICIO_DESACTIVADO", "Servicio", servicio.Id, actor);
+            auditoria.RegistrarOperacion(servicio.Activo ? "SERVICIO_ACTIVADO" : "SERVICIO_DESACTIVADO", "Servicio", servicio.Id, actor, $"«{servicio.Nombre}».");
             return ServiceResult.Ok(servicio.Activo ? "Servicio activado." : "Servicio desactivado: ya no se ofrece en turnos nuevos.");
         });
     }
+
+    /// Valores anteriores y nuevos para la auditoría, o null si no cambió nada.
+    public static string? DescribirCambios(Servicio antes, Servicio ahora)
+    {
+        var cambios = new List<string>();
+        if (antes.Precio != ahora.Precio) cambios.Add($"precio {Dinero(antes.Precio)} → {Dinero(ahora.Precio)}");
+        if (antes.Nombre != ahora.Nombre) cambios.Add($"nombre «{antes.Nombre}» → «{ahora.Nombre}»");
+        if (antes.Descripcion != ahora.Descripcion) cambios.Add($"descripción «{antes.Descripcion ?? "sin descripción"}» → «{ahora.Descripcion ?? "sin descripción"}»");
+        return cambios.Count == 0 ? null : $"«{ahora.Nombre}»: {string.Join("; ", cambios)}.";
+    }
+
+    private static string Dinero(decimal valor) => "$ " + valor.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"));
 
     private static string? Texto(string? valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 

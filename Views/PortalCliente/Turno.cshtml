@@ -19,7 +19,7 @@
     }
 </div>
 @if (Model.IngresoVehiculo == null && Model.Estado == EstadoTurno.Confirmado && await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CANCELAR")) {
-    <form asp-action="CancelarTurno" method="post" class="mc-form-panel">
+    <form asp-action="CancelarTurno" method="post" class="mc-form-panel" data-confirmar="¿Cancelar el turno del @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm")?" data-confirmar-detalle="Pierde este horario. Para volver a venir tendrá que solicitar otro turno.">
         @Html.AntiForgeryToken()
         <input type="hidden" name="id" value="@Model.Id" />
         <label for="motivo" class="form-label">Motivo de cancelación (opcional)</label>
