@@ -73,9 +73,9 @@
     </fieldset>
     <div class="mb-3"><label class="form-label" asp-for="ObservacionesRecepcion">Observaciones generales de recepción (opcional)</label><textarea asp-for="ObservacionesRecepcion" class="form-control"></textarea><span asp-validation-for="ObservacionesRecepcion" class="text-danger"></span></div>
     @if (turno.Tipo == TipoTurno.Servicio) {
-        <fieldset class="mb-3"><legend>Modalidad</legend><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="false" /> Deja el vehículo</label><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="true" /> Permanece esperando</label></fieldset>
-    } else { <p>Diagnóstico: el cliente deja el vehículo.</p> }
-    <div class="form-check my-3"><input asp-for="VerificadoConCliente" class="form-check-input" /><label class="form-label" asp-for="VerificadoConCliente">Los datos de recepción fueron verificados junto con el cliente.</label><span asp-validation-for="VerificadoConCliente" class="text-danger"></span></div>
+        <fieldset class="mb-3"><legend>Modalidad</legend><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="false" /> Deja el vehiculo</label><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="true" /> Permanece esperando</label></fieldset>
+    } else { <p>Diagnostico: el cliente deja el vehiculo.</p> }
+    <div class="form-check my-3"><input asp-for="VerificadoConCliente" class="form-check-input" /><label class="form-label" asp-for="VerificadoConCliente">Los datos de recepcion fueron verificados junto con el cliente.</label><span asp-validation-for="VerificadoConCliente" class="text-danger"></span></div>
     <button type="submit" class="btn btn-primary">Confirmar ingreso y crear orden</button>
 </form>
 }

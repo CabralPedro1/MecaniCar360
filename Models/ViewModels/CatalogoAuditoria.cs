@@ -1,5 +1,12 @@
 namespace MecaniCar360.Models.ViewModels;
-public sealed record OperacionAuditoria(string Codigo, string Modulo, string Etiqueta);
+public sealed record OperacionAuditoria(string Codigo, string Modulo, string Etiqueta)
+{
+    // Nombre que se muestra en pantallas, filtros y archivos.
+    public string Modulo { get; } = Modulo switch
+    {
+        "Vehiculos" => "Vehículos", "Administracion" => "Administración", "Facturacion" => "Facturación", _ => Modulo
+    };
+}
 public static class CatalogoAuditoria
 {
     public static IReadOnlyList<OperacionAuditoria> Operaciones { get; } = Array.AsReadOnly(new OperacionAuditoria[]
@@ -67,15 +74,15 @@ public static class CatalogoAuditoria
         new("LOGIN_GOOGLE_EXITOSO", "Seguridad", "Login google exitoso"),
         new("LOGIN_GOOGLE_FALLIDO", "Seguridad", "Login google fallido"),
         new("LOGOUT", "Seguridad", "Cierre de sesión"),
-        new("MARCA_ACTIVADA", "Vehículos", "Marca activada"),
-        new("MARCA_CREADA", "Vehículos", "Marca creada"),
-        new("MARCA_DESACTIVADA", "Vehículos", "Marca desactivada"),
-        new("MARCA_MODIFICADA", "Vehículos", "Marca modificada"),
+        new("MARCA_ACTIVADA", "Vehiculos", "Marca activada"),
+        new("MARCA_CREADA", "Vehiculos", "Marca creada"),
+        new("MARCA_DESACTIVADA", "Vehiculos", "Marca desactivada"),
+        new("MARCA_MODIFICADA", "Vehiculos", "Marca modificada"),
         new("MECANICO_ASIGNADO", "Taller", "Asignar mecánico"),
-        new("MODELO_ACTIVADO", "Vehículos", "Modelo activado"),
-        new("MODELO_CREADO", "Vehículos", "Modelo creado"),
-        new("MODELO_DESACTIVADO", "Vehículos", "Modelo desactivado"),
-        new("MODELO_MODIFICADO", "Vehículos", "Modelo modificado"),
+        new("MODELO_ACTIVADO", "Vehiculos", "Modelo activado"),
+        new("MODELO_CREADO", "Vehiculos", "Modelo creado"),
+        new("MODELO_DESACTIVADO", "Vehiculos", "Modelo desactivado"),
+        new("MODELO_MODIFICADO", "Vehiculos", "Modelo modificado"),
         new("MOVIMIENTO_STOCK", "Stock", "Movimiento stock"),
         new("NEGOCIO_CONFIGURADO", "Administracion", "Negocio configurado"),
         new("ORDEN_CERRADA", "Taller", "Cerrar orden sin reparación o cancelar reparación"),
@@ -123,8 +130,8 @@ public static class CatalogoAuditoria
         new("ROL_FAMILIA_QUITADA", "Administracion", "Rol familia quitada"),
         new("ROL_MODIFICADO", "Administracion", "Rol modificado"),
         new("ROL_QUITADO", "Administracion", "Rol quitado"),
-        new("TITULARIDAD_FINALIZADA", "Vehículos", "Titularidad finalizada"),
-        new("TITULARIDAD_TRANSFERIDA", "Vehículos", "Titularidad transferida"),
+        new("TITULARIDAD_FINALIZADA", "Vehiculos", "Titularidad finalizada"),
+        new("TITULARIDAD_TRANSFERIDA", "Vehiculos", "Titularidad transferida"),
         new("TURNO_CANCELADO", "Turnos", "Cancelar turno"),
         new("TURNO_CONFIRMADO", "Turnos", "Confirmar turno"),
         new("TURNO_CREADO", "Turnos", "Crear turno"),
@@ -135,12 +142,12 @@ public static class CatalogoAuditoria
         new("USUARIO_DESACTIVADO", "Administracion", "Usuario desactivado"),
         new("USUARIO_EMAIL_CAMBIADO", "Seguridad", "Email de acceso cambiado"),
         new("USUARIO_MODIFICADO", "Administracion", "Usuario modificado"),
-        new("VEHICULO_ACTIVADO", "Vehículos", "Vehículo activado"),
-        new("VEHICULO_CREADO", "Vehículos", "Vehículo creado"),
-        new("VEHICULO_DESACTIVADO", "Vehículos", "Vehículo desactivado"),
+        new("VEHICULO_ACTIVADO", "Vehiculos", "Vehículo activado"),
+        new("VEHICULO_CREADO", "Vehiculos", "Vehículo creado"),
+        new("VEHICULO_DESACTIVADO", "Vehiculos", "Vehículo desactivado"),
         new("VEHICULO_ENTREGADO", "Taller", "Entregar vehículo"),
-        new("VEHICULO_MODIFICADO", "Vehículos", "Vehículo modificado"),
-        new("VEHICULO_PROPIO_CREADO", "Vehículos", "Vehículo propio creado"),
+        new("VEHICULO_MODIFICADO", "Vehiculos", "Vehículo modificado"),
+        new("VEHICULO_PROPIO_CREADO", "Vehiculos", "Vehículo propio creado"),
     });
     public static IEnumerable<string> Modulos => Operaciones.Select(o => o.Modulo).Distinct().Order();
     public static OperacionAuditoria Describir(string codigo) => Operaciones.FirstOrDefault(o => o.Codigo == codigo)
