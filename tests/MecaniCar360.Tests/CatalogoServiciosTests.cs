@@ -51,6 +51,29 @@ public class CatalogoServiciosTests
         Assert.Equal(falta, TurnoService.FaltaServicioDelCliente(tipo, servicio));
 
     [Fact]
+    public void Presupuesto_ParteDelServicioAlPrecioReservado_AunqueElCatalogoCambie()
+    {
+        var servicio = new Servicio { Id = 4, Nombre = "Cambio de aceite", Precio = 60000m };
+        var turno = new Turno { Tipo = TipoTurno.Servicio, ServicioId = 4, Servicio = servicio, ServicioNombre = "Cambio de aceite", ServicioPrecio = 45000m };
+        var presupuesto = PresupuestoService.BorradorInicial(new OrdenTrabajo { Id = 8, IngresoVehiculo = new IngresoVehiculo { Turno = turno } });
+        var item = Assert.Single(presupuesto.Items);
+        Assert.Equal("Cambio de aceite", item.Descripcion);
+        Assert.Equal(1, item.Cantidad);
+        Assert.Equal(45000m, item.PrecioUnitario);
+        Assert.Null(item.RepuestoId);
+        Assert.Equal(45000m, presupuesto.Total);
+        Assert.Equal(EstadoPresupuesto.Borrador, presupuesto.Estado);
+    }
+
+    [Fact]
+    public void Presupuesto_SinServicioElegido_SigueVacio()
+    {
+        var presupuesto = PresupuestoService.BorradorInicial(new OrdenTrabajo { Id = 8, IngresoVehiculo = new IngresoVehiculo { Turno = new Turno() } });
+        Assert.Empty(presupuesto.Items);
+        Assert.Equal(0m, presupuesto.Total);
+    }
+
+    [Fact]
     public async Task ActorSinPermiso_NoConsultaNiModificaElCatalogo()
     {
         using var conn = new FormulariosMutacionesTests.SoloLecturaVacia();

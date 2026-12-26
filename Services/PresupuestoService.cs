@@ -113,15 +113,26 @@ namespace MecaniCar360.Services
                     .Select(d => d.DescripcionActual).FirstOrDefaultAsync();
                 if (string.IsNullOrWhiteSpace(descripcion))
                     return ServiceResult<PresupuestoOperacion>.Error("Debe registrar un diagnóstico con contenido.");
-                _context.Presupuestos.Add(new Presupuesto
-                {
-                    OrdenTrabajoId = orden.Id, MecanicoId = orden.MecanicoId,
-                    Estado = EstadoPresupuesto.Borrador, Total = 0,
-                    FechaUltimaModificacion = DateTime.Now
-                });
+                var presupuesto = BorradorInicial(orden);
+                _context.Presupuestos.Add(presupuesto);
                 _auditoria.RegistrarOperacion("PRESUPUESTO_CREADO", "OrdenTrabajo", orden.Id, usuarioSolicitanteId);
-                return ServiceResult<PresupuestoOperacion>.Ok(new PresupuestoOperacion(orden.Id), "Presupuesto creado.");
+                return ServiceResult<PresupuestoOperacion>.Ok(new PresupuestoOperacion(orden.Id),
+                    presupuesto.Items.Count == 0 ? "Presupuesto creado." : "Presupuesto creado con el servicio elegido en el turno.");
             });
+
+        /// El cliente reservó conociendo el precio del servicio: el borrador parte de ese importe, no del vigente en el catálogo.
+        public static Presupuesto BorradorInicial(OrdenTrabajo orden)
+        {
+            var presupuesto = new Presupuesto
+            {
+                OrdenTrabajoId = orden.Id, MecanicoId = orden.MecanicoId,
+                Estado = EstadoPresupuesto.Borrador, FechaUltimaModificacion = DateTime.Now
+            };
+            if (orden.IngresoVehiculo?.Turno is { ServicioNombre: { } nombre, ServicioPrecio: { } precio })
+                presupuesto.Items.Add(new PresupuestoItem { Descripcion = nombre, Cantidad = 1, PrecioUnitario = precio });
+            presupuesto.Total = presupuesto.CalcularTotal();
+            return presupuesto;
+        }
 
         public async Task<ServiceResult<PresupuestoOperacion>> AgregarItemAsync(int presupuestoId, int usuarioSolicitanteId,
             string descripcion, int cantidad, decimal precioUnitario, int? repuestoId = null)
