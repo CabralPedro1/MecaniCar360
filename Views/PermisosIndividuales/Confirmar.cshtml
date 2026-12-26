@@ -2,23 +2,47 @@
 @using MecaniCar360.Helpers
 @{ ViewData["Title"] = "Confirmar permisos individuales"; }
 <div class="mc-components">
-<header class="mc-page-header"><h1>Confirmar cambios de permisos</h1></header>
-<p>Vista previa: todavía no se guardó nada.</p>
-<div class="table-responsive position-relative" role="region" aria-label="Cambios propuestos" tabindex="0"><table class="table mc-table">
-<thead class="mc-table-heading"><tr><th scope="col">Permiso específico</th><th scope="col">Configuración</th><th scope="col">Efectivo</th><th scope="col">Observaciones</th></tr></thead><tbody>
-@foreach (var it in Model.Vista!.Items) {
-<tr><th scope="row" class="text-break">@NombresPermisos.Nombre(it.Patente)<br /><small class="text-muted fw-normal">@it.Patente</small></th><td>@it.Antes → @it.Despues</td><td>@(it.EfectivoAntes ? "Sí" : "No") → @(it.EfectivoDespues ? "Sí" : "No")</td>
-<td>@if (it.Error != null) { <span class="text-danger">@it.Error</span> } @foreach (var a in it.Advertencias) { <div class="text-warning-emphasis">@a</div> }</td></tr>
-}</tbody></table></div>
-@if (Model.Vista.ReduceAcceso) { <div class="alert alert-warning" role="status">Reduce el acceso efectivo: se cerrarán las sesiones abiertas de la cuenta.</div> }
+<header class="mc-page-header">
+    <div>
+        <h1>Revisar cambios</h1>
+        <p>Permisos de @Model.Nombre. Todavía no se guardó nada.</p>
+    </div>
+</header>
+<section class="card mb-3" aria-label="Cambios propuestos">
+@foreach (var it in Model.Vista!.Items)
+{
+    <div class="mc-permiso" title="@it.Patente">
+        <strong>@NombresPermisos.Nombre(it.Patente)</strong>
+        <div class="mc-permiso-detalle">
+            <small>@NombresPermisos.NombreModulo(MecaniCar360.Services.PoliticaPermisosIndividuales.Modulo(it.Patente))</small>
+            @if (it.Error != null) { <small class="text-danger">@it.Error</small> }
+            else { <small class="@(it.EfectivoAntes != it.EfectivoDespues ? "mc-permiso-efectivo" : null)">@NombresPermisos.AccesoEfectivo(it.EfectivoAntes, it.EfectivoDespues)</small> }
+            @foreach (var a in it.Advertencias) { <small class="text-warning-emphasis">@a</small> }
+        </div>
+        <div class="mc-permiso-paso">
+            <span>@NombresPermisos.NombreConfiguracion(it.Antes)</span>
+            <span aria-hidden="true">→</span><span class="visually-hidden">pasa a</span>
+            <strong>@NombresPermisos.NombreConfiguracion(it.Despues)</strong>
+        </div>
+    </div>
+}
+</section>
+@if (Model.CuentaInactiva) { <div class="alert alert-info" role="status">La cuenta está inactiva: la persona no tiene acceso hasta que se active.</div> }
+@if (Model.Vista.ReduceAcceso) { <div class="alert alert-warning" role="status">La persona pierde accesos: se cerrarán sus sesiones abiertas.</div> }
 @if (Model.Vista.HayErrores) { <div class="alert alert-danger" role="alert">Hay cambios no admitidos. Vuelva y corríjalos.</div> }
-else if (Model.Vista.HayCambios) {
-<form asp-action="Aplicar" method="post" class="mc-form">
-<input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
-@for (var i = 0; i < Model.Cambios.Count; i++) { <input type="hidden" name="cambios[@i].Patente" value="@Model.Cambios[i].Patente" /><input type="hidden" name="cambios[@i].Accion" value="@Model.Cambios[i].Accion" /> }
-<label for="motivo" class="form-label">Motivo (10 a 250 caracteres, obligatorio)</label>
-<textarea id="motivo" name="motivo" class="form-control" minlength="10" maxlength="250" required></textarea>
-<button type="submit" class="btn btn-primary mt-2">Aplicar cambios</button>
-</form> }
-<a asp-action="Index" asp-route-id="@Model.PersonaId" class="btn btn-secondary mt-2">Volver</a>
+else if (Model.Vista.HayCambios)
+{
+<form asp-action="Aplicar" method="post" class="mc-form-panel">
+    <input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
+    @for (var i = 0; i < Model.Cambios.Count; i++)
+    {
+        <input type="hidden" name="cambios[@i].Patente" value="@Model.Cambios[i].Patente" />
+        <input type="hidden" name="cambios[@i].Accion" value="@Model.Cambios[i].Accion" />
+    }
+    <label for="motivo" class="form-label">Motivo (10 a 250 caracteres, obligatorio)</label>
+    <textarea id="motivo" name="motivo" class="form-control" minlength="10" maxlength="250" required></textarea>
+    <button type="submit" class="btn btn-primary mt-3">Guardar cambios</button>
+</form>
+}
+<a asp-action="Index" asp-route-id="@Model.PersonaId" class="btn btn-secondary mt-3">Volver</a>
 </div>

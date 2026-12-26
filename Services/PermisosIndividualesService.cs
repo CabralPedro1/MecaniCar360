@@ -17,7 +17,7 @@ namespace MecaniCar360.Services
     public sealed record VistaPreviaPermisos(IReadOnlyList<ItemVistaPrevia> Items, bool HayErrores, bool HayCambios, bool ReduceAcceso);
 
     public sealed record EstadoPermisosPersona(PermisoService.DetallePermisosPersona Detalle, string Huella,
-        IReadOnlyList<string> Motivos);
+        IReadOnlyList<string> Motivos, string Nombre = "");
 
     /// <summary>
     /// Administración de excepciones individuales (PersonaPatente) sobre la herencia por rol/familia. Toda regla de
@@ -75,7 +75,9 @@ namespace MecaniCar360.Services
             if (!await ActorAutorizadoAsync(actorId)) return ServiceResult<EstadoPermisosPersona>.Error("Acceso denegado.");
             var d = await _permisos.ResolverDetalleAsync(personaId);
             if (d == null) return ServiceResult<EstadoPermisosPersona>.Error("Persona no encontrada.");
-            return ServiceResult<EstadoPermisosPersona>.Ok(new(d, Huella(d), Array.Empty<string>()));
+            var persona = await _context.Personas.AsNoTracking().Where(p => p.Id == personaId)
+                .Select(p => new { p.Nombre, p.Apellido }).FirstAsync();
+            return ServiceResult<EstadoPermisosPersona>.Ok(new(d, Huella(d), Array.Empty<string>(), $"{persona.Nombre} {persona.Apellido}".Trim()));
         }
 
         /// <summary>Evalúa un lote sin escribir nada. Se reutiliza dentro de la transacción de aplicación.</summary>
@@ -109,7 +111,9 @@ namespace MecaniCar360.Services
             {
                 estado.TryGetValue(p, out var a);
                 if (a == AccionPermiso.Denegar) return false;
-                return heredadas.Contains(p) || a == AccionPermiso.Permitir;
+                // Mismo criterio que PermisoService: una concesión que ya no es admisible no otorga acceso.
+                return heredadas.Contains(p) || a == AccionPermiso.Permitir &&
+                    PoliticaPermisosIndividuales.MotivoNoConcedible(p, d.RolesOperativos, heredadas) == null;
             }
             var previo = d.Excepciones.ToDictionary(e => e.Patente,
                 e => e.Efecto == EfectoPatente.Permitir ? AccionPermiso.Permitir : AccionPermiso.Denegar, StringComparer.OrdinalIgnoreCase);

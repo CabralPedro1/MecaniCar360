@@ -21,54 +21,45 @@ namespace MecaniCar360.Controllers
         private int ActorId() => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
 
         [HttpGet]
-        public async Task<IActionResult> Index(int id, string? modulo, string? estado)
+        public async Task<IActionResult> Index(int id)
         {
             var r = await _service.ObtenerAsync(ActorId(), id);
             if (!r.Exitoso) return r.Mensaje == "Acceso denegado." ? Forbid() : NotFound();
-            return View(Construir(r.Data!, modulo, estado));
+            return View(Construir(r.Data!));
         }
 
-        internal static PermisosIndividualesViewModel Construir(EstadoPermisosPersona estado, string? modulo, string? filtroEstado)
+        [NonAction]
+        public static PermisosIndividualesViewModel Construir(EstadoPermisosPersona estado)
         {
             var d = estado.Detalle;
-            var cuentaPropia = false;
             var heredadas = new HashSet<string>(d.Heredadas.Keys, StringComparer.OrdinalIgnoreCase);
             var excepciones = d.Excepciones.ToDictionary(e => e.Patente, StringComparer.OrdinalIgnoreCase);
             var filas = new List<FilaPermisoIndividual>();
             var elegibleTarget = !d.CombinacionIncompatible && !d.EsAdmin && !d.SoloCliente && d.PersonaActiva && d.RolesOperativos.Count > 0;
-            foreach (var p in PoliticaPermisosIndividuales.Clasificadas.OrderBy(x => x, StringComparer.Ordinal))
+            // Las personas que no admiten excepciones no tienen nada que configurar.
+            foreach (var p in elegibleTarget ? PoliticaPermisosIndividuales.Clasificadas : Enumerable.Empty<string>())
             {
                 var clase = PoliticaPermisosIndividuales.Clase(p)!;
                 excepciones.TryGetValue(p, out var ex);
                 var actual = ex == null ? "Heredar" : ex.Efecto == EfectoPatente.Permitir ? "Permitir" : "Denegar";
                 var hereda = heredadas.Contains(p);
-                var estadoTxt = ex?.Efecto == EfectoPatente.Denegar ? "Denegada"
-                    : ex?.Efecto == EfectoPatente.Permitir ? (d.Efectivas.Contains(p) ? "Concedida" : "Concedida sin efecto actual")
-                    : hereda ? "Heredada" : "No disponible";
-                var puedePermitir = elegibleTarget && actual != "Permitir" &&
+                var puedePermitir = actual != "Permitir" &&
                     PoliticaPermisosIndividuales.MotivoNoConcedible(p, d.RolesOperativos, heredadas) == null;
-                var puedeDenegar = elegibleTarget && actual != "Denegar" &&
+                var puedeDenegar = actual != "Denegar" &&
                     PoliticaPermisosIndividuales.MotivoNoDenegable(p, heredadas) == null;
-                string? motivoNo = null;
-                if (!puedePermitir && !puedeDenegar && actual == "Heredar")
-                    motivoNo = !hereda
-                        ? PoliticaPermisosIndividuales.MotivoNoConcedible(p, d.RolesOperativos, heredadas)
-                        : PoliticaPermisosIndividuales.MotivoNoDenegable(p, heredadas);
-                var origen = d.Heredadas.TryGetValue(p, out var o) ? $"{string.Join(", ", o.Roles)} · {string.Join(", ", o.Familias)}" : "—";
-                filas.Add(new FilaPermisoIndividual(p, PoliticaPermisosIndividuales.Modulo(p), estadoTxt, origen,
-                    d.Efectivas.Contains(p), actual, puedePermitir, puedeDenegar, motivoNo, ex?.Motivo, clase.Requiere));
+                // Sin nada que cambiar no se muestra. El servidor sigue rechazando cualquier cambio no admitido.
+                if (!puedePermitir && !puedeDenegar && actual == "Heredar") continue;
+                var roles = d.Heredadas.TryGetValue(p, out var o) ? string.Join(", ", o.Roles.Select(MecaniCar360.Helpers.NombresPermisos.NombreRol)) : "";
+                filas.Add(new FilaPermisoIndividual(p, PoliticaPermisosIndividuales.Modulo(p), hereda, roles, actual, puedePermitir, puedeDenegar,
+                    actual == "Permitir" && !hereda && PoliticaPermisosIndividuales.MotivoNoConcedible(p, d.RolesOperativos, heredadas) != null, ex?.Motivo, clase.Requiere));
             }
-            _ = cuentaPropia;
-            var modulos = filas.Select(f => f.Modulo).Distinct().OrderBy(m => m, StringComparer.Ordinal).ToList();
-            IEnumerable<FilaPermisoIndividual> sel = filas;
-            if (!string.IsNullOrWhiteSpace(modulo)) sel = sel.Where(f => f.Modulo == modulo);
-            if (!string.IsNullOrWhiteSpace(filtroEstado)) sel = sel.Where(f => f.Estado == filtroEstado);
             return new PermisosIndividualesViewModel
             {
-                PersonaId = d.PersonaId, Huella = estado.Huella, CuentaActiva = d.CuentaActiva,
-                Roles = d.Roles.Select(r => r.Nombre + (r.Operativo ? "" : " (no operativo)")).ToList(),
-                Filas = sel.ToList(), Modulos = modulos, FiltroModulo = modulo, FiltroEstado = filtroEstado,
-                TotalEfectivas = d.Efectivas.Count, TotalExcepciones = d.Excepciones.Count,
+                PersonaId = d.PersonaId, Nombre = estado.Nombre, Huella = estado.Huella, CuentaActiva = d.CuentaActiva,
+                Roles = d.Roles.Select(r => MecaniCar360.Helpers.NombresPermisos.NombreRol(r.Nombre) + (r.Operativo ? "" : " (no operativo)")).ToList(),
+                Filas = filas.OrderBy(f => MecaniCar360.Helpers.NombresPermisos.NombreModulo(f.Modulo), StringComparer.CurrentCulture)
+                    .ThenBy(f => MecaniCar360.Helpers.NombresPermisos.Nombre(f.Patente), StringComparer.CurrentCulture).ToList(),
+                TotalExcepciones = d.Excepciones.Count,
                 NoAdmiteExcepciones = d.CombinacionIncompatible ? "La persona posee una combinación de roles incompatible (CLIENTE con roles internos): no se le otorgan permisos y debe regularizarse antes de administrar excepciones."
                     : d.EsAdmin ? "Un administrador no admite excepciones individuales."
                     : d.SoloCliente ? "Un cliente no admite permisos individuales."
@@ -91,7 +82,7 @@ namespace MecaniCar360.Controllers
             var vista = await _service.PrevisualizarAsync(ActorId(), id,
                 reales.Select(c => new CambioPermiso(c.Patente, Enum.Parse<AccionPermiso>(c.Accion))).ToList());
             if (!vista.Exitoso) { TempData["Error"] = vista.Mensaje; return RedirectToAction(nameof(Index), new { id }); }
-            return View("Confirmar", new ConfirmarPermisosViewModel { PersonaId = id, Huella = huella, Cambios = reales, Vista = vista.Data });
+            return View("Confirmar", new ConfirmarPermisosViewModel { PersonaId = id, Nombre = estado.Data!.Nombre, Huella = huella, Cambios = reales, Vista = vista.Data, CuentaInactiva = !d.CuentaActiva });
         }
 
         private static string ActualDe(PermisoService.DetallePermisosPersona d, string patente)
