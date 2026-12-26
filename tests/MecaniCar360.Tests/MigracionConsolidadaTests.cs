@@ -15,13 +15,14 @@ public class MigracionConsolidadaTests
     private static AddColumnOperation Col(CreateTableOperation t, string nombre) => t.Columns.Single(c => c.Name == nombre);
 
     [Fact]
-    public void Ensamblado_ContieneUnaUnicaMigracion_ConSuSnapshot()
+    public void Ensamblado_ContieneLaInicialYLasIncrementales_ConSuIdentificador()
     {
         var tipos = typeof(MecaniCarContext).Assembly.GetTypes()
             .Where(t => typeof(Migration).IsAssignableFrom(t) && !t.IsAbstract).ToList();
-        var unica = Assert.Single(tipos);
-        Assert.Equal("InitialCreate", unica.Name);
-        Assert.Single(unica.GetCustomAttributes(typeof(MigrationAttribute), false));
+        var ids = tipos.Select(t => Assert.Single(t.GetCustomAttributes(typeof(MigrationAttribute), false).Cast<MigrationAttribute>()).Id)
+            .OrderBy(id => id, StringComparer.Ordinal);
+        // Toda migración posterior a la consolidada es incremental y debe declararse aquí.
+        Assert.Equal(new[] { "20261217012633_InitialCreate", "20261226003000_CatalogoServicios", "20261226010000_AceptacionYAnticipacion" }, ids);
     }
 
     [Fact]

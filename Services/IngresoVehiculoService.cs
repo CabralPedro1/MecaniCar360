@@ -15,15 +15,38 @@ namespace MecaniCar360.Services
         private readonly MecaniCarContext _context;
         private readonly AuditoriaService _auditoria;
         private readonly PermisoService _permisoService;
+        private readonly int _minutosAnticipoIngreso;
 
         public IngresoVehiculoService(
             MecaniCarContext context,
-            PermisoService permisoService, AuditoriaService auditoria)
+            PermisoService permisoService, AuditoriaService auditoria, IConfiguration? configuracion = null)
         {
+            _minutosAnticipoIngreso = MinutosAnticipo(configuracion);
             _context = context;
             _auditoria = auditoria;
             _permisoService = permisoService;
         }
+
+        public const int MinutosAnticipoPredeterminado = 15;
+
+        private static int MinutosAnticipo(IConfiguration? configuracion) =>
+            int.TryParse(configuracion?["ConfiguracionTaller:MinutosAnticipoIngreso"], out var minutos) && minutos >= 0
+                ? minutos : MinutosAnticipoPredeterminado;
+
+        /// El vehículo ingresa desde unos minutos antes del turno y sólo durante ese día. Devuelve el motivo del rechazo o null.
+        /// La tolerancia de ausencia se aplica aparte: un turno vencido ya no está confirmado.
+        public static string? FueraDeHorario(DateTime turno, DateTime ahora, int minutosAnticipo)
+        {
+            if (ahora.Date > turno.Date)
+                return $"El turno era del {turno:dd/MM/yyyy}: ya no permite el ingreso. Reprográmelo o cargue uno nuevo.";
+            return ahora < turno.AddMinutes(-minutosAnticipo)
+                ? $"El turno es el {turno:dd/MM/yyyy} a las {turno:HH:mm}. El ingreso se habilita {minutosAnticipo} minutos antes."
+                : null;
+        }
+
+        /// Un servicio con precio no ingresa al taller sin la aceptación del cliente, dada al reservar o en la recepción.
+        public static bool FaltaAceptarServicio(Turno turno, bool aceptaEnRecepcion) =>
+            turno.ServicioNombre != null && !turno.ServicioAceptadoEl.HasValue && !aceptaEnRecepcion;
 
         // =====================================
         // CONSULTAS
@@ -121,6 +144,7 @@ namespace MecaniCar360.Services
             {
                 TurnoId = turno.Id,
                 Turno = turno,
+                AvisoHorario = FueraDeHorario(turno.FechaInicio, DateTime.Now, _minutosAnticipoIngreso),
                 Vehiculos = vehiculos,
                 VehiculoId = turno.VehiculoId.HasValue && vehiculos.Any(v => v.Id == turno.VehiculoId.Value)
                     ? turno.VehiculoId
@@ -216,6 +240,9 @@ namespace MecaniCar360.Services
                         "Solo se puede registrar el ingreso de un turno confirmado.");
                 }
 
+                if (FueraDeHorario(turno.FechaInicio, DateTime.Now, _minutosAnticipoIngreso) is { } fueraDeHorario)
+                    return ServiceResult<OrdenTrabajo>.Error(fueraDeHorario);
+
 
                 // =====================================
                 // EVITAR DOBLE INGRESO
@@ -257,6 +284,8 @@ namespace MecaniCar360.Services
                     return ServiceResult<OrdenTrabajo>.Error("Quite la descripción exterior o seleccione el estado con observaciones.");
                 if (!model.VerificadoConCliente)
                     return ServiceResult<OrdenTrabajo>.Error("Debe verificar los datos de recepción con el cliente.");
+                if (FaltaAceptarServicio(turno, model.AceptaPrecioServicio))
+                    return ServiceResult<OrdenTrabajo>.Error("Para ingresar el vehículo, el cliente debe aceptar el precio del servicio. Si no lo acepta, cancele el turno.");
 
                 var accesorios = model.AccesoriosSeleccionados.Aggregate(AccesoriosRecepcion.Ninguno, (actual, item) => actual | item);
                 var otrosSeleccionado = accesorios.HasFlag(AccesoriosRecepcion.Otros);
@@ -384,6 +413,23 @@ namespace MecaniCar360.Services
 
 
                 // =====================================
+                // SERVICIO DE PRECIO YA ACEPTADO
+                // =====================================
+
+                var aceptadoAlReservar = turno.ServicioAceptadoEl.HasValue;
+                if (!aceptadoAlReservar && turno.ServicioNombre != null)
+                    turno.ServicioAceptadoEl = DateTime.Now;
+                var presupuesto = PresupuestoService.AprobadoPorAceptacion(orden, turno, usuarioSolicitanteId, aceptadoAlReservar);
+                if (presupuesto != null)
+                {
+                    _context.Presupuestos.Add(presupuesto);
+                    await _context.SaveChangesAsync();
+                    _auditoria.RegistrarOperacion("PRESUPUESTO_APROBADO", "PresupuestoVersion", presupuesto.Versiones.Single().Id, usuarioSolicitanteId,
+                        $"Orden #{orden.Id}; servicio aceptado por el cliente {(aceptadoAlReservar ? "al reservar" : "en la recepción")}.");
+                }
+
+
+                // =====================================
                 // CONFIRMAR TRANSACCIÓN
                 // =====================================
 
@@ -395,7 +441,8 @@ namespace MecaniCar360.Services
 
                 return ServiceResult<OrdenTrabajo>.Ok(
                     orden,
-                    "Ingreso del vehículo y orden de trabajo registrados correctamente.");
+                    "Ingreso del vehículo y orden de trabajo registrados correctamente." +
+                    (presupuesto != null ? " El presupuesto del servicio quedó aprobado." : ""));
             }
             catch (DbUpdateException ex)
                 when (EsViolacionUnicidad(ex))

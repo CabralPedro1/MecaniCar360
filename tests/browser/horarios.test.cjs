@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const source = fs.readFileSync(path.join(__dirname, '../../Views/Turno/_HorariosScript.cshtml'), 'utf8')
     .replace('<script>', '').replace('</script>', '');
-async function ejecutar(horarios) {
+async function ejecutar(horarios, mensaje) {
     const fecha = { value: '2026-12-01', addEventListener() {} };
     const horario = { dataset: {}, options: [], form: { addEventListener() {} },
         replaceChildren(...items) { this.options = items; }, add(option) { this.options.push(option); } };
@@ -15,7 +15,7 @@ async function ejecutar(horarios) {
         document: { getElementById: id => ({ 'fecha-turno': fecha, 'horario-turno': horario, 'aviso-horarios': aviso })[id] },
         window: { location: { origin: 'https://localhost:7175' } }, URL, AbortController,
         Option: class { constructor(text, value) { this.text = text; this.value = value; } },
-        fetch: async () => ({ ok: true, redirected: false, json: async () => ({ exitoso: true, horarios }) })
+        fetch: async () => ({ ok: true, redirected: false, json: async () => ({ exitoso: true, horarios, mensaje }) })
     });
     await new Promise(resolve => setImmediate(resolve));
     return { horario, aviso };
@@ -33,4 +33,8 @@ test('sin cupos no inventa horarios seleccionables', async () => {
     assert.equal(horario.options.length, 1);
     assert.equal(horario.options[0].value, '');
     assert.equal(aviso.textContent, 'No hay horarios disponibles.');
+});
+test('fuera del plazo de reserva informa el último día disponible', async () => {
+    const { aviso } = await ejecutar([], 'Se puede reservar hasta el 24/01/2027.');
+    assert.equal(aviso.textContent, 'Se puede reservar hasta el 24/01/2027.');
 });

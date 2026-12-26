@@ -121,7 +121,7 @@ public class ImportesFormularioTests
             .AddInterceptors(new SinConexion()).ConfigureWarnings(w => w.Throw(SqlServerEventId.DecimalTypeDefaultWarning)).Options);
         var properties = db.Model.GetEntityTypes().SelectMany(e => e.GetProperties())
             .Where(p => p.ClrType == typeof(decimal) || p.ClrType == typeof(decimal?)).ToList();
-        Assert.Equal(20, properties.Count);
+        Assert.Equal(22, properties.Count);
         Assert.All(properties, p => Assert.Equal("decimal(18,2)", p.GetColumnType()));
         var snapshot = db.GetService<IMigrationsAssembly>().ModelSnapshot?.Model ?? throw new InvalidOperationException();
         snapshot = db.GetService<IModelRuntimeInitializer>().Initialize(snapshot);

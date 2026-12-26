@@ -11,7 +11,7 @@ public class EstadoOrdenStateTests
     // una ampliación se decide sin cambiar el estado de la orden.
     private static readonly Dictionary<EstadoOrden, EstadoOrden[]> Permitidas = new()
     {
-        [EstadoOrden.Pendiente] = [EstadoOrden.Diagnostico, EstadoOrden.Finalizado],
+        [EstadoOrden.Pendiente] = [EstadoOrden.Diagnostico, EstadoOrden.Aprobado, EstadoOrden.Finalizado],
         [EstadoOrden.Diagnostico] = [EstadoOrden.EsperandoAprobacion, EstadoOrden.Finalizado],
         [EstadoOrden.EsperandoAprobacion] = [EstadoOrden.EsperandoAprobacion, EstadoOrden.Aprobado, EstadoOrden.Rechazado, EstadoOrden.Finalizado],
         [EstadoOrden.Aprobado] = [EstadoOrden.EnReparacion, EstadoOrden.Finalizado],

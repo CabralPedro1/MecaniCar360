@@ -71,7 +71,7 @@ El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del
 
 ### Preparación de base de datos
 
-El repositorio contiene **una única migración consolidada**, `20261217012633_InitialCreate`, con su ModelSnapshot. Una instalación nueva crea el esquema completo con ella; el catálogo de seguridad lo siembra `InicializadorBD`, no la migración.
+El repositorio contiene la **migración consolidada** `20261217012633_InitialCreate` y las incrementales posteriores (`20261226003000_CatalogoServicios`: catálogo de servicios y servicio elegido en el turno; `20261226010000_AceptacionYAnticipacion`: aceptación del precio y plazo máximo de reserva), con su ModelSnapshot. Una instalación nueva crea el esquema completo con ellas y una base ya consolidada sólo aplica las que le faltan; el catálogo de seguridad lo siembra `InicializadorBD`, no la migración.
 
 Antes de `Database.Migrate()` el arranque ejecuta un control del historial de migraciones (`Data/ControlHistorialMigraciones.cs`; se omite con `Arranque:ModoAceptacion=true`). Una base nueva migra; una base con historial de la serie anterior (`20260910030447_InitialCreate`) o ajeno se rechaza con `BaseIncompatibleException` antes de migrar, sembrar o recalcular integridad, sin modificar nada. Para usar una base anterior o recuperar la versión histórica (35 migraciones y transiciones DVH/DVV): `git checkout respaldo/pre-consolidacion-migraciones`.
 

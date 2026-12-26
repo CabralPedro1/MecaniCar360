@@ -28,6 +28,8 @@ namespace MecaniCar360.Services
 
         internal Task<int> ActualizarAusenciasAsync() => new RecepcionAgendaService(_context, _permisos).ActualizarAusenciasAsync();
         internal Task<(int Cupo, int Ocupados)> DiaAsync(DateTime fecha) => new RecepcionAgendaService(_context, _permisos).DiaAsync(fecha);
+        internal async Task<DateTime> FechaMaximaReservaAsync() => RecepcionAgendaService.FechaMaxima(DateTime.Today,
+            (await new RecepcionAgendaService(_context, _permisos).ConfiguracionAsync()).DiasMaximosReserva);
         internal Task<ServiceResult> ValidarAtencionInmediataAsync(DateTime fecha) => ValidarDisponibilidadAsync(fecha, null, true);
 
         // =====================================
@@ -113,6 +115,12 @@ namespace MecaniCar360.Services
                     ? $"La atención inmediata debe ser entre las {horario.Primera:hh\\:mm} y las {horario.Limite:hh\\:mm}."
                     : $"Seleccione una recepción entre {horario.Primera:hh\\:mm} y {horario.Ultima:hh\\:mm}, cada {horario.Intervalo} minutos.");
 
+            if (!inmediata)
+            {
+                var maxima = await FechaMaximaReservaAsync();
+                if (fechaInicio.Date > maxima) return ServiceResult.Error(FueraDePlazo(maxima));
+            }
+
             await ActualizarAusenciasAsync();
             var diario = await new RecepcionAgendaService(_context, _permisos).DiaAsync(fechaInicio, turnoIdExcluir);
             var mismoDia = turnoIdExcluir.HasValue && await _context.Turnos.AsNoTracking()
@@ -152,6 +160,8 @@ namespace MecaniCar360.Services
         }
 
 
+        private static string FueraDePlazo(DateTime maxima) => $"Se puede reservar hasta el {maxima:dd/MM/yyyy}.";
+
         // =====================================
         // HORARIOS DISPONIBLES
         // =====================================
@@ -165,6 +175,8 @@ namespace MecaniCar360.Services
             var lectura = HorarioRecepcion.Leer(_configuration);
             if (!lectura.Exitoso) return ServiceResult<List<HorarioDisponible>>.Error(lectura.Mensaje);
             var horario = lectura.Data!;
+            var maxima = await FechaMaximaReservaAsync();
+            if (fecha.Date > maxima) return ServiceResult<List<HorarioDisponible>>.Ok(new(), FueraDePlazo(maxima));
             await ActualizarAusenciasAsync();
             var diario = await DiaAsync(fecha);
             var fechas = await RecepcionAgendaService.Reservas(_context.Turnos.AsNoTracking(), fecha)

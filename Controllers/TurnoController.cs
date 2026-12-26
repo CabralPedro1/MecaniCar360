@@ -164,6 +164,8 @@ namespace MecaniCar360.Controllers
         {
             if (!model.AtencionInmediata && !model.FechaInicio.HasValue)
                 ModelState.AddModelError(nameof(model.FechaInicio), "Seleccione fecha y hora.");
+            if (TurnoService.FaltaServicio(model.Tipo, model.ServicioId))
+                ModelState.AddModelError(nameof(model.ServicioId), "Seleccione el servicio del turno.");
             if (!ModelState.IsValid)
             {
                 await CargarSelectoresAsync(model);
@@ -188,7 +190,8 @@ namespace MecaniCar360.Controllers
                 model.Motivo,
                 usuarioId,
                 model.Observaciones,
-                model.AtencionInmediata);
+                model.AtencionInmediata,
+                model.ServicioId);
 
             if (!resultado.Exitoso)
             {
@@ -325,6 +328,7 @@ namespace MecaniCar360.Controllers
             return Json(new
             {
                 exitoso = true,
+                mensaje = resultado.Mensaje,
 
                 horarios = resultado.Data!
                     .Select(h => new
@@ -346,6 +350,8 @@ namespace MecaniCar360.Controllers
 
         private async Task CargarSelectoresAsync(CrearTurnoViewModel model)
         {
+            ViewBag.Servicios = await _turnoService.ObtenerServiciosOfrecidosAsync();
+            ViewBag.FechaMaxima = await _turnoService.FechaMaximaReservaAsync();
             var personas = await _personaService.ObtenerClientesAsync(SolicitanteId());
             if (!personas.Exitoso) ModelState.AddModelError(string.Empty, personas.Mensaje);
             if (personas.Exitoso && model.ClienteId > 0 && !personas.Data!.Any(p => p.Id == model.ClienteId))
@@ -414,10 +420,10 @@ namespace MecaniCar360.Controllers
         }
 
         [HttpPost, ValidateAntiForgeryToken, Permiso("CLIENTE_TURNO_CREAR")]
-        public async Task<IActionResult> CrearPropio(int? vehiculoId, TipoTurno tipo, DateTime? fechaInicio, string motivo, string? observaciones)
+        public async Task<IActionResult> CrearPropio(int? vehiculoId, TipoTurno tipo, DateTime? fechaInicio, string motivo, string? observaciones, int? servicioId = null, string? versionVista = null)
         {
             if (!ModelState.IsValid) return BadRequest("Datos inválidos.");
-            var resultado = await _turnoService.CrearPropioAsync(SolicitanteId(), vehiculoId, tipo, fechaInicio, motivo, observaciones);
+            var resultado = await _turnoService.CrearPropioAsync(SolicitanteId(), vehiculoId, tipo, fechaInicio, motivo, observaciones, servicioId, versionVista);
             return resultado.Exitoso ? Ok(resultado) : BadRequest(resultado.Mensaje);
         }
 

@@ -118,7 +118,8 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Invitaciones:UrlBase"] = "http://localhost:5190", ["Smtp:Host"] = "127.0.0.1", ["Smtp:Port"] = "1",
-                ["Smtp:User"] = "fixture@example.invalid", ["Smtp:Password"] = "fixture", ["Smtp:EnableSsl"] = "false"
+                ["Smtp:User"] = "fixture@example.invalid", ["Smtp:Password"] = "fixture", ["Smtp:EnableSsl"] = "false",
+                ["ConfiguracionTaller:MinutosAnticipoIngreso"] = "1000000" // turnos de prueba futuros
             }).Build();
             var e = new Entorno { Cs = cs.ConnectionString };
             e.Opciones = new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(cs.ConnectionString).Options;
@@ -1459,8 +1460,9 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         var marca = new Marca { Nombre = "TT" + s }; var modelo = new Modelo { Nombre = "TT" + s, Marca = marca };
         var vehiculos = Enumerable.Range(0, 3).Select(i => new Vehiculo { Marca = marca, Modelo = modelo, Patente = "ZT" + s[..3].ToUpper() + i, Anio = 2024, Kilometraje = 100 }).ToArray();
         foreach (var v in vehiculos) db.DominiosVehiculares.Add(new DominioVehicular { PersonaId = cliente, Vehiculo = v, FechaDesde = DateTime.Now.AddDays(-1) });
+        (await db.ConfiguracionRecepcion.SingleAsync()).DiasMaximosReserva = 365; // Las fechas de prueba superan el plazo predeterminado.
         await db.SaveChangesAsync();
-        var slot = DateTime.Today.AddDays(60 + Random.Shared.Next(0, 600)).AddHours(10);
+        var slot = DateTime.Today.AddDays(60 + Random.Shared.Next(0, 240)).AddHours(10);
         while (await db.Turnos.AnyAsync(t => t.FechaInicio.Date == slot.Date) || await db.CuposRecepcionFecha.AnyAsync(x => x.Fecha == slot.Date)) slot = slot.AddDays(1);
         return new Taller(admin, m1, m2, cliente, vehiculos.Select(v => v.Id).ToArray(), slot);
     }

@@ -18,10 +18,11 @@
 <select asp-for="VehiculoId" asp-items="ViewBag.Vehiculos" class="form-select"><option value="">Sin especificar</option></select>
 <span asp-validation-for="VehiculoId" class="text-danger"></span><p id="aviso-vehiculos" role="status" class="text-danger"></p></div>
 <div class="mb-3"><label class="form-label" asp-for="Tipo">Tipo</label><select asp-for="Tipo" asp-items="Html.GetEnumSelectList<TipoTurno>()" class="form-select"></select><span asp-validation-for="Tipo" class="text-danger"></span></div>
+<partial name="_SelectorServicio" model="new MecaniCar360.Models.ViewModels.SelectorServicioViewModel((List<MecaniCar360.Models.Servicio>)ViewBag.Servicios, Model.ServicioId, false)" />
 @if (inmediata) {
 <div class="form-check mb-3"><input asp-for="AtencionInmediata" class="form-check-input" /><label class="form-label" asp-for="AtencionInmediata">Atención inmediata (hora del servidor)</label></div>
 }
-<div class="mb-3"><label class="form-label" for="fecha-turno">Fecha</label><input id="fecha-turno" type="date" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" class="form-control" required /></div>
+<div class="mb-3"><label class="form-label" for="fecha-turno">Fecha</label><input id="fecha-turno" type="date" max="@(((DateTime)ViewBag.FechaMaxima).ToString("yyyy-MM-dd"))" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" class="form-control" required /></div>
 <div class="mb-3"><label class="form-label" for="horario-turno">Horario</label>
 <select asp-for="FechaInicio" id="horario-turno" data-seleccionado="@Model.FechaInicio?.ToString("yyyy-MM-ddTHH:mm")" class="form-select" required><option value="">Seleccione horario</option></select>
 <span asp-validation-for="FechaInicio" class="text-danger"></span><p id="aviso-horarios" role="status" class="text-danger"></p></div>
@@ -35,6 +36,7 @@
 @section Scripts {
 <partial name="_ValidationScriptsPartial" />
 <partial name="_HorariosScript" />
+<script src="~/js/servicio-turno.js" asp-append-version="true"></script>
 <script>
 (() => {
     const cliente = document.getElementById('ClienteId');
