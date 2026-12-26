@@ -24,4 +24,5 @@
 @if(Model.Filtro.Pagina > 1){<a class="btn btn-secondary btn-sm" asp-action="Sesiones" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina - 1)">Anterior</a>}
 <span>Página @Model.Filtro.Pagina de @Model.Paginas</span>
 @if(Model.Filtro.Pagina < Model.Paginas){<a class="btn btn-secondary btn-sm" asp-action="Sesiones" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina + 1)">Siguiente</a>}
-</nav></div>
+</nav><a asp-controller="Account" asp-action="Inicio" class="mc-back">Volver al inicio</a>
+</div>
