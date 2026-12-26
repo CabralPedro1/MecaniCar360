@@ -216,6 +216,7 @@ namespace MecaniCar360
 
             builder.Services.AddScoped<CategoriaService>();
 builder.Services.AddScoped<ConfiguracionNegocioService>();
+builder.Services.AddScoped<CatalogoServiciosService>();
 builder.Services.AddScoped<OrdenCompraService>();
 builder.Services.AddScoped<AltaPersonalService>();
             builder.Services.AddScoped(sp => new PermisosVista(

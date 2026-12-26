@@ -147,6 +147,8 @@ namespace MecaniCar360.Data
 
         public DbSet<ConfiguracionNegocio> ConfiguracionNegocio { get; set; }
 
+        public DbSet<Servicio> Servicios { get; set; }
+
         public DbSet<OrdenCompra> OrdenesCompra { get; set; }
 
         public DbSet<OrdenCompraItem> OrdenCompraItems { get; set; }
@@ -518,6 +520,24 @@ namespace MecaniCar360.Data
             modelBuilder.Entity<Turno>()
                 .Property(t => t.FechaCreacion)
                 .HasDefaultValueSql("GETDATE()");
+
+            modelBuilder.Entity<Turno>()
+                .HasOne(t => t.Servicio)
+                .WithMany()
+                .HasForeignKey(t => t.ServicioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Turno>().Property(t => t.ServicioNombre).HasMaxLength(120);
+            modelBuilder.Entity<Turno>().Property(t => t.ServicioPrecio).HasColumnType("decimal(18,2)");
+
+            modelBuilder.Entity<Servicio>(entity =>
+            {
+                entity.Property(s => s.Nombre).HasMaxLength(120);
+                entity.Property(s => s.Descripcion).HasMaxLength(300);
+                entity.Property(s => s.Precio).HasColumnType("decimal(18,2)");
+                entity.HasIndex(s => s.Nombre).IsUnique();
+                entity.ToTable("Servicios", t => t.HasCheckConstraint("CK_Servicios_Precio", "[Precio] > 0"));
+            });
 
 
             // =============================

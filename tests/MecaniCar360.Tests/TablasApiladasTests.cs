@@ -18,6 +18,7 @@ public class TablasApiladasTests
     [InlineData("Views/Factura/Index.cshtml")]
     [InlineData("Views/Factura/MisFacturas.cshtml")]
     [InlineData("Views/Proveedor/Index.cshtml")]
+    [InlineData("Views/Servicio/Index.cshtml")]
     [InlineData("Views/OrdenCompra/Index.cshtml")]
     [InlineData("Views/PortalCliente/MisPresupuestos.cshtml")]
     [InlineData("Views/PortalCliente/MisTurnos.cshtml")]

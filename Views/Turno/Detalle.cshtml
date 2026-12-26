@@ -34,6 +34,7 @@ else if (abierto && await Permisos.TienePermisoAsync(usuarioId, "INGRESO_REGISTR
 <dt>Cliente</dt><dd>@Model.Cliente.Apellido, @Model.Cliente.Nombre</dd>
 <dt>Vehiculo previsto</dt><dd>@(Model.Vehiculo == null ? "No especificado" : $"{Model.Vehiculo.Patente} - {Model.Vehiculo.MarcaVisible} {Model.Vehiculo.ModeloVisible}")</dd>
 <dt>Estado</dt><dd><span class="mc-state">@MecaniCar360.Helpers.PresentacionTurno.Estado(Model.Estado)</span></dd><dt>Tipo</dt><dd>@Model.Tipo</dd>
+@if (Model.ServicioNombre != null) { <dt>Servicio</dt><dd>@Model.ServicioNombre · $ @Model.ServicioPrecio?.ToString("N2") (precio al reservar)</dd> }
 <dt>Motivo</dt><dd>@Model.Motivo</dd><dt>Observaciones</dt><dd>@(Model.Observaciones ?? "—")</dd>
 <dt>Creado</dt><dd>@Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</dd>
 </dl></div></div>

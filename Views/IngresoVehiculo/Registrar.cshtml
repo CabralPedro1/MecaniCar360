@@ -19,6 +19,7 @@
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>
 <p>Turno #@turno.Id - @turno.Estado - @turno.Tipo</p>
 <p><strong>Cliente:</strong> @turno.Cliente.Nombre @turno.Cliente.Apellido - DNI @turno.Cliente.Dni</p>
+@if (turno.ServicioNombre != null) { <p><strong>Servicio pedido:</strong> @turno.ServicioNombre</p> }
 <p><strong>Motivo del turno:</strong> @turno.Motivo</p>
 <div class="mc-actions">
     @if (await Permisos.TienePermisoAsync(actor, "PERSONA_MODIFICAR")) {

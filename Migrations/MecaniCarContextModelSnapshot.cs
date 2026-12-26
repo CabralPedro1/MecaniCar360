@@ -2220,6 +2220,43 @@ namespace MecaniCar360.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.Servicio", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Descripcion")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTime>("FechaCreacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal>("Precio")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Nombre")
+                        .IsUnique();
+
+                    b.ToTable("Servicios", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Servicios_Precio", "[Precio] > 0");
+                        });
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.SesionAuditoria", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2291,6 +2328,16 @@ namespace MecaniCar360.Migrations
                     b.Property<string>("Observaciones")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("ServicioId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ServicioNombre")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<decimal?>("ServicioPrecio")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<int>("Tipo")
                         .HasColumnType("int");
 
@@ -2302,6 +2349,8 @@ namespace MecaniCar360.Migrations
                     b.HasIndex("ClienteId");
 
                     b.HasIndex("CreadoPorUsuarioId");
+
+                    b.HasIndex("ServicioId");
 
                     b.HasIndex("VehiculoId");
 
@@ -3330,6 +3379,11 @@ namespace MecaniCar360.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("MecaniCar360.Models.Servicio", "Servicio")
+                        .WithMany()
+                        .HasForeignKey("ServicioId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MecaniCar360.Models.Vehiculo", "Vehiculo")
                         .WithMany("Turnos")
                         .HasForeignKey("VehiculoId")
@@ -3338,6 +3392,8 @@ namespace MecaniCar360.Migrations
                     b.Navigation("Cliente");
 
                     b.Navigation("CreadoPorUsuario");
+
+                    b.Navigation("Servicio");
 
                     b.Navigation("Vehiculo");
                 });

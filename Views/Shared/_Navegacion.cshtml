@@ -48,6 +48,7 @@
         enlaces.Add(("Administración", "Personas y cuentas", "Usuario", "Administracion"));
         enlaces.Add(("Administración", "Cupos de recepción", "ConfiguracionAgenda", "Index"));
     }
+    await Agregar("Administración", "Servicios", "Servicio", "Index", "NEGOCIO_CONFIGURAR");
     await Agregar("Administración", "Datos del negocio", "ConfiguracionNegocio", "Index", "NEGOCIO_CONFIGURAR");
 
     await Agregar("Control", "Auditoría", "Auditoria", "Index", "AUDITORIA_VER");

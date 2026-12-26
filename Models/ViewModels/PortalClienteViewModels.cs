@@ -27,6 +27,8 @@ public sealed class NuevoTurnoPropioViewModel
     public int? VehiculoId { get; set; }
     [EnumDataType(typeof(TipoTurno))]
     public TipoTurno Tipo { get; set; }
+    [Range(1, int.MaxValue), Display(Name = "Servicio")]
+    public int? ServicioId { get; set; }
     [Required, Display(Name = "Fecha y hora")]
     public DateTime? FechaInicio { get; set; }
     [Required, StringLength(500)]

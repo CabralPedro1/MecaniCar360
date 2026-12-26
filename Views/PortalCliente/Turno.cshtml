@@ -9,6 +9,7 @@
 <p><strong>Fecha:</strong> @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm")</p>
 <p><strong>Estado:</strong> @MecaniCar360.Helpers.PresentacionTurno.Estado(Model.Estado)</p>
 <p><strong>Tipo:</strong> @Model.Tipo</p>
+@if (Model.ServicioNombre != null) { <p><strong>Servicio:</strong> @Model.ServicioNombre · $ @Model.ServicioPrecio?.ToString("N2") <small class="text-muted">(precio de referencia al reservar)</small></p> }
 <p><strong>Vehículo previsto:</strong> @(Model.Vehiculo == null ? "Sin especificar" : $"{Model.Vehiculo.Patente} — {Model.Vehiculo.MarcaVisible} {Model.Vehiculo.ModeloVisible}")</p>
 <p><strong>Motivo:</strong> @Model.Motivo</p>
 <div class="mc-actions">

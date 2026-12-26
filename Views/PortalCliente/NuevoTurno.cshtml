@@ -12,6 +12,7 @@
 <select asp-for="VehiculoId" asp-items="ViewBag.Vehiculos" class="form-select" required><option value="">Seleccione su vehículo</option></select>
 <span asp-validation-for="VehiculoId" class="text-danger"></span></div>
 <div class="mb-3"><label asp-for="Tipo" class="form-label">Tipo</label><select asp-for="Tipo" asp-items="Html.GetEnumSelectList<TipoTurno>()" class="form-select"></select><span asp-validation-for="Tipo" class="text-danger"></span></div>
+<partial name="_SelectorServicio" model="new MecaniCar360.Models.ViewModels.SelectorServicioViewModel((List<MecaniCar360.Models.Servicio>)ViewBag.Servicios, Model.ServicioId, true)" />
 <div class="mb-3"><label for="fecha-turno" class="form-label">Fecha</label><input id="fecha-turno" type="date" value="@Model.FechaInicio?.ToString("yyyy-MM-dd")" class="form-control" required /></div>
 <div class="mb-3"><label for="horario-turno" class="form-label">Horario</label>
 <select asp-for="FechaInicio" id="horario-turno" data-seleccionado="@Model.FechaInicio?.ToString("yyyy-MM-ddTHH:mm")" class="form-select" required><option value="">Seleccione horario</option></select>
@@ -27,4 +28,5 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <partial name="~/Views/Turno/_HorariosScript.cshtml" />
+    <script src="~/js/servicio-turno.js" asp-append-version="true"></script>
 }

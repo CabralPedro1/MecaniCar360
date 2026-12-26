@@ -24,7 +24,7 @@ public class TurnoAltaAtomicidadTests
         var fecha = caso == 1 ? (DateTime?)null : caso == 3 ? DateTime.Now.AddDays(-1) : DateTime.Now.AddDays(1);
         var resultado = await (Task<ServiceResult>)metodo.Invoke(servicio,
             new object?[] { 1, caso == 2 ? (int?)null : 1, TipoTurno.Diagnostico, fecha,
-                caso == 0 ? " " : "Prueba", 1, null, false })!;
+                caso == 0 ? " " : "Prueba", 1, null, false, null })!;
         Assert.False(resultado.Exitoso);
         Assert.Equal(mensaje, resultado.Mensaje);
         Assert.Empty(db.ChangeTracker.Entries());
