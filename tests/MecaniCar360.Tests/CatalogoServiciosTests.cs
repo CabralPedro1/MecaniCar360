@@ -97,6 +97,16 @@ public class CatalogoServiciosTests
     }
 
     [Fact]
+    public void Ingreso_ExigeAceptacionSoloSiHayServicioSinAceptar()
+    {
+        Assert.True(IngresoVehiculoService.FaltaAceptarServicio(Reservado(null), false));
+        Assert.False(IngresoVehiculoService.FaltaAceptarServicio(Reservado(null), true));
+        Assert.False(IngresoVehiculoService.FaltaAceptarServicio(Reservado(DateTime.Now), false));
+        Assert.False(IngresoVehiculoService.FaltaAceptarServicio(new Turno { Tipo = TipoTurno.Diagnostico }, false));
+        Assert.False(IngresoVehiculoService.FaltaAceptarServicio(new Turno { Tipo = TipoTurno.Servicio }, false));
+    }
+
+    [Fact]
     public void SinAceptacionOSinServicio_NoSeApruebaNada()
     {
         Assert.Null(PresupuestoService.AprobadoPorAceptacion(new OrdenTrabajo { Id = 8 }, Reservado(null), 7, false));

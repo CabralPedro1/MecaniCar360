@@ -25,6 +25,10 @@ namespace MecaniCar360.Services
             _permisoService = permisoService;
         }
 
+        /// Un servicio con precio no ingresa al taller sin la aceptación del cliente, dada al reservar o en la recepción.
+        public static bool FaltaAceptarServicio(Turno turno, bool aceptaEnRecepcion) =>
+            turno.ServicioNombre != null && !turno.ServicioAceptadoEl.HasValue && !aceptaEnRecepcion;
+
         // =====================================
         // CONSULTAS
         // =====================================
@@ -257,6 +261,8 @@ namespace MecaniCar360.Services
                     return ServiceResult<OrdenTrabajo>.Error("Quite la descripción exterior o seleccione el estado con observaciones.");
                 if (!model.VerificadoConCliente)
                     return ServiceResult<OrdenTrabajo>.Error("Debe verificar los datos de recepción con el cliente.");
+                if (FaltaAceptarServicio(turno, model.AceptaPrecioServicio))
+                    return ServiceResult<OrdenTrabajo>.Error("Para ingresar el vehículo, el cliente debe aceptar el precio del servicio. Si no lo acepta, cancele el turno.");
 
                 var accesorios = model.AccesoriosSeleccionados.Aggregate(AccesoriosRecepcion.Ninguno, (actual, item) => actual | item);
                 var otrosSeleccionado = accesorios.HasFlag(AccesoriosRecepcion.Otros);
@@ -388,7 +394,7 @@ namespace MecaniCar360.Services
                 // =====================================
 
                 var aceptadoAlReservar = turno.ServicioAceptadoEl.HasValue;
-                if (!aceptadoAlReservar && turno.ServicioNombre != null && model.AceptaPrecioServicio)
+                if (!aceptadoAlReservar && turno.ServicioNombre != null)
                     turno.ServicioAceptadoEl = DateTime.Now;
                 var presupuesto = PresupuestoService.AprobadoPorAceptacion(orden, turno, usuarioSolicitanteId, aceptadoAlReservar);
                 if (presupuesto != null)

@@ -77,8 +77,9 @@
         <fieldset class="mb-3"><legend>Modalidad</legend><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="false" /> Deja el vehiculo</label><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="true" /> Permanece esperando</label></fieldset>
     } else { <p>Diagnostico: el cliente deja el vehiculo.</p> }
     @if (turno.ServicioNombre != null && turno.ServicioAceptadoEl == null) {
-        <div class="form-check my-3"><input asp-for="AceptaPrecioServicio" class="form-check-input" /><label class="form-label" asp-for="AceptaPrecioServicio">El cliente aceptó el precio: @turno.ServicioNombre por $ @turno.ServicioPrecio?.ToString("N2").</label>
-        <p class="text-muted mb-0">Si no lo marca, la orden sigue con diagnóstico, presupuesto y aprobación.</p></div>
+        <div class="form-check my-3"><input asp-for="AceptaPrecioServicio" class="form-check-input" required data-msg-required="Confirme que el cliente aceptó el precio." /><label class="form-label" asp-for="AceptaPrecioServicio">El cliente aceptó el precio: @turno.ServicioNombre por $ @turno.ServicioPrecio?.ToString("N2").</label>
+        <span asp-validation-for="AceptaPrecioServicio" class="text-danger"></span>
+        <p class="text-muted mb-0">Es necesario para ingresar el vehículo. Si el cliente no lo acepta, cancele el turno.</p></div>
     }
     <div class="form-check my-3"><input asp-for="VerificadoConCliente" class="form-check-input" /><label class="form-label" asp-for="VerificadoConCliente">Los datos de recepcion fueron verificados junto con el cliente.</label><span asp-validation-for="VerificadoConCliente" class="text-danger"></span></div>
     <button type="submit" class="btn btn-primary">Confirmar ingreso y crear orden</button>
