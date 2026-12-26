@@ -111,5 +111,16 @@ public static class NombresPermisos
     /// <summary>Denominación descriptiva del módulo a partir de su clave técnica (prefijo de la patente).</summary>
     public static string NombreModulo(string modulo) => Modulos.TryGetValue(modulo ?? "", out var n) ? n : modulo ?? "";
 
+    public static string NombreRol(string rol) => rol switch
+    {
+        "MECANICO" => "Mecánico", "CAJA" => "Caja", "STOCK" => "Depósito", "ADMIN" => "Administrador", "CLIENTE" => "Cliente", _ => rol
+    };
+
+    /// <summary>Texto de una configuración (Heredar, Permitir, Denegar) para quien administra.</summary>
+    public static string NombreConfiguracion(string accion) => accion switch
+    {
+        "Permitir" => "Concedido a la persona", "Denegar" => "Bloqueado", _ => "Según su rol"
+    };
+
     public static IReadOnlyCollection<string> Catalogadas => Nombres.Keys;
 }

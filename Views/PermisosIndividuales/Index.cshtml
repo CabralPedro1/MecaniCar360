@@ -1,49 +1,97 @@
 @model MecaniCar360.Models.ViewModels.PermisosIndividualesViewModel
 @using MecaniCar360.Helpers
-@{ ViewData["Title"] = "Permisos individuales"; var estados = new[] { "Heredada", "Concedida", "Concedida sin efecto actual", "Denegada", "No disponible" }; }
+@{
+    ViewData["Title"] = "Permisos individuales";
+    var i = 0;
+}
 <div class="mc-components">
-<header class="mc-page-header"><h1>Permisos individuales</h1></header>
-@if (TempData["Ok"] is string ok) { <div class="alert alert-success" role="status">@ok</div> }
-@if (TempData["Error"] is string error) { <div class="alert alert-danger" role="alert">@error</div> }
-<p>Ajusta, para esta persona, los permisos específicos que hereda de sus roles. Una <strong>denegación</strong> prevalece siempre sobre lo heredado y lo concedido; una <strong>concesión</strong> sólo es posible en los permisos específicos que la política admite para sus roles. Las reglas de rol, titularidad y negocio siguen aplicándose en cada operación.</p>
-<dl class="mc-facts"><dt>Roles vigentes</dt><dd>@(Model.Roles.Count == 0 ? "Ninguno" : string.Join(", ", Model.Roles))</dd>
-<dt>Cuenta</dt><dd>@(Model.CuentaActiva ? "Activa" : "Inactiva o inexistente")</dd>
-<dt>Permisos efectivos</dt><dd>@Model.TotalEfectivas</dd><dt>Excepciones individuales</dt><dd>@Model.TotalExcepciones</dd></dl>
-@if (Model.NoAdmiteExcepciones != null) { <div class="alert alert-info" role="status">@Model.NoAdmiteExcepciones Se muestran los permisos efectivos sólo a modo de consulta.</div> }
-<form method="get" class="row g-2 mb-3" aria-label="Filtros">
-<input type="hidden" name="id" value="@Model.PersonaId" />
-<div class="col-auto"><label for="modulo" class="form-label">Módulo</label>
-<select id="modulo" name="modulo" class="form-select"><option value="">Todos</option>@foreach (var m in Model.Modulos) { <option value="@m" selected="@(Model.FiltroModulo == m)">@NombresPermisos.NombreModulo(m)</option> }</select></div>
-<div class="col-auto"><label for="estado" class="form-label">Estado</label>
-<select id="estado" name="estado" class="form-select"><option value="">Todos</option>@foreach (var e in estados) { <option value="@e" selected="@(Model.FiltroEstado == e)">@e</option> }</select></div>
-<div class="col-auto align-self-end"><button class="btn btn-secondary" type="submit">Filtrar</button></div></form>
-<form asp-action="Previsualizar" method="post">
-<input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
-<div class="table-responsive position-relative" role="region" aria-label="Permisos específicos de la persona" tabindex="0"><table class="table table-striped mc-table">
-<thead class="mc-table-heading"><tr><th scope="col">Permiso específico</th><th scope="col">Módulo</th><th scope="col">Estado</th><th scope="col">Origen (rol · familia)</th><th scope="col">Efectivo</th><th scope="col">Acción</th></tr></thead><tbody>
-@{ var i = 0; }
-@foreach (var f in Model.Filas) {
-<tr><th scope="row" class="text-break">@NombresPermisos.Nombre(f.Patente)<br /><small class="text-muted fw-normal text-nowrap">@f.Patente</small> @if (f.Requiere.Count > 0) { <br /><small class="fw-normal">Requiere: @string.Join(", ", f.Requiere.Select(NombresPermisos.Nombre))</small> }</th><td>@NombresPermisos.NombreModulo(f.Modulo)</td><td>@f.Estado @if (f.Motivo != null) { <br /><small>Motivo: @f.Motivo</small> }</td>
-<td class="text-break">@f.Origen</td><td><span class="badge @(f.Efectiva ? "bg-success" : "bg-secondary")">@(f.Efectiva ? "Sí" : "No")</span></td>
-<td class="mc-accion-permiso">@if (f.PuedePermitir || f.PuedeDenegar || f.Actual != "Heredar") {
-<input type="hidden" name="cambios[@i].Patente" value="@f.Patente" />
-<label class="visually-hidden" for="a@(i)">Acción para @NombresPermisos.Nombre(f.Patente)</label>
-<select id="a@(i)" name="cambios[@i].Accion" class="form-select">
-<option value="Heredar" selected="@(f.Actual == "Heredar")">Heredar (sin excepción)</option>
-@if (f.PuedePermitir || f.Actual == "Permitir") { <option value="Permitir" selected="@(f.Actual == "Permitir")">Conceder</option> }
-@if (f.PuedeDenegar || f.Actual == "Denegar") { <option value="Denegar" selected="@(f.Actual == "Denegar")">Denegar</option> }
-</select>
- i++; } else { <small>No configurable@(f.NoConfigurable != null ? ": " + f.NoConfigurable : "")</small> }</td></tr>
-}</tbody></table></div>
-<button type="submit" class="btn btn-primary">Revisar cambios</button>
-<a asp-controller="Usuario" asp-action="PersonaCuenta" asp-route-id="@Model.PersonaId" class="btn btn-secondary">Volver a persona y cuenta</a>
+<header class="mc-page-header">
+    <div>
+        <h1>Permisos de @Model.Nombre</h1>
+        <p>@(Model.Roles.Count == 0 ? "Sin roles vigentes" : string.Join(" · ", Model.Roles))@(Model.CuentaActiva ? "" : " · Cuenta inactiva")</p>
+    </div>
+    <a asp-controller="Usuario" asp-action="PersonaCuenta" asp-route-id="@Model.PersonaId" class="mc-back">Volver a persona y cuenta</a>
+</header>
+<partial name="_Mensajes" />
+@if (Model.NoAdmiteExcepciones != null)
+{
+    <div class="alert alert-info" role="status">@Model.NoAdmiteExcepciones</div>
+}
+else if (Model.Filas.Count == 0)
+{
+    <p class="mc-empty">No hay permisos que se puedan ajustar para esta persona.</p>
+}
+else
+{
+<p>Cada permiso viene de su rol. Acá podés bloquear los que no debería usar o concederle alguno adicional.</p>
+<form asp-action="Previsualizar" method="post" id="mc-permisos">
+    <input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
+    <div class="mc-permisos-filtro" hidden>
+        <input type="search" class="form-control" aria-label="Buscar un permiso" placeholder="Buscar un permiso…" />
+        <output></output>
+    </div>
+    <div class="mc-permisos">
+    @foreach (var modulo in Model.Filas.GroupBy(f => f.Modulo))
+    {
+        <section class="card" aria-labelledby="modulo-@modulo.Key">
+            <div class="mc-permisos-titulo">
+                <h2 id="modulo-@modulo.Key">@NombresPermisos.NombreModulo(modulo.Key)</h2>
+                <small>@modulo.Count(f => f.Permitido) de @modulo.Count() permitidos</small>
+            </div>
+            @foreach (var f in modulo)
+            {
+                var nombre = NombresPermisos.Nombre(f.Patente);
+                <div class="mc-permiso" role="radiogroup" aria-labelledby="permiso-@i" title="@f.Patente">
+                    <strong id="permiso-@i">@nombre</strong>
+                    <div class="mc-permiso-detalle">
+                        <small>@(f.Hereda ? "Por su rol: " + f.Roles : "No viene con su rol")</small>
+                        @if (f.Requiere.Count > 0) { <small>Necesita también: @string.Join(", ", f.Requiere.Select(NombresPermisos.Nombre))</small> }
+                        @if (f.Actual != "Heredar") { <small class="mc-permiso-cambiado">Cambiado para esta persona@(f.Motivo != null ? ": " + f.Motivo : "")</small> }
+                        @if (f.SinEfecto) { <small class="text-danger">Concedido, pero sin efecto con sus roles actuales.</small> }
+                    </div>
+                    <input type="hidden" name="cambios[@i].Patente" value="@f.Patente" />
+                    <div class="mc-opciones">
+                        @if (f.Hereda)
+                        {
+                            <label><input type="radio" name="cambios[@i].Accion" value="Heredar" checked="@(f.Actual == "Heredar")" /><span>Permitido</span></label>
+                        }
+                        @if (f.PuedePermitir || f.Actual == "Permitir")
+                        {
+                            <label><input type="radio" name="cambios[@i].Accion" value="Permitir" checked="@(f.Actual == "Permitir")" /><span>@(f.Hereda ? "Concedido aparte" : "Permitido")</span></label>
+                        }
+                        @if (!f.Hereda)
+                        {
+                            <label class="mc-opcion-no"><input type="radio" name="cambios[@i].Accion" value="Heredar" checked="@(f.Actual == "Heredar")" /><span>Sin acceso</span></label>
+                        }
+                        @if (f.PuedeDenegar || f.Actual == "Denegar")
+                        {
+                            <label class="mc-opcion-no"><input type="radio" name="cambios[@i].Accion" value="Denegar" checked="@(f.Actual == "Denegar")" /><span>Bloqueado</span></label>
+                        }
+                    </div>
+                </div>
+                i++;
+            }
+        </section>
+    }
+    </div>
+    <p class="mc-empty" id="mc-permisos-vacio" hidden>Ningún permiso coincide con la búsqueda.</p>
+    <div class="mc-permisos-guardar">
+        <span id="mc-permisos-cambios" role="status">Elegí los cambios y revisalos antes de guardar.</span>
+        <button type="submit" class="btn btn-primary">Revisar cambios</button>
+    </div>
 </form>
-@if (Model.TotalExcepciones > 0) {
-<hr /><h2 class="h5">Restablecer todo</h2>
-<form asp-action="Restablecer" method="post" class="mc-form">
-<input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
-<label for="motivoReset" class="form-label">Motivo (10 a 250 caracteres)</label>
-<textarea id="motivoReset" name="motivo" class="form-control" minlength="10" maxlength="250" required></textarea>
-<button type="submit" class="btn btn-outline-danger mt-2">Eliminar todas las excepciones</button></form>
+}
+@if (Model.NoAdmiteExcepciones == null && Model.TotalExcepciones > 0)
+{
+<details class="card card-body mt-4">
+    <summary>Volver a los permisos de su rol (@Model.TotalExcepciones @(Model.TotalExcepciones == 1 ? "cambio" : "cambios"))</summary>
+    <form asp-action="Restablecer" method="post" class="mt-3">
+        <input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
+        <label for="motivoReset" class="form-label">Motivo (10 a 250 caracteres)</label>
+        <textarea id="motivoReset" name="motivo" class="form-control" minlength="10" maxlength="250" required></textarea>
+        <button type="submit" class="btn btn-outline-danger mt-2">Quitar todos los cambios</button>
+    </form>
+</details>
 }
 </div>
+@section Scripts { <script src="~/js/permisos.js" asp-append-version="true"></script> }
