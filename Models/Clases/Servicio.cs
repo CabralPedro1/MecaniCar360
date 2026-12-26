@@ -15,4 +15,12 @@ public class Servicio
     public bool Activo { get; set; } = true;
 
     public DateTime FechaCreacion { get; set; } = DateTime.UtcNow;
+
+    /// Identifica lo que el cliente ve al elegir (nombre, descripción y precio). Si algo cambia, cambia la versión.
+    public string VersionVisible()
+    {
+        var datos = System.Text.Json.JsonSerializer.Serialize(new[] { Nombre, Descripcion ?? "",
+            Precio.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) });
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(datos)));
+    }
 }

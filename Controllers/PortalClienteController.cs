@@ -157,13 +157,15 @@ public sealed class PortalClienteController(
         {
             var r = await turnos.CrearPropioAsync(Actor, model.VehiculoId, model.Tipo,
                 model.FechaInicio, model.Motivo, model.Observaciones, model.ServicioId,
-                model.ServicioId is { } elegido && model.PreciosVistos.TryGetValue(elegido, out var visto) ? visto : null);
+                model.ServicioId is { } elegido && model.VersionesVistas.TryGetValue(elegido, out var visto) ? visto : null);
             if (r.Exitoso)
             {
                 TempData["Ok"] = r.Mensaje;
                 return RedirectToAction(nameof(MisTurnos));
             }
             ModelState.AddModelError(string.Empty, r.Mensaje);
+            // El catálogo pudo cambiar mientras se procesaba: el formulario debe mostrar lo que se va a aceptar.
+            ViewBag.Servicios = await turnos.ObtenerServiciosOfrecidosAsync();
         }
         return View(model);
     }

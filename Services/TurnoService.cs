@@ -252,7 +252,7 @@ namespace MecaniCar360.Services
                 observaciones,
                 atencionInmediata,
                 servicioId,
-                precioVisto: null); // el cliente acepta el precio en la recepción
+                versionVista: null); // el cliente acepta el precio en la recepción
         }
 
         /// Último día que admite reservas.
@@ -266,6 +266,12 @@ namespace MecaniCar360.Services
         public static bool FaltaServicio(TipoTurno tipo, int? servicioId) =>
             tipo == TipoTurno.Servicio && !servicioId.HasValue;
 
+        /// El cliente acepta lo que vio: si el nombre, la descripción o el precio cambiaron, debe confirmar de nuevo.
+        /// Sin versión (alta en el mostrador) no hay aceptación que comparar: el cliente acepta en la recepción.
+        public static string? CambioDesdeQueSeMostro(Servicio vigente, string? versionVista) =>
+            versionVista == null || versionVista == vigente.VersionVisible() ? null
+                : $"El servicio elegido cambió: ahora es «{vigente.Nombre}» a $ {vigente.Precio:N2}. Revíselo y vuelva a confirmar.";
+
         public async Task<ServiceResult> CrearPropioAsync(
             int usuarioId,
             int? vehiculoId,
@@ -274,7 +280,7 @@ namespace MecaniCar360.Services
             string motivo,
             string? observaciones = null,
             int? servicioId = null,
-            decimal? precioVisto = null)
+            string? versionVista = null)
         {
             if (!await _permisoService.TienePermisoAsync(
                 usuarioId,
@@ -287,9 +293,9 @@ namespace MecaniCar360.Services
             if (FaltaServicio(tipo, servicioId))
                 return ServiceResult.Error("Seleccione el servicio que necesita.");
 
-            // Reservar equivale a aceptar el precio: no se admite sin saber cuál vio el cliente.
-            if (tipo == TipoTurno.Servicio && !precioVisto.HasValue)
-                return ServiceResult.Error("Revise el precio del servicio y vuelva a confirmar.");
+            // Reservar equivale a aceptar el precio: no se admite sin saber qué servicio vio el cliente.
+            if (tipo == TipoTurno.Servicio && string.IsNullOrEmpty(versionVista))
+                return ServiceResult.Error("Revise el servicio y su precio, y vuelva a confirmar.");
 
             var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
@@ -317,7 +323,7 @@ namespace MecaniCar360.Services
                 observaciones,
                 atencionInmediata: false, // el cliente sólo reserva turnos programados
                 servicioId,
-                precioVisto);
+                versionVista);
         }
 
         private async Task<ServiceResult> CrearInternoAsync(
@@ -330,7 +336,7 @@ namespace MecaniCar360.Services
             string? observaciones,
             bool atencionInmediata,
             int? servicioId,
-            decimal? precioVisto)
+            string? versionVista)
         {
             // ---------------------------------
             // VALIDACIONES BÁSICAS
@@ -427,8 +433,8 @@ namespace MecaniCar360.Services
                     .FirstOrDefaultAsync(s => s.Id == servicioId.Value && s.Activo);
                 if (servicio == null)
                     return ServiceResult.Error("El servicio elegido ya no está disponible. Seleccione otro.");
-                if (precioVisto.HasValue && precioVisto.Value != servicio.Precio)
-                    return ServiceResult.Error($"El precio de {servicio.Nombre} cambió a $ {servicio.Precio:N2}. Revíselo y vuelva a confirmar.");
+                if (CambioDesdeQueSeMostro(servicio, versionVista) is { } cambio)
+                    return ServiceResult.Error(cambio);
             }
 
 
@@ -445,7 +451,7 @@ namespace MecaniCar360.Services
                 ServicioId = servicio?.Id,
                 ServicioNombre = servicio?.Nombre,
                 ServicioPrecio = servicio?.Precio,
-                ServicioAceptadoEl = servicio != null && precioVisto.HasValue ? DateTime.Now : null,
+                ServicioAceptadoEl = servicio != null && versionVista != null ? DateTime.Now : null,
                 FechaInicio = fechaEfectiva,
                 Estado = EstadoTurno.Confirmado,
                 FechaCreacion = DateTime.Now,

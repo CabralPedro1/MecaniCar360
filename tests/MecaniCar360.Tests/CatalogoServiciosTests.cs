@@ -96,6 +96,28 @@ public class CatalogoServiciosTests
         Assert.Equal(("Cambio de aceite", 1, 45000m), (item.Descripcion, item.Cantidad, item.PrecioUnitario));
     }
 
+    [Theory]
+    [InlineData("Alineación", "Incluye filtro", "45000")] // mismo ID y precio, otro trabajo
+    [InlineData("Cambio de aceite", "Sin filtro", "45000")]
+    [InlineData("Cambio de aceite", null, "45000")]
+    [InlineData("Cambio de aceite", "Incluye filtro", "45000.01")]
+    public void ServicioModificadoDespuesDeMostrarse_ExigeConfirmarDeNuevo(string nombre, string? descripcion, string precio)
+    {
+        var servicio = new Servicio { Id = 4, Nombre = "Cambio de aceite", Descripcion = "Incluye filtro", Precio = 45000m };
+        var vista = servicio.VersionVisible();
+        Assert.Null(TurnoService.CambioDesdeQueSeMostro(servicio, vista));
+        servicio.Precio = 45000.00m; // la escala del decimal no es un cambio
+        Assert.Null(TurnoService.CambioDesdeQueSeMostro(servicio, vista));
+
+        (servicio.Nombre, servicio.Descripcion) = (nombre, descripcion);
+        servicio.Precio = decimal.Parse(precio, System.Globalization.CultureInfo.InvariantCulture);
+        var aviso = TurnoService.CambioDesdeQueSeMostro(servicio, vista);
+        Assert.Contains($"«{nombre}»", aviso);
+        Assert.Contains("vuelva a confirmar", aviso);
+        Assert.Null(TurnoService.CambioDesdeQueSeMostro(servicio, servicio.VersionVisible())); // segunda confirmación
+        Assert.Null(TurnoService.CambioDesdeQueSeMostro(servicio, null)); // mostrador: se acepta en la recepción
+    }
+
     [Fact]
     public void Ingreso_ExigeAceptacionSoloSiHayServicioSinAceptar()
     {
@@ -144,7 +166,7 @@ public class CatalogoServiciosTests
         Assert.Equal(new DateTime(2027, 1, 24), RecepcionAgendaService.FechaMaxima(new DateTime(2026, 12, 25, 21, 0, 0), 30));
 
     [Fact]
-    public async Task Formulario_RecibeElPrecioQueVioElCliente()
+    public async Task Formulario_RecibeLaVersionQueVioElCliente()
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddControllersWithViews(o => o.ModelBinderProviders.Insert(0, new MecaniCar360.Helpers.DecimalFormularioBinderProvider()));
@@ -153,15 +175,15 @@ public class CatalogoServiciosTests
         var controller = new BindingController { ControllerContext = new ControllerContext {
             HttpContext = new DefaultHttpContext { RequestServices = scope.ServiceProvider } } };
         var campos = new Dictionary<string, Microsoft.Extensions.Primitives.StringValues>
-        { ["ServicioId"] = "9", ["PreciosVistos[4]"] = "45000.00", ["PreciosVistos[9]"] = "80000.50" };
+        { ["ServicioId"] = "9", ["VersionesVistas[4]"] = "A1", ["VersionesVistas[9]"] = "B2" };
         var modelo = new NuevoTurnoPropioViewModel();
         // Se ignora la validez global: el formulario de prueba omite vehículo, fecha y motivo.
         await controller.TryUpdateModelAsync(modelo, "", new FormValueProvider(BindingSource.Form, new FormCollection(campos),
-            System.Globalization.CultureInfo.GetCultureInfo("es-AR")), m => m.ServicioId, m => m.PreciosVistos);
-        Assert.DoesNotContain(controller.ModelState, e => e.Key.StartsWith("PreciosVistos") && e.Value!.Errors.Count > 0);
+            System.Globalization.CultureInfo.GetCultureInfo("es-AR")), m => m.ServicioId, m => m.VersionesVistas);
+        Assert.DoesNotContain(controller.ModelState, e => e.Key.StartsWith("VersionesVistas") && e.Value!.Errors.Count > 0);
         Assert.Equal(9, modelo.ServicioId);
-        Assert.Equal(80000.50m, modelo.PreciosVistos[9]);
-        Assert.Equal(2, modelo.PreciosVistos.Count);
+        Assert.Equal("B2", modelo.VersionesVistas[9]);
+        Assert.Equal(2, modelo.VersionesVistas.Count);
     }
 
     private sealed class BindingController : Controller { }
@@ -219,7 +241,7 @@ public class CatalogoServiciosTests
         Assert.DoesNotContain("Sin especificar", html);
         if (!conServicios) return;
         Assert.Contains($"Cambio de aceite — $ {45000m:N2}", html);
-        Assert.Contains("name=\"PreciosVistos[4]\" value=\"45000.00\"", html);
+        Assert.Contains($"name=\"VersionesVistas[4]\" value=\"{servicios[0].VersionVisible()}\"", html);
         Assert.Matches("<option[^>]*value=\"9\"[^>]*selected", html);
         Assert.DoesNotMatch("<option[^>]*value=\"4\"[^>]*selected", html);
     }
