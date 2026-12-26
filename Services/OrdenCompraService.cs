@@ -185,7 +185,7 @@ namespace MecaniCar360.Services
             if (!ImporteValido(precioCompra))
                 return ServiceResult.Error("El precio de compra debe ser mayor a cero y tener hasta dos decimales.");
             if (precioVenta != 0 && !ImporteValido(precioVenta))
-                return ServiceResult.Error("El precio de venta debe tener hasta dos decimales. Dejelo vacio para conservar el actual.");
+                return ServiceResult.Error("El precio de venta debe tener hasta dos decimales. Déjelo vacío para conservar el actual.");
 
             return await EjecutarAsync(async () =>
             {

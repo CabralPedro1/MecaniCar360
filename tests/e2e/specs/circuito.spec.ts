@@ -95,11 +95,11 @@ test('reserva a entrega, servicio manual y aislamiento de propietario @circuito'
     });
     await test.step('CAJA recibe vehículo, crea OT y no dispone de asignación', async () => {
       await open(caja, `/IngresoVehiculo/Registrar?turnoId=${turno}`);
-      await caja.getByLabel('Vehiculo recibido', { exact: true }).selectOption(vehicle);
+      await caja.getByLabel('Vehículo recibido', { exact: true }).selectOption(vehicle);
       await caja.getByLabel('Kilometraje al ingreso').fill('1000');
       await caja.getByLabel('Combustible', { exact: true }).selectOption('2');
       await caja.locator('input[name="EstadoExterior"][value="0"]').check();
-      await caja.getByLabel('Los datos de recepcion fueron verificados junto con el cliente.').check();
+      await caja.getByLabel('Los datos de recepción fueron verificados junto con el cliente.').check();
       await submit(caja, 'Confirmar ingreso y crear orden');
       await expect(caja).toHaveURL(/OrdenTrabajo\/Detalle/);
       order = resourceId(caja.url()); evidence.order = order;

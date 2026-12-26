@@ -30,11 +30,11 @@ public sealed class RegistrarIngresoViewModel : IValidatableObject
         if (EstadoExterior == EstadoExteriorRecepcion.ConObservaciones && string.IsNullOrWhiteSpace(DescripcionEstadoExterior))
             yield return new("Describa el estado exterior.", new[] { nameof(DescripcionEstadoExterior) });
         if (EstadoExterior == EstadoExteriorRecepcion.SinDanosVisiblesDeclarados && !string.IsNullOrWhiteSpace(DescripcionEstadoExterior))
-            yield return new("Seleccione Con observaciones o quite la descripcion exterior.", new[] { nameof(DescripcionEstadoExterior) });
+            yield return new("Seleccione Con observaciones o quite la descripción exterior.", new[] { nameof(DescripcionEstadoExterior) });
         if (AccesoriosSeleccionados == null || AccesoriosSeleccionados.Any(a => !Enum.IsDefined(a) || a == AccesoriosRecepcion.Ninguno))
-            yield return new("Seleccion de accesorios invalida.", new[] { nameof(AccesoriosSeleccionados) });
+            yield return new("Selección de accesorios inválida.", new[] { nameof(AccesoriosSeleccionados) });
         bool otros = AccesoriosSeleccionados?.Contains(AccesoriosRecepcion.Otros) == true;
         if (otros == string.IsNullOrWhiteSpace(OtrosAccesorios))
-            yield return new("La descripcion de Otros debe corresponder a su seleccion.", new[] { nameof(OtrosAccesorios) });
+            yield return new("La descripción de Otros debe corresponder a su selección.", new[] { nameof(OtrosAccesorios) });
     }
 }

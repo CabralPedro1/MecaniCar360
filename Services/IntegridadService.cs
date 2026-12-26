@@ -193,7 +193,7 @@ SELECT (SELECT COUNT_BIG(*) FROM dbo.SesionesAuditoria) +
                     !Convert.ToBoolean(reader["HasBackupChecksums"]) ||
                     !string.Equals(Convert.ToString(reader["DatabaseName"]), db.Database.GetDbConnection().Database, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("El backup debe ser FULL con CHECKSUM de esta base.");
-                if (await reader.ReadAsync(ct)) throw new InvalidOperationException("Se requiere un archivo con un unico backup.");
+                if (await reader.ReadAsync(ct)) throw new InvalidOperationException("Se requiere un archivo con un único backup.");
             }
             cmd.CommandText = "RESTORE VERIFYONLY FROM DISK=@archivo WITH CHECKSUM, STOP_ON_ERROR";
             await cmd.ExecuteNonQueryAsync(ct);

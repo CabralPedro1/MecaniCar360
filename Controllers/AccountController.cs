@@ -39,6 +39,11 @@ namespace MecaniCar360.Controllers
         [AllowAnonymous]
         public IActionResult Login()
         {
+            // Con la sesión abierta (por ejemplo, al volver atrás en el navegador) no se ofrece el formulario:
+            // el layout lo mostraría dentro del panel. El middleware ya descartó cuentas inactivas o incompletas.
+            if (User?.Identity?.IsAuthenticated == true &&
+                int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out _))
+                return RedirectToAction(nameof(Inicio));
             return View();
         }
 

@@ -3,7 +3,7 @@
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisoService Permisos
 @{
-    ViewData["Title"] = "Registrar recepcion";
+    ViewData["Title"] = "Registrar recepción";
     var turno = Model.Turno!;
     int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
     var retorno = Url.Action("Registrar", new { turnoId = turno.Id });
@@ -11,7 +11,7 @@
     var abierto = turno.IngresoVehiculo == null && turno.Estado == EstadoTurno.Confirmado;
 }
 <div class="mc-components">
-<header class="mc-page-header"><h1>Registrar recepcion</h1></header>
+<header class="mc-page-header"><h1>Registrar recepción</h1></header>
 @{ var pendientes = MecaniCar360.Helpers.DatosRecepcionCliente.Faltantes(turno.Cliente); }
 @if (pendientes.Count > 0) {
     <p class="alert alert-warning">Antes del ingreso debe completar los datos del cliente: @string.Join(", ", pendientes).</p>
@@ -22,13 +22,13 @@
 <p><strong>Motivo del turno:</strong> @turno.Motivo</p>
 <div class="mc-actions">
     @if (await Permisos.TienePermisoAsync(actor, "PERSONA_MODIFICAR")) {
-        <a asp-controller="Persona" asp-action="Editar" asp-route-id="@turno.ClienteId" target="_blank" rel="noopener" class="btn btn-outline-secondary">Editar datos del cliente (otra pestana)</a>
+        <a asp-controller="Persona" asp-action="Editar" asp-route-id="@turno.ClienteId" target="_blank" rel="noopener" class="btn btn-outline-secondary">Editar datos del cliente (otra pestaña)</a>
     }
     @if (await Permisos.TienePermisoAsync(actor, "VEHICULO_CREAR")) {
-        <a asp-controller="Vehiculo" asp-action="Crear" asp-route-personaId="@turno.ClienteId" asp-route-returnUrl="@retorno" class="btn btn-outline-primary">Registrar vehiculo</a>
+        <a asp-controller="Vehiculo" asp-action="Crear" asp-route-personaId="@turno.ClienteId" asp-route-returnUrl="@retorno" class="btn btn-outline-primary">Registrar vehículo</a>
     }
 </div>
-<p>Realice las correcciones antes de completar la recepcion. Al volver de otra pestana, recargue esta pantalla para revisar los datos actualizados.</p>
+<p>Realice las correcciones antes de completar la recepción. Al volver de otra pestaña, recargue esta pantalla para revisar los datos actualizados.</p>
 @if (!abierto) {
     <p class="alert alert-warning">El turno no permite un nuevo ingreso.</p>
     @if (turno.IngresoVehiculo != null && await Permisos.TienePermisoAsync(actor, "INGRESO_VER")) {
@@ -38,14 +38,14 @@
 <form asp-action="Registrar" method="post" class="mc-form-panel">
     @Html.AntiForgeryToken()
     <input asp-for="TurnoId" type="hidden" />
-    <div class="mb-3"><label class="form-label" asp-for="VehiculoId">Vehiculo recibido</label>
+    <div class="mb-3"><label class="form-label" asp-for="VehiculoId">Vehículo recibido</label>
         <select asp-for="VehiculoId" class="form-select">
-            <option value="">Seleccione vehiculo</option>
+            <option value="">Seleccione vehículo</option>
             @foreach (var v in Model.Vehiculos) {
                 <option value="@v.Id" data-km="@v.Kilometraje">@v.MarcaVisible @v.ModeloVisible - @v.Patente</option>
             }
         </select><span asp-validation-for="VehiculoId" class="text-danger"></span>
-        @if (Model.Vehiculos.Count == 0) { <p>No hay vehiculos activos con titularidad vigente. Registre uno para continuar.</p> }
+        @if (Model.Vehiculos.Count == 0) { <p>No hay vehículos activos con titularidad vigente. Registre uno para continuar.</p> }
     </div>
     @if (puedeEditarVehiculo) {
         @foreach (var v in Model.Vehiculos) {
@@ -53,29 +53,29 @@
         }
     }
     <div class="mb-3"><label class="form-label" asp-for="Kilometraje">Kilometraje al ingreso</label><input asp-for="Kilometraje" class="form-control" min="0" required /><span asp-validation-for="Kilometraje" class="text-danger"></span><p id="km-conocido" role="status" class="form-text"></p></div>
-    <div class="form-check"><input asp-for="ConfirmarKilometrajeMenor" class="form-check-input" /><label class="form-label" asp-for="ConfirmarKilometrajeMenor">Revise y confirmo que el kilometraje ingresado es menor al conocido.</label></div>
+    <div class="form-check"><input asp-for="ConfirmarKilometrajeMenor" class="form-check-input" /><label class="form-label" asp-for="ConfirmarKilometrajeMenor">Revisé y confirmo que el kilometraje ingresado es menor al conocido.</label></div>
     <div class="mb-3"><label class="form-label" asp-for="NivelCombustible">Combustible</label><select asp-for="NivelCombustible" class="form-select" required>
         <option value="">Seleccione nivel</option><option value="0">Reserva</option><option value="1">1/4</option><option value="2">1/2</option><option value="3">3/4</option><option value="4">Lleno</option>
     </select><span asp-validation-for="NivelCombustible" class="text-danger"></span></div>
     <fieldset class="mb-3"><legend>Estado exterior</legend>
-        <label class="mc-choice"><input asp-for="EstadoExterior" type="radio" value="0" required /> Sin danos visibles declarados</label>
+        <label class="mc-choice"><input asp-for="EstadoExterior" type="radio" value="0" required /> Sin daños visibles declarados</label>
         <label class="mc-choice"><input asp-for="EstadoExterior" type="radio" value="1" required /> Con observaciones</label>
         <span asp-validation-for="EstadoExterior" class="text-danger"></span>
-        <label class="form-label" asp-for="DescripcionEstadoExterior">Descripcion (obligatoria si hay observaciones)</label><textarea asp-for="DescripcionEstadoExterior" class="form-control"></textarea><span asp-validation-for="DescripcionEstadoExterior" class="text-danger"></span>
+        <label class="form-label" asp-for="DescripcionEstadoExterior">Descripción (obligatoria si hay observaciones)</label><textarea asp-for="DescripcionEstadoExterior" class="form-control"></textarea><span asp-validation-for="DescripcionEstadoExterior" class="text-danger"></span>
     </fieldset>
     <fieldset class="mb-3"><legend>Objetos y accesorios presentes</legend>
         @foreach (var item in new[] { (AccesoriosRecepcion.RuedaDeAuxilio, "Rueda de auxilio"), (AccesoriosRecepcion.Crique, "Crique"), (AccesoriosRecepcion.LlaveDeRueda, "Llave de rueda"), (AccesoriosRecepcion.Matafuego, "Matafuego"), (AccesoriosRecepcion.Balizas, "Balizas"), (AccesoriosRecepcion.Otros, "Otros") }) {
             <label class="me-3 mc-choice"><input type="checkbox" name="AccesoriosSeleccionados" value="@((int)item.Item1)" checked="@(Model.AccesoriosSeleccionados.Contains(item.Item1))" /> @item.Item2</label>
         }
-        <p>Sin selecciones significa que ninguno de los elementos listados permanece en el vehiculo.</p>
+        <p>Sin selecciones significa que ninguno de los elementos listados permanece en el vehículo.</p>
         <span asp-validation-for="AccesoriosSeleccionados" class="text-danger"></span>
-        <label class="form-label" asp-for="OtrosAccesorios">Descripcion de Otros</label><textarea asp-for="OtrosAccesorios" class="form-control"></textarea><span asp-validation-for="OtrosAccesorios" class="text-danger"></span>
+        <label class="form-label" asp-for="OtrosAccesorios">Descripción de Otros</label><textarea asp-for="OtrosAccesorios" class="form-control"></textarea><span asp-validation-for="OtrosAccesorios" class="text-danger"></span>
     </fieldset>
-    <div class="mb-3"><label class="form-label" asp-for="ObservacionesRecepcion">Observaciones generales de recepcion (opcional)</label><textarea asp-for="ObservacionesRecepcion" class="form-control"></textarea><span asp-validation-for="ObservacionesRecepcion" class="text-danger"></span></div>
+    <div class="mb-3"><label class="form-label" asp-for="ObservacionesRecepcion">Observaciones generales de recepción (opcional)</label><textarea asp-for="ObservacionesRecepcion" class="form-control"></textarea><span asp-validation-for="ObservacionesRecepcion" class="text-danger"></span></div>
     @if (turno.Tipo == TipoTurno.Servicio) {
-        <fieldset class="mb-3"><legend>Modalidad</legend><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="false" /> Deja el vehiculo</label><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="true" /> Permanece esperando</label></fieldset>
-    } else { <p>Diagnostico: el cliente deja el vehiculo.</p> }
-    <div class="form-check my-3"><input asp-for="VerificadoConCliente" class="form-check-input" /><label class="form-label" asp-for="VerificadoConCliente">Los datos de recepcion fueron verificados junto con el cliente.</label><span asp-validation-for="VerificadoConCliente" class="text-danger"></span></div>
+        <fieldset class="mb-3"><legend>Modalidad</legend><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="false" /> Deja el vehículo</label><label class="mc-choice"><input asp-for="ClienteEspera" type="radio" value="true" /> Permanece esperando</label></fieldset>
+    } else { <p>Diagnóstico: el cliente deja el vehículo.</p> }
+    <div class="form-check my-3"><input asp-for="VerificadoConCliente" class="form-check-input" /><label class="form-label" asp-for="VerificadoConCliente">Los datos de recepción fueron verificados junto con el cliente.</label><span asp-validation-for="VerificadoConCliente" class="text-danger"></span></div>
     <button type="submit" class="btn btn-primary">Confirmar ingreso y crear orden</button>
 </form>
 }
@@ -91,7 +91,7 @@
     const aviso = document.getElementById('km-conocido');
     function mostrar() {
         const anterior = vehiculo.selectedOptions[0]?.dataset.km;
-        aviso.textContent = anterior ? 'Ultimo kilometraje conocido: ' + anterior + (km.value && Number(km.value) < Number(anterior) ? '. Advertencia: confirme expresamente la diferencia.' : '') : 'Sin kilometraje previo registrado.';
+        aviso.textContent = anterior ? 'Último kilometraje conocido: ' + anterior + (km.value && Number(km.value) < Number(anterior) ? '. Advertencia: confirme expresamente la diferencia.' : '') : 'Sin kilometraje previo registrado.';
     }
     vehiculo.addEventListener('change', mostrar); km.addEventListener('input', mostrar); mostrar();
 })();

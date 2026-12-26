@@ -240,7 +240,7 @@ public class DominioVehicularService
         var vehiculo = await _context.Vehiculos.FromSqlInterpolated(
             $"SELECT * FROM [Vehiculos] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {vehiculoId}")
             .AsNoTracking().SingleOrDefaultAsync();
-        if (vehiculo == null) return ServiceResult.Error("Vehiculo no encontrado.");
+        if (vehiculo == null) return ServiceResult.Error("Vehículo no encontrado.");
 
         var dominiosActivos = await _context.DominiosVehiculares
             .Where(d =>

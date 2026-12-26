@@ -226,7 +226,7 @@ namespace MecaniCar360.Services
             var username = IdentificadorCuenta.Normalizar(model.Username);
             var emailLogin = IdentificadorCuenta.Normalizar(model.EmailLogin);
             if (!IdentificadorCuenta.UsernameValido(username) || !IdentificadorCuenta.EmailValido(emailLogin))
-                return ServiceResult.Error("Usuario o email no validos; el usuario no admite @.");
+                return ServiceResult.Error("Usuario o email no válidos; el usuario no admite @.");
 
             if (await ExisteUsernameAsync(username))
                 return ServiceResult.Error(
@@ -339,7 +339,7 @@ namespace MecaniCar360.Services
             var username = IdentificadorCuenta.Normalizar(model.Username);
             var emailLogin = IdentificadorCuenta.Normalizar(model.EmailLogin);
             if (!IdentificadorCuenta.UsernameValido(username) || !IdentificadorCuenta.EmailValido(emailLogin))
-                return ServiceResult.Error("Usuario o email no validos; el usuario no admite @.");
+                return ServiceResult.Error("Usuario o email no válidos; el usuario no admite @.");
 
             string emailAnterior;
             await using (var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable))

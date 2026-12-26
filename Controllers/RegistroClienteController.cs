@@ -10,7 +10,9 @@ namespace MecaniCar360.Controllers;
 public sealed class RegistroClienteController(RegistroClienteService registro, SeguridadClienteService seguridad) : Controller
 {
     [HttpGet]
-    public IActionResult Index() => View(new RegistroClienteViewModel());
+    public IActionResult Index() => User?.Identity?.IsAuthenticated == true
+        ? RedirectToAction("Inicio", "Account") // mismo criterio que el inicio de sesión
+        : View(new RegistroClienteViewModel());
 
     [HttpGet]
     public IActionResult Orientacion() => View(new VerificarCorreoClienteViewModel());
