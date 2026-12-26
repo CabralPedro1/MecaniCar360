@@ -15,13 +15,16 @@ namespace MecaniCar360.Services
         private readonly OrdenStateService _ordenStateService;
         private readonly PermisoService _permisoService;
         private readonly DiagnosticoService _diagnosticoService;
+        private readonly AvisosClienteService? _avisos;
 
         public OrdenTrabajoService(
             MecaniCarContext context,
             OrdenStateService ordenStateService,
             PermisoService permisoService,
-            DiagnosticoService diagnosticoService, AuditoriaService auditoria, NotificacionService notificaciones)
+            DiagnosticoService diagnosticoService, AuditoriaService auditoria, NotificacionService notificaciones,
+            AvisosClienteService? avisos = null)
         {
+            _avisos = avisos;
             _context = context;
             _notificaciones = notificaciones;
             _auditoria = auditoria;
@@ -37,7 +40,7 @@ namespace MecaniCar360.Services
 
         // -----------------------------------------------------
         // TODAS LAS ÓRDENES
-        // ORDEN_VER; el mec?nico no administrador s?lo ve sus asignadas.
+        // ORDEN_VER; el mecánico no administrador sólo ve sus asignadas.
         // -----------------------------------------------------
 
         public async Task<ServiceResult<List<OrdenTrabajo>>>
@@ -307,7 +310,7 @@ namespace MecaniCar360.Services
 
         // =====================================================
         // ASIGNAR MECÁNICO
-        // ORDEN_ASIGNAR_MECANICO; destinatario elegible como mec?nico.
+        // ORDEN_ASIGNAR_MECANICO; destinatario elegible como mecánico.
         // =====================================================
 
         private static IQueryable<Usuario> AdministradoresParaAsignacion(IQueryable<Usuario> usuarios) =>
@@ -509,7 +512,7 @@ namespace MecaniCar360.Services
             }
 
             if (!orden.MecanicoId.HasValue)
-                return ServiceResult.Error("La orden debe tener un mec?nico asignado.");
+                return ServiceResult.Error("La orden debe tener un mecánico asignado.");
 
             if (!esAdmin &&
                 (!await EsMecanicoActivoAsync(mecanicoId) ||
@@ -601,7 +604,7 @@ namespace MecaniCar360.Services
             }
 
             if (!orden.MecanicoId.HasValue)
-                return ServiceResult.Error("La orden debe tener un mec?nico asignado.");
+                return ServiceResult.Error("La orden debe tener un mecánico asignado.");
 
             if (!esAdmin &&
                 (!await EsMecanicoActivoAsync(mecanicoId) ||
@@ -661,7 +664,8 @@ namespace MecaniCar360.Services
             await transaction.CommitAsync();
 
             return ServiceResult.Ok(
-                "Orden de trabajo finalizada correctamente.");
+                "Orden de trabajo finalizada correctamente." +
+                AvisosClienteService.ParaElEmpleado(_avisos == null ? null : await _avisos.VehiculoParaRetirarAsync(ordenTrabajoId, true)));
         }
 
 

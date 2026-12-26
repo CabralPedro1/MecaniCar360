@@ -2,7 +2,11 @@
 @using MecaniCar360.Models.Enums
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisoService Permisos
-@{ ViewData["Title"] = "Mi turno"; int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor); }
+@{ ViewData["Title"] = "Mi turno"; int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
+    var modificable = Model.IngresoVehiculo == null && Model.Estado == EstadoTurno.Confirmado && await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CANCELAR");
+    var reprogramable = modificable && await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CREAR");
+    var fechaMaxima = ViewBag.FechaMaxima as DateTime?;
+}
 <div class="mc-components">
 <header class="mc-page-header"><h1>Turno #@Model.Id</h1></header>
 <partial name="_Mensajes" />
@@ -18,7 +22,21 @@
         <a asp-action="Orden" asp-route-id="@orden.Id" class="btn btn-outline-primary mb-3">Ver orden de trabajo</a>
     }
 </div>
-@if (Model.IngresoVehiculo == null && Model.Estado == EstadoTurno.Confirmado && await Permisos.TienePermisoAsync(actor, "CLIENTE_TURNO_CANCELAR")) {
+@if (reprogramable) {
+    <h2>Cambiar fecha u horario</h2>
+    <form asp-action="ReprogramarTurno" method="post" class="mc-form-panel" data-confirmar="¿Cambiar el turno?" data-confirmar-detalle="Estaba previsto para el @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm"). Ese horario queda libre." data-confirmar-campos="fecha-turno horario-turno" data-confirmar-boton="Cambiar turno" data-confirmar-tipo="principal">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@Model.Id" />
+        <label for="fecha-turno" class="form-label">Nueva fecha</label>
+        <input id="fecha-turno" type="date" max="@fechaMaxima?.ToString("yyyy-MM-dd")" value="@Model.FechaInicio.ToString("yyyy-MM-dd")" class="form-control" required />
+        <label for="horario-turno" class="form-label">Nuevo horario</label>
+        <select id="horario-turno" name="nuevaFechaInicio" data-seleccionado="" class="form-select" required><option value="">Seleccione horario</option></select>
+        <p id="aviso-horarios" role="status" class="text-danger"></p>
+        <button type="submit" class="btn btn-primary">Cambiar turno</button>
+    </form>
+}
+@if (modificable) {
+    <h2>Cancelar turno</h2>
     <form asp-action="CancelarTurno" method="post" class="mc-form-panel" data-confirmar="¿Cancelar el turno del @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm")?" data-confirmar-detalle="Pierde este horario. Para volver a venir tendrá que solicitar otro turno.">
         @Html.AntiForgeryToken()
         <input type="hidden" name="id" value="@Model.Id" />
@@ -28,3 +46,6 @@
     </form>
 }
 </div>
+@section Scripts {
+    @if (reprogramable) { <partial name="~/Views/Turno/_HorariosScript.cshtml" /> }
+}

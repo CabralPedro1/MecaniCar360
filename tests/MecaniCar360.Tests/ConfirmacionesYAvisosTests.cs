@@ -35,7 +35,7 @@ public class ConfirmacionesYAvisosTests
     // Toda acción que elimina, cancela, reprograma, da de baja o no se puede deshacer declara su confirmación.
     [Theory]
     [InlineData("Turno/Detalle", "Cancelar", "ClienteAusente", "Reprogramar")]
-    [InlineData("PortalCliente/Turno", "CancelarTurno")]
+    [InlineData("PortalCliente/Turno", "CancelarTurno", "ReprogramarTurno")]
     [InlineData("Presupuesto/Detalle", "EliminarItem")]
     [InlineData("Presupuesto/Propio", "Aprobar", "Rechazar")]
     [InlineData("OrdenTrabajo/Detalle", "Entregar", "Emitir")]

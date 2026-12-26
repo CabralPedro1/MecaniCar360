@@ -50,6 +50,8 @@
         // Con datos inválidos se muestran primero los errores.
         const jq = window.jQuery;
         if (jq && jq(form).data('validator') && !jq(form).valid()) return;
+        // Un campo todavía deshabilitado (horarios sin cargar o sin cupo) lo explica la propia pantalla.
+        if ((form.dataset.confirmarCampos || '').split(/\s+/).some(id => id && document.getElementById(id)?.disabled)) return;
         const boton = evento.submitter;
         evento.preventDefault();
         evento.stopImmediatePropagation();

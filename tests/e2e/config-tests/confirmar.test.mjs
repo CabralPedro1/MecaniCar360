@@ -23,6 +23,14 @@ test('pide confirmación, repite lo elegido y envía una sola vez', async () => 
     await page.addScriptTag({ path: js('forms.js') });
     const dialogo = page.getByRole('alertdialog'), enviar = page.locator('#r button');
 
+    // Horarios sin cargar o sin cupo: lo explica la pantalla, no se pregunta sobre un campo vacío.
+    await page.fill('#f', '2026-12-28');
+    await page.evaluate(() => { document.getElementById('h').disabled = true; document.getElementById('r').addEventListener('submit', e => { if (document.getElementById('h').disabled) e.preventDefault(); }); });
+    await enviar.click();
+    assert.equal(await dialogo.count(), 0);
+    await page.evaluate(() => { document.getElementById('h').disabled = false; });
+    await page.fill('#f', '');
+
     await enviar.click(); // falta la fecha: primero los errores
     assert.equal(await dialogo.count(), 0);
     await page.fill('#f', '2026-12-28');

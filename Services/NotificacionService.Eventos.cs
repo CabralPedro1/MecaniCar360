@@ -104,6 +104,14 @@ public partial class NotificacionService
         await FuncionAsync(RolesSistema.CAJA, titulo, mensaje, TipoRecursoNotificacion.Turno, turno.Id);
     }
 
+    /// Aviso en el portal para el dueño del turno, sin importar cuánto falte.
+    internal Task TurnoClienteAsync(Turno turno, DateTime anterior, bool reprogramado) =>
+        reprogramado && anterior == turno.FechaInicio ? Task.CompletedTask
+            : AgregarAsync(turno.ClienteId, reprogramado ? "Turno reprogramado" : "Turno cancelado", reprogramado
+                ? $"Su turno #{turno.Id} pasó del {anterior:dd/MM/yyyy HH:mm} al {turno.FechaInicio:dd/MM/yyyy HH:mm}."
+                : $"El taller canceló su turno #{turno.Id} del {anterior:dd/MM/yyyy HH:mm}.",
+                TipoRecursoNotificacion.TurnoPropio, turno.Id);
+
     internal async Task StockAsync(Repuesto repuesto, int anterior)
     {
         string? titulo = anterior > 0 && repuesto.StockActual == 0 ? "Repuesto sin stock" :
