@@ -47,8 +47,8 @@ public class CatalogoServiciosTests
     [InlineData(TipoTurno.Servicio, null, true)]
     [InlineData(TipoTurno.Servicio, 3, false)]
     [InlineData(TipoTurno.Diagnostico, null, false)]
-    public void ElClienteDebeElegirServicio_SoloEnTurnosDeServicio(TipoTurno tipo, int? servicio, bool falta) =>
-        Assert.Equal(falta, TurnoService.FaltaServicioDelCliente(tipo, servicio));
+    public void SeExigeElegirServicio_SoloEnTurnosDeServicio(TipoTurno tipo, int? servicio, bool falta) =>
+        Assert.Equal(falta, TurnoService.FaltaServicio(tipo, servicio));
 
     [Fact]
     public void Presupuesto_ParteDelServicioAlPrecioReservado_AunqueElCatalogoCambie()
@@ -202,6 +202,7 @@ public class CatalogoServiciosTests
         Assert.Contains($"data-tipo=\"{(int)TipoTurno.Servicio}\"", html);
         Assert.Equal(conServicios, html.Contains("name=\"ServicioId\""));
         Assert.Equal(!conServicios, html.Contains("Todavía no hay servicios publicados."));
+        Assert.DoesNotContain("Sin especificar", html);
         if (!conServicios) return;
         Assert.Contains($"Cambio de aceite — $ {45000m:N2}", html);
         Assert.Contains("name=\"PreciosVistos[4]\" value=\"45000.00\"", html);

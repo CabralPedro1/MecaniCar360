@@ -239,6 +239,9 @@ namespace MecaniCar360.Services
                     "No posee permisos para registrar una atención inmediata.");
             }
 
+            if (FaltaServicio(tipo, servicioId))
+                return ServiceResult.Error("Seleccione el servicio del turno.");
+
             return await CrearInternoAsync(
                 clienteId,
                 vehiculoId,
@@ -259,8 +262,8 @@ namespace MecaniCar360.Services
         public Task<List<Servicio>> ObtenerServiciosOfrecidosAsync() =>
             _context.Servicios.AsNoTracking().Where(s => s.Activo).OrderBy(s => s.Nombre).ToListAsync();
 
-        /// El cliente debe elegir del catálogo; el personal puede dejar el servicio sin especificar.
-        public static bool FaltaServicioDelCliente(TipoTurno tipo, int? servicioId) =>
+        /// Un turno de servicio siempre indica cuál, en el portal y en el mostrador. Lo que no está en el catálogo es diagnóstico.
+        public static bool FaltaServicio(TipoTurno tipo, int? servicioId) =>
             tipo == TipoTurno.Servicio && !servicioId.HasValue;
 
         public async Task<ServiceResult> CrearPropioAsync(
@@ -281,7 +284,7 @@ namespace MecaniCar360.Services
                     "No posee permisos para crear sus turnos.");
             }
 
-            if (FaltaServicioDelCliente(tipo, servicioId))
+            if (FaltaServicio(tipo, servicioId))
                 return ServiceResult.Error("Seleccione el servicio que necesita.");
 
             // Reservar equivale a aceptar el precio: no se admite sin saber cuál vio el cliente.

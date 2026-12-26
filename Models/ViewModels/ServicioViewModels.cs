@@ -16,5 +16,5 @@ public sealed class ServicioEdicionViewModel
     public decimal? Precio { get; set; }
 }
 
-/// Desplegable de servicios del alta de turnos (portal y mostrador).
-public sealed record SelectorServicioViewModel(IReadOnlyList<Servicio> Servicios, int? Seleccionado, bool Obligatorio);
+/// Desplegable de servicios del alta de turnos. En el portal, confirmar equivale a aceptar el precio.
+public sealed record SelectorServicioViewModel(IReadOnlyList<Servicio> Servicios, int? Seleccionado, bool AceptaAlConfirmar);

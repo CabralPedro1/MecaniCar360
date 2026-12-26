@@ -1,16 +1,16 @@
 @model MecaniCar360.Models.ViewModels.SelectorServicioViewModel
 @using MecaniCar360.Models.Enums
 @* Sin JavaScript el desplegable queda visible; el servidor lo ignora si el turno es de diagnóstico. *@
-<div id="bloque-servicio" class="mb-3" data-tipo="@((int)TipoTurno.Servicio)" data-obligatorio="@(Model.Obligatorio ? "true" : "false")">
+<div id="bloque-servicio" class="mb-3" data-tipo="@((int)TipoTurno.Servicio)">
     @if (Model.Servicios.Count == 0)
     {
-        <p class="alert alert-info">Todavía no hay servicios publicados.@(Model.Obligatorio ? " Seleccione Diagnóstico para continuar." : "")</p>
+        <p class="alert alert-info">Todavía no hay servicios publicados. Seleccione Diagnóstico para continuar.</p>
     }
     else
     {
         <label for="ServicioId" class="form-label">Servicio</label>
         <select id="ServicioId" name="ServicioId" class="form-select">
-            <option value="">@(Model.Obligatorio ? "Seleccione un servicio" : "Sin especificar")</option>
+            <option value="">Seleccione un servicio</option>
             @foreach (var s in Model.Servicios)
             {
                 <option value="@s.Id" data-descripcion="@s.Descripcion" selected="@(s.Id == Model.Seleccionado)">@s.Nombre — $ @s.Precio.ToString("N2")</option>
@@ -18,7 +18,7 @@
         </select>
         <span class="text-danger field-validation-valid" data-valmsg-for="ServicioId" data-valmsg-replace="true"></span>
         <p id="descripcion-servicio" class="text-muted mb-0" role="status"></p>
-        @if (Model.Obligatorio)
+        @if (Model.AceptaAlConfirmar)
         {
             @foreach (var s in Model.Servicios)
             {
@@ -28,7 +28,7 @@
         }
         else
         {
-            <small class="text-muted">El cliente confirma el precio al entregar el vehículo.</small>
+            <small class="text-muted">El cliente debe aceptar este precio al ingresar el vehículo.</small>
         }
     }
 </div>

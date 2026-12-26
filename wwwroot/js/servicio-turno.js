@@ -12,7 +12,7 @@
         if (!selector) return;
         // Deshabilitado no se envía: un servicio elegido antes no viaja en un turno de diagnóstico.
         selector.disabled = !corresponde;
-        selector.required = corresponde && bloque.dataset.obligatorio === 'true';
+        selector.required = corresponde;
         descripcion.textContent = selector.selectedOptions[0]?.dataset.descripcion || '';
     }
     tipo.addEventListener('change', actualizar);

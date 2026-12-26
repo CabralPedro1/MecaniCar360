@@ -164,6 +164,8 @@ namespace MecaniCar360.Controllers
         {
             if (!model.AtencionInmediata && !model.FechaInicio.HasValue)
                 ModelState.AddModelError(nameof(model.FechaInicio), "Seleccione fecha y hora.");
+            if (TurnoService.FaltaServicio(model.Tipo, model.ServicioId))
+                ModelState.AddModelError(nameof(model.ServicioId), "Seleccione el servicio del turno.");
             if (!ModelState.IsValid)
             {
                 await CargarSelectoresAsync(model);

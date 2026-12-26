@@ -151,7 +151,7 @@ public sealed class PortalClienteController(
     public async Task<IActionResult> NuevoTurno(NuevoTurnoPropioViewModel model)
     {
         if (!await CargarVehiculosAsync(model)) return Forbid();
-        if (TurnoService.FaltaServicioDelCliente(model.Tipo, model.ServicioId))
+        if (TurnoService.FaltaServicio(model.Tipo, model.ServicioId))
             ModelState.AddModelError(nameof(model.ServicioId), "Seleccione el servicio que necesita.");
         if (ModelState.IsValid)
         {

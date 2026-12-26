@@ -5,11 +5,11 @@ const fs = require('node:fs');
 const source = fs.readFileSync(require('node:path').join(__dirname, '../../wwwroot/js/servicio-turno.js'), 'utf8');
 
 // DOM simulado: sólo lo que usa el script.
-function ejecutar({ tipo = '0', obligatorio = 'true', conServicios = true } = {}) {
+function ejecutar({ tipo = '0', conServicios = true } = {}) {
     const control = extra => ({ eventos: {}, addEventListener(n, f) { this.eventos[n] = f; }, ...extra });
     const elementos = {
         Tipo: control({ value: tipo }),
-        'bloque-servicio': { hidden: false, dataset: { tipo: '1', obligatorio } }
+        'bloque-servicio': { hidden: false, dataset: { tipo: '1' } }
     };
     if (conServicios) {
         elementos.ServicioId = control({ disabled: false, required: false, selectedOptions: [{ dataset: {} }] });
@@ -26,7 +26,7 @@ test('en diagnóstico el desplegable se oculta y no se envía', () => {
     assert.equal(e.ServicioId.required, false);
 });
 
-test('al elegir Servicio aparece y es obligatorio para el cliente', () => {
+test('al elegir Servicio aparece y es obligatorio', () => {
     const e = ejecutar();
     e.Tipo.value = '1'; e.Tipo.eventos.change();
     assert.equal(e['bloque-servicio'].hidden, false);
@@ -34,9 +34,11 @@ test('al elegir Servicio aparece y es obligatorio para el cliente', () => {
     assert.equal(e.ServicioId.required, true);
 });
 
-test('en el mostrador el servicio es opcional', () => {
-    const e = ejecutar({ tipo: '1', obligatorio: 'false' });
-    assert.equal(e.ServicioId.disabled, false);
+test('al volver a Diagnóstico deja de ser obligatorio', () => {
+    const e = ejecutar({ tipo: '1' });
+    assert.equal(e.ServicioId.required, true);
+    e.Tipo.value = '0'; e.Tipo.eventos.change();
+    assert.equal(e.ServicioId.disabled, true);
     assert.equal(e.ServicioId.required, false);
 });
 
