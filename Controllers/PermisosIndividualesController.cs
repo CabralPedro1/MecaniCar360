@@ -51,7 +51,7 @@ namespace MecaniCar360.Controllers
                 if (!puedePermitir && !puedeDenegar && actual == "Heredar") continue;
                 var roles = d.Heredadas.TryGetValue(p, out var o) ? string.Join(", ", o.Roles.Select(MecaniCar360.Helpers.NombresPermisos.NombreRol)) : "";
                 filas.Add(new FilaPermisoIndividual(p, PoliticaPermisosIndividuales.Modulo(p), hereda, roles, actual, puedePermitir, puedeDenegar,
-                    actual == "Permitir" && d.CuentaActiva && !d.Efectivas.Contains(p), ex?.Motivo, clase.Requiere));
+                    actual == "Permitir" && !hereda && PoliticaPermisosIndividuales.MotivoNoConcedible(p, d.RolesOperativos, heredadas) != null, ex?.Motivo, clase.Requiere));
             }
             return new PermisosIndividualesViewModel
             {
@@ -82,7 +82,7 @@ namespace MecaniCar360.Controllers
             var vista = await _service.PrevisualizarAsync(ActorId(), id,
                 reales.Select(c => new CambioPermiso(c.Patente, Enum.Parse<AccionPermiso>(c.Accion))).ToList());
             if (!vista.Exitoso) { TempData["Error"] = vista.Mensaje; return RedirectToAction(nameof(Index), new { id }); }
-            return View("Confirmar", new ConfirmarPermisosViewModel { PersonaId = id, Nombre = estado.Data!.Nombre, Huella = huella, Cambios = reales, Vista = vista.Data });
+            return View("Confirmar", new ConfirmarPermisosViewModel { PersonaId = id, Nombre = estado.Data!.Nombre, Huella = huella, Cambios = reales, Vista = vista.Data, CuentaInactiva = !d.CuentaActiva });
         }
 
         private static string ActualDe(PermisoService.DetallePermisosPersona d, string patente)

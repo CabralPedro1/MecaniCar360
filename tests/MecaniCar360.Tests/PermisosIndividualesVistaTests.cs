@@ -47,6 +47,7 @@ public sealed class PermisosIndividualesVistaTests
         var vm = PermisosIndividualesController.Construir(Estado("MECANICO", Array.Empty<string>(), false,
             ("STOCK_VER", EfectoPatente.Permitir), ("FACTURA_VER", EfectoPatente.Denegar)));
         Assert.True(vm.Filas.Single(f => f.Patente == "STOCK_VER").SinEfecto);
+        Assert.False(vm.Filas.Single(f => f.Patente == "STOCK_VER").Permitido);
         Assert.False(vm.Filas.Single(f => f.Patente == "FACTURA_VER").Permitido);
     }
 
@@ -75,7 +76,31 @@ public sealed class PermisosIndividualesVistaTests
         }
     }
 
-    private static async Task<string> Renderizar(PermisosIndividualesViewModel modelo)
+    [Fact]
+    public async Task Vista_ElResumenSeparaLasConcesionesSinEfecto()
+    {
+        var html = await Renderizar(PermisosIndividualesController.Construir(Estado("MECANICO", new[] { "STOCK_MOVIMIENTO_VER" }, false,
+            ("STOCK_VER", EfectoPatente.Permitir))));
+        Assert.Contains("<small>1 de 2 permitidos · 1 sin efecto</small>", html);
+        Assert.Single(Regex.Matches(html, "data-sin-efecto=\"si\""));
+        Assert.Contains("Concedido, pero sin efecto con sus roles actuales.", html);
+    }
+
+    [Theory]
+    [InlineData("CAJA", "FACTURA_VER", true, "Denegar", "Acceso efectivo: de No a Sí")]      // quita un bloqueo heredado
+    [InlineData("CAJA", "STOCK_VER", false, "Permitir", "Acceso efectivo: de Sí a No")]       // quita una concesión vigente
+    [InlineData("MECANICO", "STOCK_VER", false, "Permitir", "Acceso efectivo: sigue en No")]  // quita una concesión sin efecto
+    public async Task Confirmacion_MuestraElAccesoEfectivoDeCadaCambio(string rol, string patente, bool hereda, string excepcion, string esperado)
+    {
+        var detalle = Estado(rol, hereda ? new[] { patente } : Array.Empty<string>(), false, (patente, Enum.Parse<EfectoPatente>(excepcion))).Detalle;
+        var vista = PermisosIndividualesService.Evaluar(detalle, new[] { new CambioPermiso(patente, AccionPermiso.Heredar) });
+        Assert.Equal(esperado.EndsWith("a No"), vista.ReduceAcceso);
+        var html = await Renderizar(new ConfirmarPermisosViewModel { PersonaId = 1, Nombre = "Laura Gómez", Vista = vista,
+            Cambios = new() { new() { Patente = patente } } }, "Confirmar");
+        Assert.Contains(esperado, html);
+    }
+
+    private static async Task<string> Renderizar<T>(T modelo, string vista = "Index")
     {
         var assembly = typeof(PermisosIndividualesController).Assembly;
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ApplicationName = assembly.GetName().Name });
@@ -83,12 +108,12 @@ public sealed class PermisosIndividualesVistaTests
         await using var app = builder.Build(); // No iniciar Program, host ni SQL.
         using var scope = app.Services.CreateScope();
         var http = new DefaultHttpContext { RequestServices = scope.ServiceProvider };
-        var route = new RouteData(); route.Values["controller"] = "PermisosIndividuales"; route.Values["action"] = "Index";
+        var route = new RouteData(); route.Values["controller"] = "PermisosIndividuales"; route.Values["action"] = vista;
         route.Routers.Add(new Router());
         var action = new ActionContext(http, route, new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor());
-        var view = scope.ServiceProvider.GetRequiredService<ICompositeViewEngine>().GetView(null, "/Views/PermisosIndividuales/Index.cshtml", false);
+        var view = scope.ServiceProvider.GetRequiredService<ICompositeViewEngine>().GetView(null, $"/Views/PermisosIndividuales/{vista}.cshtml", false);
         Assert.True(view.Success);
-        var data = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { Model = modelo };
+        var data = new ViewDataDictionary<T>(new EmptyModelMetadataProvider(), new ModelStateDictionary()) { Model = modelo };
         using var writer = new StringWriter();
         await view.View.RenderAsync(new ViewContext(action, view.View, data, new TempDataDictionary(http, new TempData()), writer, new HtmlHelperOptions()));
         return System.Net.WebUtility.HtmlDecode(writer.ToString());

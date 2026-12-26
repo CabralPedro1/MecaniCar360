@@ -16,6 +16,7 @@
         <div class="mc-permiso-detalle">
             <small>@NombresPermisos.NombreModulo(MecaniCar360.Services.PoliticaPermisosIndividuales.Modulo(it.Patente))</small>
             @if (it.Error != null) { <small class="text-danger">@it.Error</small> }
+            else { <small class="@(it.EfectivoAntes != it.EfectivoDespues ? "mc-permiso-efectivo" : null)">@NombresPermisos.AccesoEfectivo(it.EfectivoAntes, it.EfectivoDespues)</small> }
             @foreach (var a in it.Advertencias) { <small class="text-warning-emphasis">@a</small> }
         </div>
         <div class="mc-permiso-paso">
@@ -26,6 +27,7 @@
     </div>
 }
 </section>
+@if (Model.CuentaInactiva) { <div class="alert alert-info" role="status">La cuenta está inactiva: la persona no tiene acceso hasta que se active.</div> }
 @if (Model.Vista.ReduceAcceso) { <div class="alert alert-warning" role="status">La persona pierde accesos: se cerrarán sus sesiones abiertas.</div> }
 @if (Model.Vista.HayErrores) { <div class="alert alert-danger" role="alert">Hay cambios no admitidos. Vuelva y corríjalos.</div> }
 else if (Model.Vista.HayCambios)

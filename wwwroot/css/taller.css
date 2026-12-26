@@ -510,6 +510,7 @@
 .mc-permiso > strong { grid-column: 1; font-size: .9375rem; font-weight: 650; }
 .mc-permiso-detalle { grid-column: 1; display: grid; gap: .1rem; font-size: .875rem; overflow-wrap: anywhere; }
 .mc-permiso-detalle .mc-permiso-cambiado { color: #905003; font-weight: 600; }
+.mc-permiso-detalle .mc-permiso-efectivo { color: var(--mc-text); font-weight: 650; }
 .mc-permiso-detalle .text-danger { color: #9e3f36 !important; }
 .mc-opciones, .mc-permiso-paso { grid-column: 2; grid-row: 1 / span 2; }
 .mc-opciones { display: inline-flex; padding: .2rem; border-radius: .7rem; background: var(--mc-bg); border: 1px solid var(--mc-border); }

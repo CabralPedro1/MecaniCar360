@@ -6,8 +6,8 @@ namespace MecaniCar360.Models.ViewModels;
 public sealed record FilaPermisoIndividual(string Patente, string Modulo, bool Hereda, string Roles,
     string Actual, bool PuedePermitir, bool PuedeDenegar, bool SinEfecto, string? Motivo, IReadOnlyList<string> Requiere)
 {
-    /// Resultado configurado, sin considerar si la cuenta está activa.
-    public bool Permitido => Actual == "Permitir" || Actual == "Heredar" && Hereda;
+    /// Resultado configurado, sin considerar si la cuenta está activa. Una concesión sin efecto no permite nada.
+    public bool Permitido => Actual == "Permitir" && !SinEfecto || Actual == "Heredar" && Hereda;
 }
 
 public sealed class PermisosIndividualesViewModel
@@ -37,4 +37,5 @@ public sealed class ConfirmarPermisosViewModel
     public string? Motivo { get; set; }
     public List<CambioPermisoForm> Cambios { get; set; } = new();
     public VistaPreviaPermisos? Vista { get; set; }
+    public bool CuentaInactiva { get; set; }
 }

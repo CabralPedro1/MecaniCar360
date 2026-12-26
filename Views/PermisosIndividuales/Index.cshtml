@@ -36,12 +36,12 @@ else
         <section class="card" aria-labelledby="modulo-@modulo.Key">
             <div class="mc-permisos-titulo">
                 <h2 id="modulo-@modulo.Key">@NombresPermisos.NombreModulo(modulo.Key)</h2>
-                <small>@modulo.Count(f => f.Permitido) de @modulo.Count() permitidos</small>
+                <small>@NombresPermisos.ResumenModulo(modulo.Count(f => f.Permitido), modulo.Count(), modulo.Count(f => f.SinEfecto))</small>
             </div>
             @foreach (var f in modulo)
             {
                 var nombre = NombresPermisos.Nombre(f.Patente);
-                <div class="mc-permiso" role="radiogroup" aria-labelledby="permiso-@i" title="@f.Patente">
+                <div class="mc-permiso" role="radiogroup" aria-labelledby="permiso-@i" title="@f.Patente" data-sin-efecto="@(f.SinEfecto ? "si" : null)">
                     <strong id="permiso-@i">@nombre</strong>
                     <div class="mc-permiso-detalle">
                         <small>@(f.Hereda ? "Por su rol: " + f.Roles : "No viene con su rol")</small>

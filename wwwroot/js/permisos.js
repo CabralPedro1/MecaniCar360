@@ -35,14 +35,17 @@
     function contar() {
         let cambios = 0;
         for (const { resumen, filas } of modulos) {
-            let permitidos = 0;
+            let permitidos = 0, sinEfecto = 0;
             for (const { fila, opciones } of filas) {
                 const cambio = opciones.some(o => o.checked !== o.defaultChecked);
                 fila.classList.toggle('mc-permiso-pendiente', cambio);
                 if (cambio) cambios++;
-                if (opciones.some(o => o.checked && !o.closest('.mc-opcion-no'))) permitidos++;
+                const elegida = opciones.find(o => o.checked);
+                // Una concesión que ya no es admisible sigue configurada, pero no da acceso.
+                if (elegida?.value === 'Permitir' && fila.dataset.sinEfecto) sinEfecto++;
+                else if (elegida && !elegida.closest('.mc-opcion-no')) permitidos++;
             }
-            resumen.textContent = permitidos + ' de ' + filas.length + ' permitidos';
+            resumen.textContent = permitidos + ' de ' + filas.length + ' permitidos' + (sinEfecto ? ' · ' + sinEfecto + ' sin efecto' : '');
         }
         boton.disabled = cambios === 0;
         aviso.textContent = cambios === 0 ? 'Sin cambios.' : cambios === 1 ? '1 cambio sin guardar.' : cambios + ' cambios sin guardar.';

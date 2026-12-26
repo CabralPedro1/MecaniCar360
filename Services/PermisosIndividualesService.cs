@@ -111,7 +111,9 @@ namespace MecaniCar360.Services
             {
                 estado.TryGetValue(p, out var a);
                 if (a == AccionPermiso.Denegar) return false;
-                return heredadas.Contains(p) || a == AccionPermiso.Permitir;
+                // Mismo criterio que PermisoService: una concesión que ya no es admisible no otorga acceso.
+                return heredadas.Contains(p) || a == AccionPermiso.Permitir &&
+                    PoliticaPermisosIndividuales.MotivoNoConcedible(p, d.RolesOperativos, heredadas) == null;
             }
             var previo = d.Excepciones.ToDictionary(e => e.Patente,
                 e => e.Efecto == EfectoPatente.Permitir ? AccionPermiso.Permitir : AccionPermiso.Denegar, StringComparer.OrdinalIgnoreCase);
