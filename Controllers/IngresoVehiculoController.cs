@@ -127,6 +127,7 @@ namespace MecaniCar360.Controllers
                 if (form.Exitoso && form.Data != null)
                 {
                     model.Turno = form.Data.Turno;
+                    model.AvisoHorario = form.Data.AvisoHorario;
                     model.Vehiculos = form.Data.Vehiculos;
                 }
                 return View(model);
@@ -145,6 +146,7 @@ namespace MecaniCar360.Controllers
                 if (form.Exitoso && form.Data != null)
                 {
                     model.Turno = form.Data.Turno;
+                    model.AvisoHorario = form.Data.AvisoHorario;
                     model.Vehiculos = form.Data.Vehiculos;
                 }
                 return View(model);

@@ -118,7 +118,8 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Invitaciones:UrlBase"] = "http://localhost:5190", ["Smtp:Host"] = "127.0.0.1", ["Smtp:Port"] = "1",
-                ["Smtp:User"] = "fixture@example.invalid", ["Smtp:Password"] = "fixture", ["Smtp:EnableSsl"] = "false"
+                ["Smtp:User"] = "fixture@example.invalid", ["Smtp:Password"] = "fixture", ["Smtp:EnableSsl"] = "false",
+                ["ConfiguracionTaller:MinutosAnticipoIngreso"] = "1000000" // turnos de prueba futuros
             }).Build();
             var e = new Entorno { Cs = cs.ConnectionString };
             e.Opciones = new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(cs.ConnectionString).Options;

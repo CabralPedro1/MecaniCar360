@@ -8,7 +8,8 @@
     int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
     var retorno = Url.Action("Registrar", new { turnoId = turno.Id });
     var puedeEditarVehiculo = await Permisos.TienePermisoAsync(actor, "VEHICULO_MODIFICAR");
-    var abierto = turno.IngresoVehiculo == null && turno.Estado == EstadoTurno.Confirmado;
+    var confirmado = turno.IngresoVehiculo == null && turno.Estado == EstadoTurno.Confirmado;
+    var abierto = confirmado && Model.AvisoHorario == null;
 }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Registrar recepcion</h1></header>
@@ -31,7 +32,7 @@
 </div>
 <p>Realice las correcciones antes de completar la recepcion. Al volver de otra pestana, recargue esta pantalla para revisar los datos actualizados.</p>
 @if (!abierto) {
-    <p class="alert alert-warning">El turno no permite un nuevo ingreso.</p>
+    <p class="alert alert-warning">@(confirmado ? Model.AvisoHorario : "El turno no permite un nuevo ingreso.")</p>
     @if (turno.IngresoVehiculo != null && await Permisos.TienePermisoAsync(actor, "INGRESO_VER")) {
         <a asp-action="Detalle" asp-route-id="@turno.IngresoVehiculo.Id">Ver ingreso existente</a>
     }

@@ -106,6 +106,20 @@ public class CatalogoServiciosTests
         Assert.False(IngresoVehiculoService.FaltaAceptarServicio(new Turno { Tipo = TipoTurno.Servicio }, false));
     }
 
+    [Theory]
+    [InlineData("2026-12-26T09:44:59", "habilita 15 minutos antes")]
+    [InlineData("2026-12-25T10:00:00", "habilita 15 minutos antes")]
+    [InlineData("2026-12-26T09:45:00", null)]
+    [InlineData("2026-12-26T10:00:00", null)]
+    [InlineData("2026-12-26T23:59:59", null)]
+    [InlineData("2026-12-27T00:00:00", "ya no permite el ingreso")]
+    public void Ingreso_SoloDesdeQuinceMinutosAntesYDuranteElDia(string ahora, string? motivo)
+    {
+        var resultado = IngresoVehiculoService.FueraDeHorario(new DateTime(2026, 12, 26, 10, 0, 0),
+            DateTime.Parse(ahora, System.Globalization.CultureInfo.InvariantCulture), IngresoVehiculoService.MinutosAnticipoPredeterminado);
+        if (motivo == null) Assert.Null(resultado); else Assert.Contains(motivo, resultado);
+    }
+
     [Fact]
     public void SinAceptacionOSinServicio_NoSeApruebaNada()
     {

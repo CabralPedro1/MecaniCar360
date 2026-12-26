@@ -21,7 +21,7 @@ var abierto = Model.Estado == EstadoTurno.Confirmado;
         <a asp-controller="IngresoVehiculo" asp-action="PorTurno" asp-route-turnoId="@Model.Id" class="btn btn-info mb-3">Ver ingreso</a>
     }
 }
-else if (abierto && await Permisos.TienePermisoAsync(usuarioId, "INGRESO_REGISTRAR"))
+else if (abierto && Model.FechaInicio.Date == DateTime.Today && await Permisos.TienePermisoAsync(usuarioId, "INGRESO_REGISTRAR"))
 {
     <a asp-controller="IngresoVehiculo" asp-action="Registrar" asp-route-turnoId="@Model.Id" class="btn btn-primary mb-3">Registrar ingreso</a>
 }
