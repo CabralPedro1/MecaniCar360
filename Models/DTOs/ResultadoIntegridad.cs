@@ -11,5 +11,5 @@ public sealed class IntegridadException : Exception
 {
     public IReadOnlyList<ErrorIntegridad> Errores { get; }
     public IntegridadException(IReadOnlyList<ErrorIntegridad> errores)
-        : base("La verificacion de integridad impide continuar la operacion.") => Errores = errores;
+        : base("La verificación de integridad impide continuar la operación.") => Errores = errores;
 }

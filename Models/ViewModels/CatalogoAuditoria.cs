@@ -1,14 +1,21 @@
 namespace MecaniCar360.Models.ViewModels;
-public sealed record OperacionAuditoria(string Codigo, string Modulo, string Etiqueta);
+public sealed record OperacionAuditoria(string Codigo, string Modulo, string Etiqueta)
+{
+    // Nombre que se muestra en pantallas, filtros y archivos.
+    public string Modulo { get; } = Modulo switch
+    {
+        "Vehiculos" => "Vehículos", "Administracion" => "Administración", "Facturacion" => "Facturación", _ => Modulo
+    };
+}
 public static class CatalogoAuditoria
 {
     public static IReadOnlyList<OperacionAuditoria> Operaciones { get; } = Array.AsReadOnly(new OperacionAuditoria[]
     {
         new("ACCESO_DENEGADO", "Seguridad", "Acceso denegado"),
-        new("ADMIN_ACTIVACION_PENDIENTE", "Seguridad", "Admin activacion pendiente"),
+        new("ADMIN_ACTIVACION_PENDIENTE", "Seguridad", "Admin activación pendiente"),
         new("ADMIN_ACTIVADO", "Seguridad", "Admin activado"),
         new("ADMIN_ENLACE_EMITIDO", "Seguridad", "Admin enlace emitido"),
-        new("ADMIN_ENVIO_FALLIDO", "Seguridad", "Admin envio fallido"),
+        new("ADMIN_ENVIO_FALLIDO", "Seguridad", "Admin envío fallido"),
         new("AGENDA_CONFIGURADA", "Turnos", "Agenda configurada"),
         new("AUTORREGISTRO_SOLICITADO", "Administracion", "Autorregistro solicitado"),
         new("CAMBIO_ESTADO_ORDEN", "Taller", "Cambio estado orden"),
@@ -25,10 +32,10 @@ public static class CatalogoAuditoria
         new("PERMISO_INDIVIDUAL_ELIMINADO", "Seguridad", "Excepción individual eliminada por el sistema"),
         new("PERMISO_INDIVIDUAL_RECHAZADO", "Seguridad", "Cambio de permisos individuales rechazado"),
         new("SESIONES_REVOCADAS_POR_PERMISOS", "Seguridad", "Sesiones revocadas por reducción de permisos"),
-        new("CATEGORIA_ACTIVADA", "Stock", "Categoria activada"),
-        new("CATEGORIA_CREADA", "Stock", "Categoria creada"),
-        new("CATEGORIA_DESACTIVADA", "Stock", "Categoria desactivada"),
-        new("CATEGORIA_MODIFICADA", "Stock", "Categoria modificada"),
+        new("CATEGORIA_ACTIVADA", "Stock", "Categoría activada"),
+        new("CATEGORIA_CREADA", "Stock", "Categoría creada"),
+        new("CATEGORIA_DESACTIVADA", "Stock", "Categoría desactivada"),
+        new("CATEGORIA_MODIFICADA", "Stock", "Categoría modificada"),
         new("CLIENTE_ACTIVADO", "Administracion", "Cliente activado"),
         new("CLIENTE_AUSENTE", "Turnos", "Registrar ausencia"),
         new("CLIENTE_AUSENTE_AUTOMATICO", "Turnos", "Ausencia automática"),
@@ -41,7 +48,7 @@ public static class CatalogoAuditoria
         new("COMPRA_CREADA", "Compras", "Compra creada"),
         new("COMPRA_ITEM_AGREGADO", "Compras", "Compra item agregado"),
         new("COMPRA_ITEM_QUITADO", "Compras", "Compra item quitado"),
-        new("COSTO_DIAGNOSTICO_MODIFICADO", "Taller", "Costo diagnostico modificado"),
+        new("COSTO_DIAGNOSTICO_MODIFICADO", "Taller", "Costo diagnóstico modificado"),
         new("DIAGNOSTICO_INICIADO", "Taller", "Iniciar diagnóstico"),
         new("EVIDENCIA_CREADA", "Taller", "Evidencia creada"),
         new("FACTURA_EMITIDA", "Facturacion", "Emitir factura"),
@@ -51,17 +58,17 @@ public static class CatalogoAuditoria
         new("FAMILIA_MODIFICADA", "Administracion", "Familia modificada"),
         new("FAMILIA_PATENTE_AGREGADA", "Administracion", "Familia patente agregada"),
         new("FAMILIA_PATENTE_QUITADA", "Administracion", "Familia patente quitada"),
-        new("GARANTIA_ANULADA", "Posventa", "Garantia anulada"),
-        new("GARANTIA_CREADA", "Posventa", "Garantia creada"),
+        new("GARANTIA_ANULADA", "Posventa", "Garantía anulada"),
+        new("GARANTIA_CREADA", "Posventa", "Garantía creada"),
         // Códigos históricos de auditoría: no habilitan autenticación externa.
         new("GOOGLE_VINCULACION_RECHAZADA", "Seguridad", "Google vinculacion rechazada"),
         new("GOOGLE_VINCULADO", "Seguridad", "Google vinculado"),
         new("INGRESO_VEHICULO_ORDEN_CREADA", "Taller", "Recepcionar vehículo y generar OT"),
-        new("INVITACION_EMITIDA", "Seguridad", "Invitacion emitida"),
-        new("INVITACION_ENVIO_FALLIDO", "Seguridad", "Invitacion envio fallido"),
-        new("INVITACION_PUBLICA_EMITIDA", "Seguridad", "Invitacion publica emitida"),
-        new("INVITACION_PUBLICA_ENVIO_FALLIDO", "Seguridad", "Invitacion publica envio fallido"),
-        new("INVITACION_REEMITIDA", "Seguridad", "Invitacion reemitida"),
+        new("INVITACION_EMITIDA", "Seguridad", "Invitación emitida"),
+        new("INVITACION_ENVIO_FALLIDO", "Seguridad", "Invitación envío fallido"),
+        new("INVITACION_PUBLICA_EMITIDA", "Seguridad", "Invitación pública emitida"),
+        new("INVITACION_PUBLICA_ENVIO_FALLIDO", "Seguridad", "Invitación pública envío fallido"),
+        new("INVITACION_REEMITIDA", "Seguridad", "Invitación reemitida"),
         new("LOGIN_EXITOSO", "Seguridad", "Inicio de sesión"),
         new("LOGIN_FALLIDO", "Seguridad", "Inicio de sesión rechazado"),
         new("LOGIN_GOOGLE_EXITOSO", "Seguridad", "Login google exitoso"),
@@ -139,12 +146,12 @@ public static class CatalogoAuditoria
         new("USUARIO_DESACTIVADO", "Administracion", "Usuario desactivado"),
         new("USUARIO_EMAIL_CAMBIADO", "Seguridad", "Email de acceso cambiado"),
         new("USUARIO_MODIFICADO", "Administracion", "Usuario modificado"),
-        new("VEHICULO_ACTIVADO", "Vehiculos", "Vehiculo activado"),
-        new("VEHICULO_CREADO", "Vehiculos", "Vehiculo creado"),
-        new("VEHICULO_DESACTIVADO", "Vehiculos", "Vehiculo desactivado"),
+        new("VEHICULO_ACTIVADO", "Vehiculos", "Vehículo activado"),
+        new("VEHICULO_CREADO", "Vehiculos", "Vehículo creado"),
+        new("VEHICULO_DESACTIVADO", "Vehiculos", "Vehículo desactivado"),
         new("VEHICULO_ENTREGADO", "Taller", "Entregar vehículo"),
-        new("VEHICULO_MODIFICADO", "Vehiculos", "Vehiculo modificado"),
-        new("VEHICULO_PROPIO_CREADO", "Vehiculos", "Vehiculo propio creado"),
+        new("VEHICULO_MODIFICADO", "Vehiculos", "Vehículo modificado"),
+        new("VEHICULO_PROPIO_CREADO", "Vehiculos", "Vehículo propio creado"),
     });
     public static IEnumerable<string> Modulos => Operaciones.Select(o => o.Modulo).Distinct().Order();
     public static OperacionAuditoria Describir(string codigo) => Operaciones.FirstOrDefault(o => o.Codigo == codigo)

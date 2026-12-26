@@ -68,7 +68,9 @@ public static class AuditoriaArchivos
         }
         Grupo("Total de eventos", new[] { new AuditoriaDato("Eventos", e.Resumen.Total), new AuditoriaDato("Inicios de sesión", e.Resumen.LoginExitosos), new AuditoriaDato("Inicios de sesión rechazados", e.Resumen.LoginFallidos), new AuditoriaDato("Accesos denegados", e.Resumen.AccesosDenegados) });
         Grupo("Por día", e.Resumen.PorDia); Grupo("Por módulo", e.Resumen.PorModulo); Grupo("Por operación", e.Resumen.PorOperacion);
-        Grupo("Por resultado", e.Resumen.PorResultado); Grupo("Por usuario", e.Resumen.PorUsuario);
+        Grupo("Por resultado", e.Resumen.PorResultado); 
+        var otrosUsuarios = e.Resumen.ConUsuario - e.Resumen.PorUsuario.Sum(d => d.Cantidad);
+        Grupo("Por usuario", otrosUsuarios > 0 ? e.Resumen.PorUsuario.Append(new AuditoriaDato("Otros", otrosUsuarios)) : e.Resumen.PorUsuario);
         a.Columns(1, 2).AdjustToContents();
         using var s = new MemoryStream(); libro.SaveAs(s); return s.ToArray();
     }
@@ -87,24 +89,34 @@ public static class AuditoriaArchivos
         Linea($"Período: {Periodo(e)}"); Linea($"Filtros: {Cortar(Filtros(e), 110)}"); Linea($"Generado: {generado:dd/MM/yyyy HH:mm}");
         Linea($"Eventos: {e.Registros.Count} de {e.Resumen.Total}" + (e.Truncada ? $" (se muestran los {AuditoriaExportacion.LimiteFilas} más recientes)" : ""), negrita, 20);
         Linea($"Inicios de sesión: {e.Resumen.LoginExitosos} | Inicios de sesión rechazados: {e.Resumen.LoginFallidos} | Accesos denegados: {e.Resumen.AccesosDenegados}", normal, 22);
-        void Barras(string t, IReadOnlyList<AuditoriaDato> datos)
+        // Torta con sus referencias; las primeras cinco categorías y el resto en «Otros».
+        void Torta(string t, IReadOnlyList<AuditoriaDato> datos)
         {
-            if (datos.Count == 0) return;
-            // Título y primera fila deben caber juntos; cada fila se revisa por separado y, si el gráfico continúa en
-            // otra página, se repite su título. Nada queda fuera del área visible.
-            if (y > 740) Nueva();
-            Linea(t, negrita, 18); var max = Math.Max(1, datos.Max(d => d.Cantidad));
-            foreach (var d in datos)
+            var porciones = AuditoriaResumen.Porciones(datos);
+            if (porciones.Count == 0) return;
+            if (y > 650) Nueva(); // título, torta y referencias quedan juntos
+            Linea(t, negrita, 10);
+            if (porciones.Count == 1) g.DrawEllipse(Color(porciones[0].Color), 45, y, 100, 100);
+            else foreach (var s in ReporteGraficos.Sectores(porciones)) g.DrawPie(Color(s.Porcion.Color), 45, y, 100, 100, s.Inicio, s.Barrido);
+            var fila = y + 14;
+            foreach (var p in porciones)
             {
-                if (y > 800) { Nueva(); Linea(t + " (continuación)", negrita, 18); }
-                g.DrawString(Cortar(d.Etiqueta, 28), chica, XBrushes.Black, new XPoint(40, y));
-                g.DrawRectangle(XBrushes.SteelBlue, 200, y - 8, 280.0 * d.Cantidad / max, 9);
-                g.DrawString(d.Cantidad.ToString(CultureInfo.InvariantCulture), chica, XBrushes.Black, new XPoint(488, y)); y += 13;
+                g.DrawRectangle(Color(p.Color), 175, fila - 8, 9, 9);
+                g.DrawString($"{Cortar(p.Etiqueta, 45)}: {p.Valor} ({p.Porcentaje.ToString("N1", CultureInfo.GetCultureInfo("es-AR"))}%)", normal, XBrushes.Black, new XPoint(190, fila));
+                fila += 16;
             }
+            y += 128;
+        }
+        static XBrush Color(string hex) => new XSolidBrush(XColor.FromArgb(Convert.ToInt32(hex[1..3], 16), Convert.ToInt32(hex[3..5], 16), Convert.ToInt32(hex[5..7], 16)));
+        Torta("Eventos por módulo", e.Resumen.PorModulo); Torta("Operaciones más frecuentes", e.Resumen.PorOperacion);
+        Torta("Eventos por resultado", e.Resumen.PorResultado);
+        if (e.Resumen.PorDia.Count > 0)
+        {
+            if (y > 740) Nueva();
+            Linea("Eventos por día", negrita, 18);
+            foreach (var d in e.Resumen.PorDia) Linea($"{d.Etiqueta}: {d.Cantidad}", chica, 13);
             y += 8;
         }
-        Barras("Eventos por módulo", e.Resumen.PorModulo); Barras("Operaciones más frecuentes", e.Resumen.PorOperacion);
-        Barras("Eventos por día", e.Resumen.PorDia); Barras("Resultado", e.Resumen.PorResultado);
         if (y > 650) Nueva();
         Linea("Eventos", negrita, 18);
         if (e.Registros.Any(r => r.PersonaNombreActual != null))

@@ -35,8 +35,8 @@
     </form>
 } else { <p>No hay calificación. Sólo el cliente propietario puede calificar una orden entregada.</p> }
 @if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor) && await Permisos.TienePermisoAsync(actor, "ORDEN_VER_DETALLE")) {
-    <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@Model.OrdenTrabajoId">Volver a la orden</a>
+    <a asp-controller="OrdenTrabajo" asp-action="Detalle" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-secondary">Volver a la orden</a>
 } else {
-    <a asp-controller="PortalCliente" asp-action="Orden" asp-route-id="@Model.OrdenTrabajoId">Volver a la orden</a>
+    <a asp-controller="PortalCliente" asp-action="Orden" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-secondary">Volver a la orden</a>
 }
 </div>

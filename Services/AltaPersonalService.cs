@@ -63,7 +63,7 @@ public sealed class AltaPersonalService
             var username = IdentificadorCuenta.Normalizar(model.Username);
             var emailLogin = IdentificadorCuenta.Normalizar(model.EmailLogin);
             if (!IdentificadorCuenta.UsernameValido(username) || !IdentificadorCuenta.EmailValido(emailLogin))
-                return ServiceResult.Error("Usuario o email no validos; el usuario no admite @.");
+                return ServiceResult.Error("Usuario o email no válidos; el usuario no admite @.");
             if (await _usuarios.ExisteUsernameAsync(username)) return ServiceResult.Error("Ya existe un usuario con ese nombre.");
             if (await _usuarios.ExisteEmailAsync(emailLogin)) return ServiceResult.Error("Ya existe un usuario con ese email.");
 

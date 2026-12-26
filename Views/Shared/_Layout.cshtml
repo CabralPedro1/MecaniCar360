@@ -5,6 +5,8 @@
 @{
     var iniciales = string.Concat(cuentaVisible.Nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .Take(2).Select(p => System.Globalization.StringInfo.GetNextTextElement(p))).ToUpperInvariant();
+    // Preferencia del menú lateral en pantallas grandes; se lee en el servidor para que no parpadee al cargar.
+    var menuOculto = Context.Request.Cookies["mc-menu"] == "oculto";
     var buscarStock = ViewContext.RouteData.Values["controller"]?.ToString() == "Stock";
 }
 <!DOCTYPE html>
@@ -19,7 +21,7 @@
     <link rel="stylesheet" href="~/MecaniCar360.styles.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/taller.css" asp-append-version="true" />
 </head>
-<body class="mc-app @(User.Identity?.IsAuthenticated == true ? "mc-has-navigation" : "")">
+<body class="mc-app @(User.Identity?.IsAuthenticated == true ? "mc-has-navigation" : "") @(menuOculto ? "mc-menu-oculto" : "")">
     <a href="#contenido-principal" class="visually-hidden-focusable">Saltar al contenido principal</a>
 
     <header>

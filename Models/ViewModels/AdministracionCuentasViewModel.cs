@@ -21,7 +21,7 @@ public sealed class PersonaCuentaViewModel
     public bool? UsuarioActivo { get; init; }
     public bool CredencialLocalDisponible { get; init; }
     public string MetodosAutenticacion => CredencialLocalDisponible ? "Credenciales"
-        : UsuarioId.HasValue ? "Sin metodo disponible" : "—";
+        : UsuarioId.HasValue ? "Sin método disponible" : "—";
     public bool EsPersonal { get; init; }
     public bool EsCliente { get; init; }
     public List<RolCuentaViewModel> Roles { get; init; } = new();

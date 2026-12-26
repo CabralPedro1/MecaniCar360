@@ -1,8 +1,7 @@
 @model VehiculoViewModel
 @{ ViewData["Title"] = "Editar vehículo"; }
-@if (ViewData["ReturnUrl"] is string volver) { <a href="@volver" class="btn btn-secondary">Volver a recepcion</a> }
 <div class="mc-components">
-<header class="mc-page-header"><h1>Editar vehículo</h1></header>
+<header class="mc-page-header"><h1>Editar vehículo</h1>@if (ViewData["ReturnUrl"] is string volver) { <a href="@volver" class="mc-back">Volver a recepción</a> }</header>
 <form asp-action="Editar" method="post" class="mc-form-panel">
     @Html.AntiForgeryToken()
     <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />

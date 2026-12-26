@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { chromium } from '@playwright/test';
 
 // Interactividad de wwwroot/js/reportes-graficos.js en Chromium real, sobre un marcado mínimo
-// equivalente al de _Torta/_Barras, con la hoja de estilos real. Sin host, SQL ni red.
+// equivalente al de _Torta, con la hoja de estilos real. Sin host, SQL ni red.
 const script = fileURLToPath(new URL('../../../wwwroot/js/reportes-graficos.js', import.meta.url));
 const estilos = fileURLToPath(new URL('../../../wwwroot/css/taller.css', import.meta.url));
 const grafico = id => `

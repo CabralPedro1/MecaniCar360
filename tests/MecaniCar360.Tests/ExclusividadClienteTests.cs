@@ -28,5 +28,5 @@ public class ExclusividadClienteTests
 
     [Fact]
     public void RechazoDeAsignacionTieneOperacionAuditable() =>
-        Assert.Equal("Administracion", CatalogoAuditoria.Describir("ROL_ASIGNACION_RECHAZADA").Modulo);
+        Assert.Equal("Administración", CatalogoAuditoria.Describir("ROL_ASIGNACION_RECHAZADA").Modulo);
 }

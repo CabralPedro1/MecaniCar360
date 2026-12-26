@@ -50,7 +50,7 @@
             <input type="hidden" name="presupuestoVersionId" value="@Model.Id" />
             <label class="form-label" for="presupuesto-motivo">Motivo del rechazo</label><input name="motivo" value="@ViewData.ModelState["motivo"]?.AttemptedValue" id="presupuesto-motivo" maxlength="1000" required class="form-control mb-2" />
             @Html.ValidationMessage("motivo", null, new { @class = "text-danger" })
-            <button class="btn btn-warning">Rechazar esta versión</button>
+            <button class="btn btn-outline-danger">Rechazar esta versión</button>
         </form>
     }
 }

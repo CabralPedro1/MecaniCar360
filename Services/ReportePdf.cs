@@ -40,14 +40,12 @@ public static class ReportePdf
         Linea("Cohorte por fecha de inicio; estado actual a la fecha de consulta.");
         Linea($"De {m.Ingresadas} órdenes ingresadas, {m.Finalizadas} finalizaron y {m.Entregadas} se entregaron.");
         y += 15; Linea("Distribución actual por estado", negrita);
-        var max = Math.Max(1, m.Estados.Count == 0 ? 0 : m.Estados.Max(e => e.Cantidad));
         foreach (var e in m.Estados)
         {
-            Espacio(30);
-            g!.DrawString(e.Estado.ToString(), normal, XBrushes.Black, new XPoint(40, y));
-            g.DrawRectangle(XBrushes.SteelBlue, 205, y - 11, 230.0 * e.Cantidad / max, 14);
-            g.DrawString(e.Cantidad.ToString(), normal, XBrushes.Black, new XPoint(455, y));
-            y += 30;
+            Espacio(22);
+            g!.DrawString(MecaniCar360.Helpers.PresentacionOrden.Estado(e.Estado), normal, XBrushes.Black, new XPoint(40, y));
+            g.DrawString(e.Cantidad.ToString(), normal, XBrushes.Black, new XPoint(205, y));
+            y += 22;
         }
         y += 15;
         Linea("Los valores en cero representan ausencia de órdenes en ese estado.");
@@ -94,22 +92,6 @@ public static class ReportePdf
             }
             y += alto;
         }
-        void Barras(string titulo, IReadOnlyList<(string Etiqueta, decimal Valor, string Texto)> datos, XBrush color)
-        {
-            Espacio(60 + 26 * Math.Min(datos.Count, 3)); // el título no queda solo al pie de una página
-            y += 15; Linea(titulo, negrita);
-            if (datos.Count == 0 || datos.All(d => d.Valor == 0)) { Linea("Sin datos para este período."); return; }
-            var tope = datos.Max(d => d.Valor);
-            foreach (var d in datos)
-            {
-                Espacio(26);
-                g!.DrawString(Recortar(d.Etiqueta, 24), normal, XBrushes.Black, new XPoint(40, y));
-                var ancho = (double)(200m * d.Valor / tope);
-                if (ancho > 0) g.DrawRectangle(color, 205, y - 11, ancho, 14);
-                g.DrawString(d.Texto, normal, XBrushes.Black, new XPoint(205 + ancho + 6, y));
-                y += 26;
-            }
-        }
         void Fila(params (string Texto, double X)[] celdas)
         {
             Espacio(22);
@@ -118,13 +100,13 @@ public static class ReportePdf
         }
 
         y += 20; Linea("Gráficos e indicadores adicionales", titulo);
-        Torta("Composición por estado (torta)", ReporteGraficos.Porciones(m.Estados.Select(e => (e.Estado.ToString(), e.Cantidad))));
-        Torta("Conceptos más frecuentes (torta, 5 principales y Otros)",
+        Torta("Órdenes por estado", ReporteGraficos.Porciones(m.Estados.Select(e => (MecaniCar360.Helpers.PresentacionOrden.Estado(e.Estado), e.Cantidad))));
+        Torta("Trabajos más frecuentes",
             ReporteGraficos.Porciones(ReporteGraficos.ConOtros(m.Conceptos.Select(c => (c.Descripcion, c.Cantidad)), 5)));
-        Barras("Facturado, cobrado y saldo", new[] { ("Facturado", m.Facturado, Dinero(m.Facturado)), ("Cobrado", m.Cobrado, Dinero(m.Cobrado)),
-            ("Saldo pendiente", m.Saldo, Dinero(m.Saldo)) }, XBrushes.SteelBlue);
-        Barras("Órdenes ingresadas por mes", m.Meses.Select(x => (Mes(x.Mes), (decimal)x.Ordenes, x.Ordenes.ToString())).ToList(), XBrushes.SteelBlue);
-        Barras("Facturado por mes", m.Meses.Select(x => (Mes(x.Mes), x.Facturado, Dinero(x.Facturado))).ToList(), XBrushes.SeaGreen);
+        Torta("Turnos por estado", ReporteGraficos.Porciones(m.Turnos.Select(x => (MecaniCar360.Helpers.PresentacionTurno.Estado(x.Estado), x.Cantidad))));
+        y += 15; Linea("Evolución por mes", negrita);
+        Fila(("Mes", 40), ("Órdenes ingresadas", 200), ("Facturado", 360));
+        foreach (var x in m.Meses) Fila((Mes(x.Mes), 40), (x.Ordenes.ToString(), 200), (Dinero(x.Facturado), 360));
         Linea("Los meses de los extremos pueden estar incompletos si el período no los abarca.");
         y += 15; Linea("Órdenes y facturación por mecánico", negrita);
         if (m.Mecanicos.Count == 0) Linea("Sin órdenes ni facturas en el período.");
@@ -149,7 +131,6 @@ public static class ReportePdf
             foreach (var x in m.StockCritico) Fila((x.Nombre, 40), (x.Stock.ToString(), 330), (x.Minimo.ToString(), 400));
             if (m.TotalStockCritico > m.StockCritico.Count) Linea($"Se muestran {m.StockCritico.Count} de {m.TotalStockCritico}.");
         }
-        Barras("Turnos del período por estado", m.Turnos.Select(x => (x.Estado.ToString(), (decimal)x.Cantidad, x.Cantidad.ToString())).ToList(), XBrushes.DarkOrange);
         if (m.Anterior != null)
         {
             var a = m.Anterior;

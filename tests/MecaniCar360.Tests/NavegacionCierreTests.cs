@@ -119,6 +119,22 @@ public class NavegacionCierreTests
         Assert.Equal("Login", resultado.ActionName);
     }
 
+    [Theory]
+    [InlineData("7", true)]
+    [InlineData("inválido", false)]
+    [InlineData(null, false)]
+    public void Login_ConSesionAbierta_LlevaAlInicioEnLugarDelFormulario(string? id, bool redirige)
+    {
+        var http = new DefaultHttpContext();
+        if (id != null) http.User = new ClaimsPrincipal(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.NameIdentifier, id) }, "Prueba"));
+        var controller = new AccountController(null!, null!, null!, null!, null!)
+        { ControllerContext = new ControllerContext { HttpContext = http } };
+        var resultado = controller.Login();
+        if (redirige) Assert.Equal("Inicio", Assert.IsType<RedirectToActionResult>(resultado).ActionName);
+        else Assert.IsType<ViewResult>(resultado);
+    }
+
     [Fact]
     public async Task Inicio_IdentidadMalformadaNoResuelveDestino()
     {

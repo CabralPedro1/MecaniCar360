@@ -18,7 +18,7 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
     private readonly AutorregistroOpciones autorregistro = opcionesAutorregistro ?? AutorregistroOpciones.Predeterminadas;
     private DateTime Ahora => (reloj ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
-    public const string InvitacionNoDisponible = "La invitacion no esta disponible. Solicite una nueva al taller.";
+    public const string InvitacionNoDisponible = "La invitación no está disponible. Solicite una nueva al taller.";
 
     private async Task<bool> PuedeEmitirAsync(int actor) =>
         await permisos.TienePermisoAsync(actor, "USUARIO_CREAR") &&
@@ -77,14 +77,14 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
     private async Task<ServiceResult> EmitirCoreAsync(int personaId, int? actor)
     {
         if (actor.HasValue && !await PuedeEmitirAsync(actor.Value)) return ServiceResult.Error("Acceso denegado.");
-        if (!ContextoDisponible()) return ServiceResult.Error("Hay otra operacion pendiente.");
+        if (!ContextoDisponible()) return ServiceResult.Error("Hay otra operación pendiente.");
         Uri baseUri;
         try { baseUri = UrlBase(); }
         catch (InvalidOperationException)
         {
             logger.LogWarning(new EventId(4100, "INVITACION_URLBASE_INVALIDA"),
                 "Emisión detenida: falta una configuración válida de Invitaciones:UrlBase. No se generó token ni se intentó SMTP.");
-            return ServiceResult.Error("Falta una URL publica de activacion valida en Invitaciones:UrlBase.");
+            return ServiceResult.Error("Falta una URL pública de activación válida en Invitaciones:UrlBase.");
         }
         string token;
         InvitacionCliente nueva;
@@ -94,29 +94,29 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var p = await BloquearPersonaAsync(personaId);
-            if (!await ElegibleAsync(p)) return ServiceResult.Error("El cliente no es elegible para una invitacion.");
+            if (!await ElegibleAsync(p)) return ServiceResult.Error("El cliente no es elegible para una invitación.");
             if (actor.HasValue && !await PuedeEmitirAsync(actor.Value)) return ServiceResult.Error("Acceso denegado.");
             if (!actor.HasValue && !await new IdentidadClienteService(db).ExclusivamenteClienteAsync(personaId))
                 return ServiceResult.Error("No disponible.");
             var email = IdentificadorCuenta.Normalizar(p!.Email);
             if (await db.Usuarios.AnyAsync(u => u.EmailLogin == email))
-                return ServiceResult.Error("No se puede emitir la invitacion con el email indicado.");
+                return ServiceResult.Error("No se puede emitir la invitación con el email indicado.");
             var reemision = await db.InvitacionesCliente.AnyAsync(i => i.PersonaId == personaId);
             var ahora = Ahora;
             // Un autorregistro pendiente conserva su vencimiento definitivo: ningún reenvío lo extiende.
             var auto = await db.AutorregistrosCliente.AsNoTracking()
                 .SingleOrDefaultAsync(a => a.PersonaId == personaId && a.FechaCierre == null);
             if (auto != null && ahora >= auto.FechaVencimiento)
-                return ServiceResult.Error("El cliente no es elegible para una invitacion.");
+                return ServiceResult.Error("El cliente no es elegible para una invitación.");
             // SEG-19: un autorregistro pendiente no puede provocar correos ilimitados hacia una dirección ajena durante sus 48 h.
             if (!actor.HasValue && auto != null &&
                 await db.InvitacionesCliente.CountAsync(i => i.PersonaId == personaId && i.EmitidaPorUsuarioId == null) >= autorregistro.MaxEnviosPublicos)
-                return ServiceResult.Ok("Solicitud recibida. Espere unos minutos antes de solicitar otra invitacion.");
+                return ServiceResult.Ok("Solicitud recibida. Espere unos minutos antes de solicitar otra invitación.");
             var ultima = await db.InvitacionesCliente.Where(i => i.PersonaId == personaId)
                 .MaxAsync(i => (DateTime?)i.FechaCreacion);
             if (actor.HasValue ? !EmisionCorreoCuenta.PuedeReemitir(ultima, ahora) : ultima.HasValue && ahora - ultima.Value < autorregistro.ReenvioMinimo)
-                return ServiceResult.Ok(actor.HasValue ? "Solicitud recibida. Espere un minuto antes de solicitar otra invitacion."
-                    : "Solicitud recibida. Espere unos minutos antes de solicitar otra invitacion.");
+                return ServiceResult.Ok(actor.HasValue ? "Solicitud recibida. Espere un minuto antes de solicitar otra invitación."
+                    : "Solicitud recibida. Espere unos minutos antes de solicitar otra invitación.");
             token = TokenInvitacion.Generar();
             await InvalidarAsync(personaId, ahora);
             nueva = new InvitacionCliente { PersonaId = personaId, EmailDestino = email,
@@ -134,8 +134,8 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
         }
         catch (Exception ex) when (ex is DbUpdateException or SqlException)
         {
-            logger.LogWarning("No se pudo guardar una invitacion. Tipo: {Tipo}", ex.GetType().Name);
-            return ServiceResult.Error("No se pudo emitir la invitacion. Reintente.");
+            logger.LogWarning("No se pudo guardar una invitación. Tipo: {Tipo}", ex.GetType().Name);
+            return ServiceResult.Error("No se pudo emitir la invitación. Reintente.");
         }
         finally { DesvincularNuevas(anteriores); }
 
@@ -154,7 +154,7 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
                 avisos: ["Si no esperabas este correo, podés ignorarlo: no se creará ninguna cuenta sin tu confirmación."]));
             logger.LogInformation(new EventId(4102, "INVITACION_SMTP_ACEPTADO"),
                 "SMTP aceptó la invitación {InvitacionId}. Esto no confirma entrega al buzón.", nueva.Id);
-            return ServiceResult.Ok("Invitacion enviada.");
+            return ServiceResult.Ok("Invitación enviada.");
         }
         catch (Exception ex)
         {
@@ -170,18 +170,18 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
                 await db.InvitacionesCliente.Where(i => i.Id == nueva.Id && i.FechaConsumida == null && i.FechaInvalidacion == null)
                     .ExecuteUpdateAsync(s => s.SetProperty(i => i.FechaInvalidacion, Ahora));
                 if (actor.HasValue) auditoria.RegistrarOperacion("INVITACION_ENVIO_FALLIDO", "InvitacionCliente", nueva.Id, actor.Value,
-                    "No se confirmo el envio. Se solicito invalidar la invitacion.");
+                    "No se confirmó el envío. Se solicitó invalidar la invitación.");
                 else auditoria.RegistrarOnboarding("INVITACION_PUBLICA_ENVIO_FALLIDO", "InvitacionCliente", nueva.Id);
                 await db.SaveChangesAsync();
                 await tx.CommitAsync();
             }
             catch (Exception fallo)
             {
-                logger.LogError("No se pudo confirmar la invalidacion de una invitacion. Tipo: {Tipo}", fallo.GetType().Name);
-                return ServiceResult.Error("No se confirmo el envio ni la invalidacion. Reemita la invitacion antes de continuar.");
+                logger.LogError("No se pudo confirmar la invalidación de una invitación. Tipo: {Tipo}", fallo.GetType().Name);
+                return ServiceResult.Error("No se confirmó el envío ni la invalidación. Reemita la invitación antes de continuar.");
             }
             finally { DesvincularNuevas(anteriores); }
-            return ServiceResult.Error("No se pudo confirmar el envio. La invitacion fue invalidada; puede reenviarla.");
+            return ServiceResult.Error("No se pudo confirmar el envío. La invitación fue invalidada; puede reenviarla.");
         }
     }
 
@@ -206,13 +206,13 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
 
     public async Task<ServiceResult> ActivarAsync(ActivarClienteViewModel vm)
     {
-        if (!RegistroCompletoCliente.DatosValidos(vm)) return ServiceResult.Error("Complete nombre, apellido, DNI y telefono validos.");
+        if (!RegistroCompletoCliente.DatosValidos(vm)) return ServiceResult.Error("Complete nombre, apellido, DNI y teléfono válidos.");
         if (!TokenInvitacion.FormatoValido(vm.Token)) return ServiceResult.Error(InvitacionNoDisponible);
         var username = IdentificadorCuenta.Normalizar(vm.Username);
         if (!IdentificadorCuenta.UsernameValido(username)) return ServiceResult.Error("Usuario obligatorio, hasta 50 caracteres y sin @.");
         if (!PasswordValidator.EsValida(vm.Password, out var error)) return ServiceResult.Error(error);
-        if (vm.Password != vm.ConfirmarPassword) return ServiceResult.Error("Las contrasenas no coinciden.");
-        if (!ContextoDisponible()) return ServiceResult.Error("Hay otra operacion pendiente.");
+        if (vm.Password != vm.ConfirmarPassword) return ServiceResult.Error("Las contraseñas no coinciden.");
+        if (!ContextoDisponible()) return ServiceResult.Error("Hay otra operación pendiente.");
         var hash = TokenInvitacion.Hash(vm.Token);
         // Solo localiza el mutex. Todas las decisiones se repiten dentro de la transaccion.
         var personaId = await db.InvitacionesCliente.AsNoTracking().Where(i => i.TokenHash == hash)
@@ -234,7 +234,7 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
                 .SingleOrDefaultAsync(a => a.PersonaId == personaId.Value && a.FechaCierre == null);
             if (auto != null && Ahora >= auto.FechaVencimiento) return ServiceResult.Error(InvitacionNoDisponible);
             if (await db.Usuarios.AnyAsync(u => u.Username == username))
-                return ServiceResult.Error("El nombre de usuario no esta disponible.");
+                return ServiceResult.Error("El nombre de usuario no está disponible.");
             if (await db.Usuarios.AnyAsync(u => u.EmailLogin == i.EmailDestino))
                 return ServiceResult.Error("No se puede activar la cuenta. Contacte al taller.");
             if (await DniPersona.ExisteAsync(db, vm.Dni, p!.Id)) return ServiceResult.Error(DniPersona.Error);
@@ -265,18 +265,18 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             confirmado = true;
-            return ServiceResult.Ok("Cuenta activada. Ya puede iniciar sesion con su usuario y contrasena.");
+            return ServiceResult.Ok("Cuenta activada. Ya puede iniciar sesión con su usuario y contraseña.");
         }
         catch (Exception ex) when (EsVictimaDeadlock(ex))
         {
             // El await using ya dispuso la transaccion abortada; no continuar ni reintentar.
-            logger.LogWarning("Activacion interrumpida por conflicto transitorio SQL 1205.");
-            return ServiceResult.Error("No se pudo completar la activacion en este momento. Intente nuevamente.");
+            logger.LogWarning("Activación interrumpida por conflicto transitorio SQL 1205.");
+            return ServiceResult.Error("No se pudo completar la activación en este momento. Intente nuevamente.");
         }
         catch (Exception ex) when (ex is DbUpdateException or SqlException)
         {
-            logger.LogWarning("No se pudo completar una activacion. Tipo: {Tipo}", ex.GetType().Name);
-            return ServiceResult.Error("No se pudo activar la cuenta. Verifique la invitacion y la disponibilidad del usuario.");
+            logger.LogWarning("No se pudo completar una activación. Tipo: {Tipo}", ex.GetType().Name);
+            return ServiceResult.Error("No se pudo activar la cuenta. Verifique la invitación y la disponibilidad del usuario.");
         }
         finally {
             if (!confirmado && modificada != null && valores != null) {
@@ -296,7 +296,7 @@ public sealed class InvitacionClienteService(MecaniCarContext db, PermisoService
     // próximo ciclo; ante una interrupción ambigua (después de reservar) NO se reenvía: prioriza no duplicar.
     internal async Task<ServiceResult> EnviarRecordatorioAsync(int autorregistroId)
     {
-        if (!ContextoDisponible()) return ServiceResult.Error("Hay otra operacion pendiente.");
+        if (!ContextoDisponible()) return ServiceResult.Error("Hay otra operación pendiente.");
         Uri baseUri;
         try { baseUri = UrlBase(); }
         catch (InvalidOperationException) { return ServiceResult.Error("Falta Invitaciones:UrlBase."); }

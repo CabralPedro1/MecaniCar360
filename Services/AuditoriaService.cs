@@ -42,7 +42,7 @@ namespace MecaniCar360.Services
         internal void RegistrarActivacionCliente(int usuarioId)
         {
             _context.Auditorias.Add(Crear("CLIENTE_ACTIVADO", "Usuario", usuarioId, null,
-                "Cuenta activada mediante invitacion."));
+                "Cuenta activada mediante invitación."));
         }
 
 

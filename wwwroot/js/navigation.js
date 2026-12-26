@@ -17,6 +17,32 @@
         toggle.setAttribute('aria-label', 'Abrir men\u00fa de navegaci\u00f3n');
         toggle.focus();
     });
+    // En pantallas grandes el menú es fijo: el mismo botón lo oculta o lo muestra y la elección se recuerda.
+    // En pantallas chicas Bootstrap lo abre como panel. Sin data-bs-toggle, Bootstrap no interviene.
+    const desktop = window.matchMedia?.('(min-width: 68rem)');
+    if (desktop) {
+        const describe = () => {
+            if (!desktop.matches) {
+                toggle.setAttribute('data-bs-toggle', 'offcanvas');
+                toggle.setAttribute('aria-expanded', 'false');
+                toggle.setAttribute('aria-label', 'Abrir men\u00fa de navegaci\u00f3n');
+                return;
+            }
+            const oculto = document.body.classList.contains('mc-menu-oculto');
+            toggle.removeAttribute('data-bs-toggle');
+            toggle.setAttribute('aria-expanded', String(!oculto));
+            toggle.setAttribute('aria-label', oculto ? 'Mostrar men\u00fa de navegaci\u00f3n' : 'Ocultar men\u00fa de navegaci\u00f3n');
+        };
+        toggle.addEventListener('click', () => {
+            if (!desktop.matches) return;
+            const oculto = document.body.classList.toggle('mc-menu-oculto');
+            document.cookie = 'mc-menu=' + (oculto ? 'oculto' : 'visible') + '; path=/; max-age=31536000; SameSite=Lax';
+            describe();
+        });
+        desktop.addEventListener('change', describe);
+        sidebar.addEventListener('hidden.bs.offcanvas', describe);
+        describe();
+    }
     const normalize = path => path.replace(/\/$/, '').toLowerCase();
     const current = normalize(window.location.pathname);
     const links = [...sidebar.querySelectorAll('a.nav-link')];

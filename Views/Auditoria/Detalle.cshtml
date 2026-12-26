@@ -1,17 +1,16 @@
 @model MecaniCar360.Models.ViewModels.AuditoriaConsultaViewModel
 @{ ViewData["Title"] = "Detalle de auditoría"; }
 <div class="mc-components">
-<h1>Detalle de auditoría</h1><partial name="~/Views/Auditoria/_Navegacion.cshtml" />
+<header class="mc-page-header"><h1>Detalle del evento</h1><a asp-action="Index" class="mc-back">Volver a auditoría</a></header><partial name="~/Views/Auditoria/_Navegacion.cshtml" />
 <dl class="mc-facts">
 <dt>Evento</dt><dd>@Model.Id</dd>
 <dt>Fecha/hora registrada</dt><dd>@Model.FechaPresentacion.ToString("dd/MM/yyyy HH:mm:ss") @Model.BaseFecha</dd>
 <dt>Usuario</dt><dd>@(Model.Actor ?? "Sin actor registrado") @Model.UsuarioId</dd>
 <dt>Módulo</dt><dd>@Model.Modulo</dd>
 <dt>Operación</dt><dd>@Model.Etiqueta (@Model.Accion)</dd>
-<dt>Resultado</dt><dd>@(Model.Resultado ?? "No informado (histórico)")</dd>
+<dt>Resultado</dt><dd><span class="mc-status" data-resultado="@Model.Resultado">@(Model.Resultado == "Exito" ? "Éxito" : Model.Resultado ?? "No informado (histórico)")</span></dd>
 <dt>Sesión</dt><dd>@if(Model.SesionAuditoriaId.HasValue){<a asp-action="Sesion" asp-route-id="@Model.SesionAuditoriaId">@Model.SesionAuditoriaId</a>}else{<span>Sin sesión registrada</span>}</dd>
 <dt>Entidad</dt><dd>@Model.Entidad #@Model.EntidadId@if (Model.PersonaNombreActual != null) { <small class="d-block text-muted">Nombre actual de la persona: @Model.PersonaNombreActual (puede diferir del nombre vigente cuando ocurrió el evento; el identificador es el dato trazable).</small> }</dd>
 <dt>Descripción</dt><dd>@(Model.Descripcion ?? "Sin descripción")</dd>
 </dl>
-<a asp-action="Index">Volver a auditoría</a>
 </div>

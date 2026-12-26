@@ -268,7 +268,7 @@ namespace MecaniCar360.Services
             persona.Dni = MecaniCar360.Helpers.DniPersona.Normalizar(persona.Dni);
 
             if (_context.Database.CurrentTransaction != null || _context.ChangeTracker.HasChanges())
-                return ServiceResult.Error("Hay otra operacion pendiente.");
+                return ServiceResult.Error("Hay otra operación pendiente.");
             var entradasPrevias = _context.ChangeTracker.Entries().Select(e => e.Entity).ToHashSet(ReferenceEqualityComparer.Instance);
             persona.Id = 0;
             persona.Usuario = null;
@@ -313,7 +313,7 @@ namespace MecaniCar360.Services
             }
 
             if (_context.Database.CurrentTransaction != null || _context.ChangeTracker.HasChanges())
-                return ServiceResult.Error("Hay otra operacion pendiente.");
+                return ServiceResult.Error("Hay otra operación pendiente.");
             await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             // Mismo orden que invitaciones: Persona -> Usuario/roles -> invitaciones.
             var existente = await _context.Personas.FromSqlInterpolated(

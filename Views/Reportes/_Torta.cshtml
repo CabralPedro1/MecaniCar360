@@ -2,7 +2,8 @@
 @using MecaniCar360.Services
 @using System.Globalization
 @{ var es = CultureInfo.GetCultureInfo("es-AR"); }
-<h3 class="h5 mt-3">@Model.Titulo</h3>
+<section class="card" aria-labelledby="@(Model.Id)-encabezado">
+<h3 id="@(Model.Id)-encabezado">@Model.Titulo</h3>
 @if (Model.Porciones.Count == 0)
 {
     <p class="text-muted">Sin datos para este período.</p>
@@ -45,3 +46,4 @@ else
         </div>
     </div>
 }
+</section>

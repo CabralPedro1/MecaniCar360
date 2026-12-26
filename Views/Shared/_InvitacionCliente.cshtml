@@ -9,13 +9,13 @@
 {
     var cuenta = estado.Data!;
     @if (cuenta.OrigenInvitacion != null) { <p>@cuenta.OrigenInvitacion</p> }
-    <p>@(cuenta.Habilitado ? "Cuenta activa: cliente habilitado." : cuenta.TieneUsuario ? "Cuenta existente: cliente no habilitado." : "Cuenta pendiente de activacion.")</p>
+    <p>@(cuenta.Habilitado ? "Cuenta activa: cliente habilitado." : cuenta.TieneUsuario ? "Cuenta existente: cliente no habilitado." : "Cuenta pendiente de activación.")</p>
     @if (cuenta.PuedeInvitar)
     {
         <form asp-controller="InvitacionCliente" asp-action="Emitir" method="post">
             @Html.AntiForgeryToken()
             <input type="hidden" name="personaId" value="@Model" />
-            <button type="submit" class="btn btn-primary">@(cuenta.InvitacionPendiente ? "Reenviar invitacion" : "Enviar invitacion")</button>
+            <button type="submit" class="btn btn-primary">@(cuenta.InvitacionPendiente ? "Reenviar invitación" : "Enviar invitación")</button>
         </form>
     }
 }

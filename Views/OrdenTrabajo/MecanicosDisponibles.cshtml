@@ -7,13 +7,13 @@
     var ordenId = ViewData["OrdenTrabajoId"] as int?;
 }
 <div class="mc-components">
-<header class="mc-page-header"><h1>Mecanicos disponibles</h1></header>
-<p>Mecanicos activos. Este listado no representa disponibilidad horaria.</p>
+<header class="mc-page-header"><h1>Mecánicos disponibles</h1></header>
+<p>Mecánicos activos. Este listado no representa disponibilidad horaria.</p>
 @if (ordenId.HasValue) { <p>Asignar a la orden #@ordenId</p> }
-else { <p>Seleccione una orden desde el listado para iniciar su asignacion.</p> }
-@if (!Model.Any()) { <p class="mc-empty">No hay mecanicos activos disponibles.</p> }
+else { <p>Seleccione una orden desde el listado para iniciar su asignación.</p> }
+@if (!Model.Any()) { <p class="mc-empty">No hay mecánicos activos disponibles.</p> }
 else {
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Mecanico</th><th scope="col">Acciones</th></tr></thead><tbody>
+<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Mecánico</th><th scope="col">Acciones</th></tr></thead><tbody>
 @foreach (var mecanico in Model) {
 <tr><td>@mecanico.Apellido, @mecanico.Nombre</td><td>
     <div class="mc-actions">    <div class="mc-actions">
@@ -25,7 +25,7 @@ else {
     <button type="submit" class="btn btn-primary">Asignar</button>
     </form>
     }
-    @if (verOrdenes) { <a class="btn btn-outline-primary" asp-action="DeMecanico" asp-route-mecanicoId="@mecanico.Id">Ver ordenes activas</a> }
+    @if (verOrdenes) { <a class="btn btn-outline-primary" asp-action="DeMecanico" asp-route-mecanicoId="@mecanico.Id">Ver órdenes activas</a> }
     </div>
     </div>
     </td></tr>
@@ -35,6 +35,6 @@ else {
 @if (ordenId.HasValue && await Permisos.TienePermisoAsync(usuarioId, "ORDEN_VER_DETALLE")) {
 <a class="btn btn-secondary" asp-action="Detalle" asp-route-id="@ordenId">Volver a la orden</a>
 }
-@if (verOrdenes) { <a asp-action="Index" class="btn btn-secondary">Ordenes</a> }
+@if (verOrdenes) { <a asp-action="Index" class="btn btn-secondary">Órdenes</a> }
 
 </div>

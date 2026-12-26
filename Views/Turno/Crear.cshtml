@@ -14,7 +14,7 @@
 <div class="mb-3"><label class="form-label" asp-for="ClienteId">Cliente / Persona</label>
 <select asp-for="ClienteId" asp-items="ViewBag.Clientes" class="form-select" required><option value="">Seleccione persona</option></select>
 <span asp-validation-for="ClienteId" class="text-danger"></span></div>
-<div class="mb-3"><label class="form-label" asp-for="VehiculoId">Vehiculo previsto (opcional)</label>
+<div class="mb-3"><label class="form-label" asp-for="VehiculoId">Vehículo previsto (opcional)</label>
 <select asp-for="VehiculoId" asp-items="ViewBag.Vehiculos" class="form-select"><option value="">Sin especificar</option></select>
 <span asp-validation-for="VehiculoId" class="text-danger"></span><p id="aviso-vehiculos" role="status" class="text-danger"></p></div>
 <div class="mb-3"><label class="form-label" asp-for="Tipo">Tipo</label><select asp-for="Tipo" asp-items="Html.GetEnumSelectList<TipoTurno>()" class="form-select"></select><span asp-validation-for="Tipo" class="text-danger"></span></div>
@@ -60,7 +60,7 @@
             if (solicitud !== actual) return;
             data.forEach(v => vehiculo.add(new Option(v.patente, v.id)));
             vehiculo.disabled = false;
-            aviso.textContent = data.length ? '' : 'Sin vehiculos registrados. Puede reservar sin especificar uno.';
+            aviso.textContent = data.length ? '' : 'Sin vehículos registrados. Puede reservar sin especificar uno.';
         } catch (error) {
             if (error.name !== 'AbortError' && solicitud === actual)
                 aviso.textContent = 'No se pudieron cargar los vehículos. Vuelva a seleccionar la persona.';
@@ -69,7 +69,7 @@
     vehiculo.form.addEventListener('submit', event => {
         if (cliente.value && vehiculo.disabled) {
             event.preventDefault();
-            aviso.textContent = 'Espere la carga de vehiculos o vuelva a seleccionar el cliente.';
+            aviso.textContent = 'Espere la carga de vehículos o vuelva a seleccionar el cliente.';
         }
     });
 })();

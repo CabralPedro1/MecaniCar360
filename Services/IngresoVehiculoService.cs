@@ -257,7 +257,7 @@ namespace MecaniCar360.Services
                 var faltantes = MecaniCar360.Helpers.DatosRecepcionCliente.Faltantes(turno.Cliente);
                 var dniCliente = turno.Cliente.Dni;
                 if (faltantes.Count > 0 || string.IsNullOrWhiteSpace(dniCliente))
-                    return ServiceResult<OrdenTrabajo>.Error("Complete los datos del cliente antes de recibir el vehiculo: " + string.Join(", ", faltantes));
+                    return ServiceResult<OrdenTrabajo>.Error("Complete los datos del cliente antes de recibir el vehículo: " + string.Join(", ", faltantes));
 
                 var vehiculo = await _context.Vehiculos
                     .FromSqlInterpolated($"SELECT * FROM [Vehiculos] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {model.VehiculoId!.Value}")

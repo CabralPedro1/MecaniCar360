@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = "Dashboard administrativo";
     var es = CultureInfo.GetCultureInfo("es-AR");
-    var maximo = Math.Max(1, Model.Meses.Max(m => m.Cantidad));
     // Cada indicador enlaza a su listado sólo si el usuario tiene esa capacidad (el servidor sigue autorizando el destino).
     string? Destino(string nombre, string controlador, string accion) =>
         Model.Accesos.Any(a => a.Nombre == nombre) ? Url.Action(accion, controlador) : null;
@@ -33,24 +32,9 @@
 <section class="card mb-4"><div class="card-body">
 <h2 class="h4">Órdenes de trabajo por mes</h2>
 <p class="text-muted">Últimos seis meses, según fecha de inicio registrada de la OT.</p>
-<svg viewBox="0 0 720 300" class="w-100" role="img" aria-labelledby="grafico-titulo grafico-descripcion">
-    <title id="grafico-titulo">Órdenes de trabajo por mes</title>
-    <desc id="grafico-descripcion">Cantidad mensual de órdenes. Los valores también aparecen en la tabla siguiente.</desc>
-    <line x1="30" y1="250" x2="700" y2="250" stroke="currentColor" />
-    @for (var n = 0; n < Model.Meses.Count; n++) {
-        var m = Model.Meses[n]; var altura = (int)Math.Round(200.0 * m.Cantidad / maximo);
-        var x = 50 + n * 110; var y = 250 - altura;
-        <g>
-            <rect x="@x" y="@y" width="65" height="@altura" fill="#0d6efd" />
-            <text x="@(x + 32)" y="@(y - 10)" text-anchor="middle">@m.Cantidad</text>
-            <text x="@(x + 32)" y="275" text-anchor="middle">@m.Mes.ToString("MMM yy", es)</text>
-        </g>
-    }
-</svg>
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table table-sm mc-table">
-<caption>Valores del gráfico</caption>
-<thead class="mc-table-heading"><tr>@foreach (var m in Model.Meses) { <th scope="col">@m.Mes.ToString("MMMM yyyy", es)</th> }</tr></thead>
-<tbody><tr>@foreach (var m in Model.Meses) { <td>@m.Cantidad</td> }</tr></tbody>
+<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table mc-table--breve">
+<thead class="mc-table-heading"><tr><th scope="col">Mes</th><th scope="col">Órdenes</th></tr></thead>
+<tbody>@foreach (var m in Model.Meses) { <tr><td>@m.Mes.ToString("MMMM yyyy", es)</td><td>@m.Cantidad</td></tr> }</tbody>
 </table></div>
 </div></section>
 </div>
