@@ -113,15 +113,51 @@ namespace MecaniCar360.Services
                     .Select(d => d.DescripcionActual).FirstOrDefaultAsync();
                 if (string.IsNullOrWhiteSpace(descripcion))
                     return ServiceResult<PresupuestoOperacion>.Error("Debe registrar un diagnóstico con contenido.");
-                _context.Presupuestos.Add(new Presupuesto
-                {
-                    OrdenTrabajoId = orden.Id, MecanicoId = orden.MecanicoId,
-                    Estado = EstadoPresupuesto.Borrador, Total = 0,
-                    FechaUltimaModificacion = DateTime.Now
-                });
+                var presupuesto = BorradorInicial(orden, orden.IngresoVehiculo.Turno);
+                _context.Presupuestos.Add(presupuesto);
                 _auditoria.RegistrarOperacion("PRESUPUESTO_CREADO", "OrdenTrabajo", orden.Id, usuarioSolicitanteId);
-                return ServiceResult<PresupuestoOperacion>.Ok(new PresupuestoOperacion(orden.Id), "Presupuesto creado.");
+                return ServiceResult<PresupuestoOperacion>.Ok(new PresupuestoOperacion(orden.Id),
+                    presupuesto.Items.Count == 0 ? "Presupuesto creado." : "Presupuesto creado con el servicio elegido en el turno.");
             });
+
+        /// El cliente reservó conociendo el precio del servicio: el borrador parte de ese importe, no del vigente en el catálogo.
+        public static Presupuesto BorradorInicial(OrdenTrabajo orden, Turno turno)
+        {
+            var presupuesto = new Presupuesto
+            {
+                OrdenTrabajoId = orden.Id, MecanicoId = orden.MecanicoId,
+                Estado = EstadoPresupuesto.Borrador, FechaUltimaModificacion = DateTime.Now
+            };
+            if (turno is { ServicioNombre: { } nombre, ServicioPrecio: { } precio })
+                presupuesto.Items.Add(new PresupuestoItem { Descripcion = nombre, Cantidad = 1, PrecioUnitario = precio });
+            presupuesto.Total = presupuesto.CalcularTotal();
+            return presupuesto;
+        }
+
+        /// Presupuesto ya aprobado de un servicio cuyo precio aceptó el cliente. Lo adicional sigue el circuito de ampliaciones.
+        /// Devuelve null si no hay servicio o si falta la aceptación.
+        public static Presupuesto? AprobadoPorAceptacion(OrdenTrabajo orden, Turno turno, int recibidoPorUsuarioId, bool aceptadoAlReservar)
+        {
+            if (turno.ServicioAceptadoEl is not { } aceptado) return null;
+            var presupuesto = BorradorInicial(orden, turno);
+            if (presupuesto.Items.Count == 0) return null;
+            presupuesto.Estado = EstadoPresupuesto.Aprobado;
+            presupuesto.Versiones.Add(new PresupuestoVersion
+            {
+                NumeroVersion = 1, Total = presupuesto.Total, Decision = EstadoPresupuestoVersion.Aprobado,
+                FechaEnvio = aceptado, FechaDecision = aceptado, EnviadaPorUsuarioId = recibidoPorUsuarioId,
+                // En el portal decide el propio cliente; en el mostrador lo registra quien recibe el vehículo.
+                DecididaPorUsuarioId = aceptadoAlReservar ? turno.CreadoPorUsuarioId : recibidoPorUsuarioId,
+                Items = presupuesto.Items.Select(i => new PresupuestoVersionItem
+                { Descripcion = i.Descripcion, Cantidad = i.Cantidad, PrecioUnitario = i.PrecioUnitario }).ToList()
+            });
+            return presupuesto;
+        }
+
+        /// Ítem del servicio que el cliente aceptó: no puede quitarse ni abaratarse, sólo agregarse trabajo.
+        public static bool EsServicioAceptado(Turno? turno, PresupuestoItem item) =>
+            turno is { ServicioAceptadoEl: not null } && !item.RepuestoId.HasValue &&
+            item.Descripcion == turno.ServicioNombre && item.PrecioUnitario == turno.ServicioPrecio;
 
         public async Task<ServiceResult<PresupuestoOperacion>> AgregarItemAsync(int presupuestoId, int usuarioSolicitanteId,
             string descripcion, int cantidad, decimal precioUnitario, int? repuestoId = null)
@@ -167,8 +203,12 @@ namespace MecaniCar360.Services
                 if (presupuesto == null || !Enum.IsDefined(presupuesto.Estado)) return ErrorEstado();
                 var totalAntes = presupuesto.Total;
                 var itemsAntes = presupuesto.Items.Count;
+                var turno = orden.IngresoVehiculo.Turno;
+                var incluiaServicio = presupuesto.Items.Any(i => EsServicioAceptado(turno, i));
                 var resultado = await editar(presupuesto);
                 if (!resultado.Exitoso) return ServiceResult<PresupuestoOperacion>.Error(resultado.Mensaje);
+                if (incluiaServicio && !presupuesto.Items.Any(i => EsServicioAceptado(turno, i)))
+                    return ServiceResult<PresupuestoOperacion>.Error("El cliente ya aceptó este servicio y su precio: no puede quitarse. Agregue los trabajos adicionales como ítems nuevos.");
                 presupuesto.Total = presupuesto.CalcularTotal();
                 presupuesto.Estado = EstadoPresupuesto.Borrador;
                 presupuesto.FechaUltimaModificacion = DateTime.Now;

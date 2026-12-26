@@ -1,0 +1,34 @@
+@model MecaniCar360.Models.ViewModels.SelectorServicioViewModel
+@using MecaniCar360.Models.Enums
+@* Sin JavaScript el desplegable queda visible; el servidor lo ignora si el turno es de diagnóstico. *@
+<div id="bloque-servicio" class="mb-3" data-tipo="@((int)TipoTurno.Servicio)">
+    @if (Model.Servicios.Count == 0)
+    {
+        <p class="alert alert-info">Todavía no hay servicios publicados. Seleccione Diagnóstico para continuar.</p>
+    }
+    else
+    {
+        <label for="ServicioId" class="form-label">Servicio</label>
+        <select id="ServicioId" name="ServicioId" class="form-select">
+            <option value="">Seleccione un servicio</option>
+            @foreach (var s in Model.Servicios)
+            {
+                <option value="@s.Id" data-descripcion="@s.Descripcion" selected="@(s.Id == Model.Seleccionado)">@s.Nombre — $ @s.Precio.ToString("N2")</option>
+            }
+        </select>
+        <span class="text-danger field-validation-valid" data-valmsg-for="ServicioId" data-valmsg-replace="true"></span>
+        <p id="descripcion-servicio" class="text-muted mb-0" role="status"></p>
+        @if (Model.AceptaAlConfirmar)
+        {
+            @foreach (var s in Model.Servicios)
+            {
+                <input type="hidden" name="VersionesVistas[@s.Id]" value="@s.VersionVisible()" />
+            }
+            <small class="text-muted">Al confirmar el turno acepta el servicio al precio indicado. Cualquier trabajo adicional se presupuesta aparte y requiere su aprobación.</small>
+        }
+        else
+        {
+            <small class="text-muted">El cliente debe aceptar este precio al ingresar el vehículo.</small>
+        }
+    }
+</div>

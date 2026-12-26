@@ -39,7 +39,9 @@ try
             ["Invitaciones:UrlBase"] = target.Url.ToString(), ["BootstrapAdmin:UrlBase"] = target.Url.ToString(),
             ["ConfiguracionTaller:HoraApertura"] = "08:00", ["ConfiguracionTaller:HoraCierre"] = "18:00",
             ["ConfiguracionTaller:DuracionFranjaTurnoMinutos"] = "45", ["ConfiguracionTaller:TurnosPorFranja"] = "2",
-            ["ConfiguracionTaller:MargenDespuesAperturaMinutos"] = "30", ["ConfiguracionTaller:MargenAntesCierreMinutos"] = "60"
+            ["ConfiguracionTaller:MargenDespuesAperturaMinutos"] = "30", ["ConfiguracionTaller:MargenAntesCierreMinutos"] = "60",
+            // El circuito reserva una franja futura y la recibe en la misma corrida.
+            ["ConfiguracionTaller:MinutosAnticipoIngreso"] = "1000000"
         });
         builder.WebHost.UseUrls(target.Url.ToString()).UseWebRoot(Path.Combine(root,"wwwroot"));
         builder.Logging.ClearProviders(); builder.Logging.AddProvider(new MetadataLoggerProvider());

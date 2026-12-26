@@ -217,7 +217,8 @@ namespace MecaniCar360.Services
             string motivo,
             int usuarioId,
             string? observaciones = null,
-            bool atencionInmediata = false)
+            bool atencionInmediata = false,
+            int? servicioId = null)
         {
             if (!await _permisoService.TienePermisoAsync(
                 usuarioId,
@@ -238,6 +239,9 @@ namespace MecaniCar360.Services
                     "No posee permisos para registrar una atención inmediata.");
             }
 
+            if (FaltaServicio(tipo, servicioId))
+                return ServiceResult.Error("Seleccione el servicio del turno.");
+
             return await CrearInternoAsync(
                 clienteId,
                 vehiculoId,
@@ -246,8 +250,27 @@ namespace MecaniCar360.Services
                 motivo,
                 usuarioId,
                 observaciones,
-                atencionInmediata);
+                atencionInmediata,
+                servicioId,
+                versionVista: null); // el cliente acepta el precio en la recepción
         }
+
+        /// Último día que admite reservas.
+        public Task<DateTime> FechaMaximaReservaAsync() => _agendaService.FechaMaximaReservaAsync();
+
+        /// Servicios que se ofrecen al reservar. Sin permiso propio: lo piden los formularios de alta, ya autorizados.
+        public Task<List<Servicio>> ObtenerServiciosOfrecidosAsync() =>
+            _context.Servicios.AsNoTracking().Where(s => s.Activo).OrderBy(s => s.Nombre).ToListAsync();
+
+        /// Un turno de servicio siempre indica cuál, en el portal y en el mostrador. Lo que no está en el catálogo es diagnóstico.
+        public static bool FaltaServicio(TipoTurno tipo, int? servicioId) =>
+            tipo == TipoTurno.Servicio && !servicioId.HasValue;
+
+        /// El cliente acepta lo que vio: si el nombre, la descripción o el precio cambiaron, debe confirmar de nuevo.
+        /// Sin versión (alta en el mostrador) no hay aceptación que comparar: el cliente acepta en la recepción.
+        public static string? CambioDesdeQueSeMostro(Servicio vigente, string? versionVista) =>
+            versionVista == null || versionVista == vigente.VersionVisible() ? null
+                : $"El servicio elegido cambió: ahora es «{vigente.Nombre}» a $ {vigente.Precio:N2}. Revíselo y vuelva a confirmar.";
 
         public async Task<ServiceResult> CrearPropioAsync(
             int usuarioId,
@@ -255,7 +278,9 @@ namespace MecaniCar360.Services
             TipoTurno tipo,
             DateTime? fechaInicio,
             string motivo,
-            string? observaciones = null)
+            string? observaciones = null,
+            int? servicioId = null,
+            string? versionVista = null)
         {
             if (!await _permisoService.TienePermisoAsync(
                 usuarioId,
@@ -264,6 +289,13 @@ namespace MecaniCar360.Services
                 return ServiceResult.Error(
                     "No posee permisos para crear sus turnos.");
             }
+
+            if (FaltaServicio(tipo, servicioId))
+                return ServiceResult.Error("Seleccione el servicio que necesita.");
+
+            // Reservar equivale a aceptar el precio: no se admite sin saber qué servicio vio el cliente.
+            if (tipo == TipoTurno.Servicio && string.IsNullOrEmpty(versionVista))
+                return ServiceResult.Error("Revise el servicio y su precio, y vuelva a confirmar.");
 
             var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
 
@@ -289,7 +321,9 @@ namespace MecaniCar360.Services
                 motivo,
                 usuarioId,
                 observaciones,
-                atencionInmediata: false); // el cliente sólo reserva turnos programados
+                atencionInmediata: false, // el cliente sólo reserva turnos programados
+                servicioId,
+                versionVista);
         }
 
         private async Task<ServiceResult> CrearInternoAsync(
@@ -300,7 +334,9 @@ namespace MecaniCar360.Services
             string motivo,
             int usuarioId,
             string? observaciones,
-            bool atencionInmediata)
+            bool atencionInmediata,
+            int? servicioId,
+            string? versionVista)
         {
             // ---------------------------------
             // VALIDACIONES BÁSICAS
@@ -389,6 +425,18 @@ namespace MecaniCar360.Services
                 : await _agendaService.ValidarDisponibilidadAsync(fechaEfectiva);
             if (!disponibilidad.Exitoso) return disponibilidad;
 
+            // El precio sale siempre del catálogo vigente, nunca del formulario.
+            Servicio? servicio = null;
+            if (tipo == TipoTurno.Servicio && servicioId.HasValue)
+            {
+                servicio = await _context.Servicios.AsNoTracking()
+                    .FirstOrDefaultAsync(s => s.Id == servicioId.Value && s.Activo);
+                if (servicio == null)
+                    return ServiceResult.Error("El servicio elegido ya no está disponible. Seleccione otro.");
+                if (CambioDesdeQueSeMostro(servicio, versionVista) is { } cambio)
+                    return ServiceResult.Error(cambio);
+            }
+
 
             // ---------------------------------
             // CREAR TURNO
@@ -400,6 +448,10 @@ namespace MecaniCar360.Services
                 VehiculoId = vehiculoId,
                 Tipo = tipo,
                 Motivo = motivo.Trim(),
+                ServicioId = servicio?.Id,
+                ServicioNombre = servicio?.Nombre,
+                ServicioPrecio = servicio?.Precio,
+                ServicioAceptadoEl = servicio != null && versionVista != null ? DateTime.Now : null,
                 FechaInicio = fechaEfectiva,
                 Estado = EstadoTurno.Confirmado,
                 FechaCreacion = DateTime.Now,

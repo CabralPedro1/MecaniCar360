@@ -53,7 +53,11 @@
     @foreach (var item in Model.Items)
     {
         <tr><td>@item.Descripcion</td><td class="text-end">@item.Cantidad</td><td class="text-end">@item.PrecioUnitario.ToString("N2")</td><td class="text-end">@item.Subtotal.ToString("N2")</td>
-        <td>@if (editar)
+        <td>@if (MecaniCar360.Services.PresupuestoService.EsServicioAceptado(Model.OrdenTrabajo.IngresoVehiculo.Turno, item))
+        {
+            <small class="text-muted">Aceptado por el cliente</small>
+        }
+        else if (editar)
         {
             <form asp-action="EliminarItem" method="post" onsubmit="return confirm('¿Eliminar este ítem del presupuesto?');">
                 @Html.AntiForgeryToken()

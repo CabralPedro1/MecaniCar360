@@ -16,6 +16,15 @@ public class ControlHistorialMigracionesTests
     [Fact] public void HistorialConsolidado_EsConsolidada() { var r = Ev(true, true, true, Conocidas); Assert.Equal(EstadoHistorialMigraciones.Consolidada, r.Estado); Assert.True(r.PuedeMigrar); }
 
     [Fact]
+    public void BaseConsolidadaSinLaIncremental_PuedeMigrar()
+    {
+        var r = ControlHistorialMigraciones.Evaluar(true, true, true, Conocidas,
+            new[] { Conocidas[0], "20261226003000_CatalogoServicios" });
+        Assert.Equal(EstadoHistorialMigraciones.Consolidada, r.Estado);
+        Assert.True(r.PuedeMigrar);
+    }
+
+    [Fact]
     public void HistorialAnterior_SeRechazaConDiagnosticoComprensible()
     {
         var r = Ev(true, true, true, Anterior, "20260911025223_DiagnosticoUnicoPorOrden", "20261216054617_CambioEmailClienteAutoservicio");

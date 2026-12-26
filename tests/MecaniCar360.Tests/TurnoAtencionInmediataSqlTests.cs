@@ -119,6 +119,7 @@ public sealed class TurnoAtencionInmediataSqlTests
             var vehiculos = Enumerable.Range(0, 2).Select(i => new Vehiculo { Marca = marca, Modelo = modelo,
                 Patente = "AI" + s[..3].ToUpper() + i, Anio = 2024, Kilometraje = 100 }).ToArray();
             foreach (var v in vehiculos) db.DominiosVehiculares.Add(new DominioVehicular { PersonaId = persona, Vehiculo = v, FechaDesde = DateTime.Now.AddDays(-1) });
+            (await db.ConfiguracionRecepcion.SingleAsync()).DiasMaximosReserva = 365; // Las fechas de prueba superan el plazo predeterminado.
             await db.SaveChangesAsync();
             return new Cliente(usuario, persona, vehiculos.Select(v => v.Id).ToArray());
         }
@@ -296,7 +297,7 @@ public sealed class TurnoAtencionInmediataSqlTests
         await using var e = await Entorno.CrearAsync(TodoElDia);
         var s = Sufijo();
         var cliente = await e.ClienteHabilitado(s);
-        var fecha = Futuro(400 + Random.Shared.Next(0, 300));
+        var fecha = Futuro(30 + Random.Shared.Next(0, 300));
         var r = await e.Usar(cliente.UsuarioId, sp => sp.GetRequiredService<TurnoService>()
             .CrearPropioAsync(cliente.UsuarioId, cliente.Vehiculos[0], TipoTurno.Diagnostico, fecha, "Reserva del cliente"));
         Assert.True(r.Exitoso, r.Mensaje);
@@ -313,6 +314,37 @@ public sealed class TurnoAtencionInmediataSqlTests
             .CrearPropioAsync(cliente.UsuarioId, otro.Vehiculos[0], TipoTurno.Diagnostico, fecha.AddDays(1), "Vehículo ajeno"));
         Assert.False(ajeno.Exitoso);
         Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Turnos WHERE ClienteId={otro.PersonaId}"));
+        Assert.Empty(await e.Errores());
+    }
+
+    [SegSqlFact]
+    public async Task Cliente_ConfirmaUnServicioRenombradoAlMismoPrecio_NoReservaHastaVolverAConfirmar()
+    {
+        await using var e = await Entorno.CrearAsync(TodoElDia);
+        var s = Sufijo();
+        var cliente = await e.ClienteHabilitado(s);
+        var fecha = await e.DiaLibre(30);
+        var servicio = new Servicio { Nombre = "Cambio de aceite " + s, Precio = 45000m };
+        await using (var db = e.Ctx()) { db.Servicios.Add(servicio); await db.SaveChangesAsync(); }
+        var vista = servicio.VersionVisible();
+        await using (var db = e.Ctx())
+        {
+            (await db.Servicios.SingleAsync(x => x.Id == servicio.Id)).Nombre = "Alineación " + s;
+            await db.SaveChangesAsync();
+        }
+        Task<ServiceResult> Confirmar(string version) => e.Usar(cliente.UsuarioId, sp => sp.GetRequiredService<TurnoService>()
+            .CrearPropioAsync(cliente.UsuarioId, cliente.Vehiculos[0], TipoTurno.Servicio, fecha.AddHours(10), "Reserva", null, servicio.Id, version));
+
+        var primera = await Confirmar(vista);
+        Assert.False(primera.Exitoso);
+        Assert.Contains("Alineación " + s, primera.Mensaje);
+        Assert.Equal((0, 0, 0), await e.Huella(cliente.PersonaId, cliente.UsuarioId));
+
+        await using (var db = e.Ctx()) vista = (await db.Servicios.AsNoTracking().SingleAsync(x => x.Id == servicio.Id)).VersionVisible();
+        var segunda = await Confirmar(vista);
+        Assert.True(segunda.Exitoso, segunda.Mensaje);
+        await using (var db = e.Ctx())
+            Assert.Equal("Alineación " + s, (await db.Turnos.AsNoTracking().SingleAsync(t => t.ClienteId == cliente.PersonaId)).ServicioNombre);
         Assert.Empty(await e.Errores());
     }
 
@@ -343,7 +375,7 @@ public sealed class TurnoAtencionInmediataSqlTests
         var admin = await e.Admin(s);
         var caja = await e.Usuario("CAJA", "cajag" + s);
         var cliente = await e.ClienteHabilitado(s);
-        var dia = await e.DiaLibre(700);
+        var dia = await e.DiaLibre(60);
 
         var fuera = await e.Crear(caja.UsuarioId, cliente.PersonaId, cliente.Vehiculos[0], dia.AddHours(10).AddMinutes(10), "Fuera de grilla", false);
         Assert.False(fuera.Exitoso);

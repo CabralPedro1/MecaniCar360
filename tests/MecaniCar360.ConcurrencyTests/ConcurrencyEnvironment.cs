@@ -156,7 +156,9 @@ public sealed class ActorContext : IAsyncDisposable
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?> {
             ["Invitaciones:UrlBase"]="https://fixture.example.invalid",
             ["ConfiguracionTaller:TurnosPorFranja"]="2", ["ConfiguracionTaller:DuracionFranjaTurnoMinutos"]="45",
-            ["ConfiguracionTaller:HoraApertura"]="08:00", ["ConfiguracionTaller:HoraCierre"]="18:00"
+            ["ConfiguracionTaller:HoraApertura"]="08:00", ["ConfiguracionTaller:HoraCierre"]="18:00",
+            // Los turnos de prueba son futuros: se admite recibirlos sin alterar el reloj.
+            ["ConfiguracionTaller:MinutosAnticipoIngreso"]="1000000"
         }).Build();
         provider = new ServiceCollection().AddLogging(b => b.AddProvider(avisos)).AddSingleton(db).AddSingleton<IHttpContextAccessor>(accessor)
             .AddSingleton<EmailService>(correo).AddSingleton(proteccion)

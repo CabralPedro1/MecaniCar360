@@ -371,6 +371,7 @@ namespace MecaniCar360.Services
                 await _notificaciones.AgregarAsync(mecanicoId, "Nueva orden asignada", $"Orden #{orden.Id} asignada.", TipoRecursoNotificacion.OrdenTrabajo, orden.Id);
                 orden.MecanicoId =
                     mecanicoId;
+                await AvanzarServicioAceptadoAsync(orden, usuarioSolicitanteId);
 
                 _auditoria.RegistrarOperacion("MECANICO_ASIGNADO", "OrdenTrabajo", orden.Id, usuarioSolicitanteId, $"Mecánico #{orden.MecanicoId}.");
                 await _context.SaveChangesAsync();
@@ -455,6 +456,7 @@ namespace MecaniCar360.Services
 
             orden.MecanicoId =
                 mecanicoId;
+            await AvanzarServicioAceptadoAsync(orden, usuarioSolicitanteId);
 
             _auditoria.RegistrarOperacion("ORDEN_TOMADA", "OrdenTrabajo", orden.Id, usuarioSolicitanteId, $"Mecánico #{orden.MecanicoId}.");
             await _context.SaveChangesAsync();
@@ -967,6 +969,16 @@ namespace MecaniCar360.Services
             return await Helpers.ElegibilidadTecnica.EsElegibleAsync(_context, personaId);
         }
 
+
+        // Una orden pendiente sólo tiene presupuesto aprobado si el cliente ya aceptó el servicio: al tener mecánico
+        // queda lista para iniciar la reparación, sin diagnóstico previo.
+        private async Task AvanzarServicioAceptadoAsync(OrdenTrabajo orden, int usuarioId)
+        {
+            if (orden.EstadoActual != EstadoOrden.Pendiente || !await TienePresupuestoVigenteAprobadoAsync(orden.Id)) return;
+            _ordenStateService.CambiarEstado(orden, EstadoOrden.Aprobado);
+            _auditoria.RegistrarOperacion("CAMBIO_ESTADO_ORDEN", "OrdenTrabajo", orden.Id, usuarioId,
+                $"Estado: {EstadoOrden.Pendiente} -> {orden.EstadoActual}; servicio ya aceptado por el cliente.");
+        }
 
         // Al iniciarse la reparación, una versión pendiente enviada antes que reduce el alcance ya aprobado no podrá
         // aprobarse: se registra como rechazada para no bloquear la finalización ni la facturación. El presupuesto

@@ -27,6 +27,10 @@ public sealed class NuevoTurnoPropioViewModel
     public int? VehiculoId { get; set; }
     [EnumDataType(typeof(TipoTurno))]
     public TipoTurno Tipo { get; set; }
+    [Range(1, int.MaxValue), Display(Name = "Servicio")]
+    public int? ServicioId { get; set; }
+    /// Versión de cada servicio que mostró el formulario: permite detectar un cambio antes de aceptar.
+    public Dictionary<int, string> VersionesVistas { get; set; } = new();
     [Required, Display(Name = "Fecha y hora")]
     public DateTime? FechaInicio { get; set; }
     [Required, StringLength(500)]

@@ -19,8 +19,11 @@ public sealed class RegistrarIngresoViewModel : IValidatableObject
     public bool ClienteEspera { get; set; }
     public bool VerificadoConCliente { get; set; }
     public bool ConfirmarKilometrajeMenor { get; set; }
+    public bool AceptaPrecioServicio { get; set; }
 
     [BindNever, ValidateNever] public Turno? Turno { get; set; }
+    /// Motivo por el que el turno no admite el ingreso en este momento.
+    [BindNever, ValidateNever] public string? AvisoHorario { get; set; }
     [BindNever, ValidateNever] public List<Vehiculo> Vehiculos { get; set; } = new();
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
