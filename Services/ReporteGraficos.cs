@@ -8,7 +8,7 @@ public static class ReporteGraficos
 {
     // Colores diferenciables entre sí; el valor y la etiqueta siempre se muestran también como texto.
     public static readonly string[] Paleta =
-        { "#0d6efd", "#198754", "#fd7e14", "#6f42c1", "#dc3545", "#20c997", "#ffc107", "#6c757d", "#0dcaf0", "#d63384" };
+        { "#006e65", "#e09f3e", "#3a6ea5", "#b5493b", "#7a5ea8", "#5cc2a8", "#8a6d3b", "#8b9aa8", "#d47fa6", "#2b3f55" };
 
     /// Porciones con valor mayor que cero. Sin datos devuelve una lista vacía.
     public static List<ReportePorcion> Porciones(IEnumerable<(string Etiqueta, int Valor)> datos)

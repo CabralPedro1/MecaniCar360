@@ -11,13 +11,13 @@
     await Personas.PuedeConsultarRolesInternosAsync(Model.PersonaId, actorRolesId))
 {
     <a asp-controller="Persona" asp-action="AdministrarRoles" asp-route-id="@Model.PersonaId"
-       class="btn btn-primary mb-3">Administrar roles</a>
+       class="btn btn-primary">Administrar roles</a>
 }
-<a asp-controller="Usuario" asp-action="Permisos" asp-route-personaId="@Model.PersonaId" class="btn btn-outline-secondary mb-3">Ver roles y permisos</a>
+<a asp-controller="Usuario" asp-action="Permisos" asp-route-personaId="@Model.PersonaId" class="btn btn-outline-secondary">Ver roles y permisos</a>
 @if (int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actorPermInd) &&
     await PermisosInd.EsAdministradorAsync(actorPermInd) && await PermisosInd.TienePermisoAsync(actorPermInd, "USUARIO_PERMISOS_ADMINISTRAR"))
 {
-    <a asp-controller="PermisosIndividuales" asp-action="Index" asp-route-id="@Model.PersonaId" class="btn btn-outline-primary mb-3">Permisos individuales</a>
+    <a asp-controller="PermisosIndividuales" asp-action="Index" asp-route-id="@Model.PersonaId" class="btn btn-outline-primary">Permisos individuales</a>
 }
 <p>@(Model.EsPersonal && Model.EsCliente ? "Personal y cliente: combinación de roles existente." : Model.EsCliente ? "Cliente" : "Personal")</p>
 <dl class="mc-facts">

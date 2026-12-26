@@ -57,5 +57,3 @@ public sealed record ReporteAnterior(DateTime Desde, DateTime Hasta, int Ingresa
 /// Una porción de un gráfico de torta, ya con color y porcentaje calculados.
 public sealed record ReportePorcion(string Etiqueta, int Valor, string Color, double Porcentaje);
 public sealed record ReporteTorta(string Id, string Titulo, List<ReportePorcion> Porciones);
-public sealed record ReporteBarra(string Etiqueta, decimal Valor, string Texto);
-public sealed record ReporteSerie(string Id, string Titulo, string Color, List<ReporteBarra> Barras);

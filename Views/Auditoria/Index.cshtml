@@ -1,51 +1,71 @@
-﻿@using MecaniCar360.Models.ViewModels
+@using MecaniCar360.Models.ViewModels
+@using MecaniCar360.Services
 @model AuditoriaPaginaViewModel
-@{ ViewData["Title"] = "Auditoría por operación"; }
-<div class="mc-components">
-<header class="mc-page-header"><h1>Auditoría por operación</h1></header>
-<partial name="~/Views/Auditoria/_Navegacion.cshtml" />
-<form method="get" asp-action="Index" class="row g-3 mb-3">
-<div asp-validation-summary="All" class="text-danger" role="alert"></div>
-<div class="col-sm-6 col-lg-3"><label for="Modulo" class="form-label">Módulo</label><select id="Modulo" name="Modulo" class="form-select"><option value="">Todos</option>@foreach(var m in CatalogoAuditoria.Modulos){<option value="@m" selected="@(Model.Filtro.Modulo == m)">@m</option>}</select></div>
-<div class="col-sm-6 col-lg-3"><label for="Accion" class="form-label">Tipo de operación</label><select id="Accion" name="Accion" class="form-select"><option value="">Todas</option>@foreach(var o in CatalogoAuditoria.Operaciones){<option value="@o.Codigo" selected="@(Model.Filtro.Accion == o.Codigo)">@o.Etiqueta — @o.Codigo</option>}</select></div>
-<div class="col-sm-6 col-lg-3"><label for="UsuarioId" class="form-label">ID de usuario</label><input id="UsuarioId" name="UsuarioId" type="number" min="1" value="@Model.Filtro.UsuarioId" class="form-control" /></div>
-<div class="col-sm-6 col-lg-3"><label for="Resultado" class="form-label">Resultado</label><select id="Resultado" name="Resultado" class="form-select"><option value="">Todos, incluidos históricos</option>@foreach(var e in new[]{"Exito","Rechazado","Fallo"}){<option value="@e" selected="@(Model.Filtro.Resultado == e)">@e</option>}</select></div>
-<div class="col-sm-6 col-lg-3"><label for="Desde" class="form-label">Desde (fecha del evento)</label><input id="Desde" name="Desde" type="date" value="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" class="form-control" /></div>
-<div class="col-sm-6 col-lg-3"><label for="Hasta" class="form-label">Hasta (fecha del evento, inclusive)</label><input id="Hasta" name="Hasta" type="date" value="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="form-control" /></div>
-<div class="col-sm-6 col-lg-3"><label for="Entidad" class="form-label">Entidad (nombre exacto)</label><input id="Entidad" name="Entidad" maxlength="100" value="@Model.Filtro.Entidad" class="form-control" /></div>
-<div class="col-sm-6 col-lg-3"><label for="EntidadId" class="form-label">Identificador de entidad</label><input id="EntidadId" name="EntidadId" type="number" min="1" value="@Model.Filtro.EntidadId" class="form-control" /></div>
-<div class="col-12 mc-actions"><button type="submit" class="btn btn-primary">Filtrar</button><a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtros</a></div>
-</form>
-@{ var resumen = ViewData["Resumen"] as MecaniCar360.Services.AuditoriaResumen; }
-@if (ViewData.ModelState.IsValid && Model.Total > 0)
-{
-<div class="mc-actions mb-3">
-<a class="btn btn-outline-primary" asp-action="Pdf" asp-all-route-data="Model.Filtro.Rutas(1)">Descargar PDF</a>
-<a class="btn btn-outline-success" asp-action="Excel" asp-all-route-data="Model.Filtro.Rutas(1)">Descargar Excel</a>
-<small class="text-muted align-self-center">Respetan los filtros activos; hasta @MecaniCar360.Services.AuditoriaExportacion.LimiteFilas eventos.</small>
-</div>
+@{
+    ViewData["Title"] = "Auditoría por operación";
+    var resumen = ViewData["Resumen"] as AuditoriaResumen;
+    var otrosFiltros = Model.Filtro.UsuarioId.HasValue || Model.Filtro.EntidadId.HasValue
+        || !string.IsNullOrEmpty(Model.Filtro.Resultado) || !string.IsNullOrEmpty(Model.Filtro.Entidad);
+    List<ReportePorcion> Porciones(List<AuditoriaDato> datos) => ReporteGraficos.Porciones(
+        ReporteGraficos.ConOtros(datos.OrderByDescending(d => d.Cantidad).Select(d => (d.Etiqueta == "Exito" ? "Éxito" : d.Etiqueta, d.Cantidad)), 5));
 }
+<div class="mc-components">
+<header class="mc-page-header">
+    <div><h1>Auditoría</h1><p>Quién hizo qué y cuándo.</p></div>
+    @if (ViewData.ModelState.IsValid && Model.Total > 0)
+    {
+        <div class="mc-actions" title="Respetan los filtros activos; hasta @AuditoriaExportacion.LimiteFilas eventos">
+            <a class="btn btn-secondary" asp-action="Pdf" asp-all-route-data="Model.Filtro.Rutas(1)">Descargar PDF</a>
+            <a class="btn btn-secondary" asp-action="Excel" asp-all-route-data="Model.Filtro.Rutas(1)">Descargar Excel</a>
+        </div>
+    }
+</header>
+<partial name="~/Views/Auditoria/_Navegacion.cshtml" />
+<form method="get" asp-action="Index" class="card mc-filtros">
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<div class="mc-filtros-campos">
+    <div><label for="Modulo" class="form-label">Módulo</label><select id="Modulo" name="Modulo" class="form-select"><option value="">Todos</option>@foreach(var m in CatalogoAuditoria.Modulos){<option value="@m" selected="@(Model.Filtro.Modulo == m)">@m</option>}</select></div>
+    <div><label for="Accion" class="form-label">Operación</label><select id="Accion" name="Accion" class="form-select"><option value="">Todas</option>@foreach(var o in CatalogoAuditoria.Operaciones){<option value="@o.Codigo" selected="@(Model.Filtro.Accion == o.Codigo)">@o.Etiqueta</option>}</select></div>
+    <div><label for="Desde" class="form-label">Desde</label><input id="Desde" name="Desde" type="date" value="@Model.Filtro.Desde?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+    <div><label for="Hasta" class="form-label">Hasta</label><input id="Hasta" name="Hasta" type="date" value="@Model.Filtro.Hasta?.ToString("yyyy-MM-dd")" class="form-control" /></div>
+</div>
+<details open="@otrosFiltros"><summary>Más filtros</summary>
+<div class="mc-filtros-campos">
+    <div><label for="Resultado" class="form-label">Resultado</label><select id="Resultado" name="Resultado" class="form-select"><option value="">Todos</option>@foreach(var e in new[]{"Exito","Rechazado","Fallo"}){<option value="@e" selected="@(Model.Filtro.Resultado == e)">@e</option>}</select></div>
+    <div><label for="UsuarioId" class="form-label">ID de usuario</label><input id="UsuarioId" name="UsuarioId" type="number" min="1" value="@Model.Filtro.UsuarioId" class="form-control" /></div>
+    <div><label for="Entidad" class="form-label">Entidad</label><input id="Entidad" name="Entidad" maxlength="100" value="@Model.Filtro.Entidad" class="form-control" /></div>
+    <div><label for="EntidadId" class="form-label">ID de entidad</label><input id="EntidadId" name="EntidadId" type="number" min="1" value="@Model.Filtro.EntidadId" class="form-control" /></div>
+</div></details>
+<div class="mc-actions"><button type="submit" class="btn btn-primary">Filtrar</button><a asp-action="Index" class="btn btn-outline-secondary">Limpiar filtros</a></div>
+</form>
 @if (resumen != null && resumen.Total > 0)
 {
-<section aria-labelledby="indicadores"><h2 id="indicadores" class="h4">Indicadores del filtro activo</h2>
-<dl class="mc-facts"><dt>Eventos</dt><dd>@resumen.Total</dd><dt>Inicios de sesión</dt><dd>@resumen.LoginExitosos</dd><dt>Inicios de sesión rechazados</dt><dd>@resumen.LoginFallidos</dd><dt>Accesos denegados (autorización)</dt><dd>@resumen.AccesosDenegados</dd></dl>
-<div class="row"><div class="col-lg-6">
-<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorModulo" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Eventos por módulo" } }' />
-<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorResultado" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Eventos por resultado" } }' />
-</div><div class="col-lg-6">
-<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorOperacion" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Operaciones más frecuentes" } }' />
-@if (resumen.PorUsuario.Count > 0) {
-<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorUsuario" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Actividad por usuario" } }' />
-}
-</div></div>
-<partial name="_GraficoBarras" model="(IReadOnlyList<MecaniCar360.Services.AuditoriaDato>)resumen.PorDia" view-data='new ViewDataDictionary(ViewData) { { "Titulo", "Eventos por día (hasta 31 días con actividad)" } }' />
+<section aria-label="Indicadores del filtro activo">
+<dl class="mc-cifras">
+    <div><dt>Eventos</dt><dd>@resumen.Total</dd></div>
+    <div><dt>Inicios de sesión</dt><dd>@resumen.LoginExitosos</dd></div>
+    <div class="@(resumen.LoginFallidos > 0 ? "mc-cifra-alerta" : null)"><dt>Inicios de sesión rechazados</dt><dd>@resumen.LoginFallidos</dd></div>
+    <div class="@(resumen.AccesosDenegados > 0 ? "mc-cifra-alerta" : null)"><dt>Accesos denegados</dt><dd>@resumen.AccesosDenegados</dd></div>
+</dl>
+<div class="mc-tortas">
+    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-modulo", "Eventos por módulo", Porciones(resumen.PorModulo))' />
+    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-operacion", "Operaciones más frecuentes", Porciones(resumen.PorOperacion))' />
+    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-resultado", "Eventos por resultado", Porciones(resumen.PorResultado))' />
+    @if (resumen.PorUsuario.Count > 0)
+    {
+    <partial name="~/Views/Reportes/_Torta.cshtml" model='new ReporteTorta("torta-usuario", "Actividad por usuario", Porciones(resumen.PorUsuario))' />
+    }
+</div>
 </section>
 }
-<p>Los filtros y el orden usan FechaUtc para eventos nuevos y Fecha local para registros históricos. Cada fila indica qué base temporal se utilizó. @Model.Total eventos.</p>
-@if(ViewData.ModelState.IsValid){<partial name="~/Views/Auditoria/_Eventos.cshtml" model="Model.Registros" />}
-<nav aria-label="Páginas de auditoría">
-@if(Model.Filtro.Pagina > 1){<a asp-action="Index" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina - 1)">Anterior</a>}
+<section class="mc-seccion"><h2>Eventos</h2>
+<p class="text-muted">@Model.Total @(Model.Total == 1 ? "evento" : "eventos"). Cada fila indica si la hora es UTC o local (registros históricos).</p>
+@if (ViewData.ModelState.IsValid) { <partial name="~/Views/Auditoria/_Eventos.cshtml" model="Model.Registros" /> }
+<nav class="mc-paginas" aria-label="Páginas de auditoría">
+@if (Model.Filtro.Pagina > 1) { <a class="btn btn-secondary btn-sm" asp-action="Index" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina - 1)">Anterior</a> }
 <span>Página @Model.Filtro.Pagina de @Model.Paginas</span>
-@if(Model.Filtro.Pagina < Model.Paginas){<a asp-action="Index" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina + 1)">Siguiente</a>}
-</nav><a asp-controller="Account" asp-action="Inicio">Volver al inicio</a>
+@if (Model.Filtro.Pagina < Model.Paginas) { <a class="btn btn-secondary btn-sm" asp-action="Index" asp-all-route-data="Model.Filtro.Rutas(Model.Filtro.Pagina + 1)">Siguiente</a> }
+</nav>
+</section>
 </div>
+@section Scripts { <script src="~/js/reportes-graficos.js" asp-append-version="true"></script> }

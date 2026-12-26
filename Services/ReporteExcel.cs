@@ -60,8 +60,8 @@ public static class ReporteExcel
 
         hoja.Columns(1, 2).AdjustToContents();
 
-        // ---- Hojas adicionales: mismos datos que la vista y el PDF. Las barras son formato condicional de datos. ----
-        void Tabla(string nombre, string[] encabezados, IEnumerable<object[]> filas, int? columnaBarras = null)
+        // ---- Hojas adicionales: mismos datos que la vista y el PDF. ----
+        void Tabla(string nombre, string[] encabezados, IEnumerable<object[]> filas)
         {
             var h = libro.Worksheets.Add(nombre);
             for (var c = 0; c < encabezados.Length; c++) h.Cell(1, c + 1).Value = encabezados[c];
@@ -74,23 +74,21 @@ public static class ReporteExcel
                     h.Cell(r, c + 1).Value = fila[c] is string t ? Seguro(t) : XLCellValue.FromObject(fila[c]);
                 r++;
             }
-            if (columnaBarras != null && r > 2)
-                h.Range(2, columnaBarras.Value, r - 1, columnaBarras.Value).AddConditionalFormat().DataBar(XLColor.CornflowerBlue);
             h.Columns(1, encabezados.Length).AdjustToContents();
         }
         Tabla("Estados", new[] { "Estado", "Cantidad", "Porcentaje" },
-            m.Estados.Select(e => new object[] { e.Estado.ToString(), e.Cantidad, m.Ingresadas == 0 ? 0m : Math.Round(100m * e.Cantidad / m.Ingresadas, 1) }), 2);
+            m.Estados.Select(e => new object[] { e.Estado.ToString(), e.Cantidad, m.Ingresadas == 0 ? 0m : Math.Round(100m * e.Cantidad / m.Ingresadas, 1) }));
         Tabla("Facturación", new[] { "Concepto", "Importe" }, new[] {
-            new object[] { "Facturado", m.Facturado }, new object[] { "Cobrado", m.Cobrado }, new object[] { "Saldo pendiente", m.Saldo } }, 2);
+            new object[] { "Facturado", m.Facturado }, new object[] { "Cobrado", m.Cobrado }, new object[] { "Saldo pendiente", m.Saldo } });
         Tabla("Conceptos", new[] { "Concepto", "Unidades", "Importe aprobado", "Porcentaje" },
-            m.Conceptos.Select(c => new object[] { c.Descripcion, c.Cantidad, c.Importe, Math.Round(c.Porcentaje, 1) }), 2);
+            m.Conceptos.Select(c => new object[] { c.Descripcion, c.Cantidad, c.Importe, Math.Round(c.Porcentaje, 1) }));
         Tabla("Mensual", new[] { "Mes", "Órdenes ingresadas", "Facturado" },
-            m.Meses.Select(x => new object[] { x.Mes.ToString("yyyy-MM"), x.Ordenes, x.Facturado }), 2);
+            m.Meses.Select(x => new object[] { x.Mes.ToString("yyyy-MM"), x.Ordenes, x.Facturado }));
         Tabla("Mecánicos", new[] { "Mecánico", "Órdenes", "Facturas", "Facturado" },
-            m.Mecanicos.Select(x => new object[] { x.Nombre, x.Ordenes, x.Facturas, x.Facturado }), 4);
-        Tabla("Repuestos", new[] { "Repuesto", "Consumo registrado (sin diagnóstico)" }, m.RepuestosUsados.Select(x => new object[] { x.Nombre, x.Cantidad }), 2);
+            m.Mecanicos.Select(x => new object[] { x.Nombre, x.Ordenes, x.Facturas, x.Facturado }));
+        Tabla("Repuestos", new[] { "Repuesto", "Consumo registrado (sin diagnóstico)" }, m.RepuestosUsados.Select(x => new object[] { x.Nombre, x.Cantidad }));
         Tabla("Stock crítico", new[] { "Repuesto", "Stock actual", "Stock mínimo" }, m.StockCritico.Select(x => new object[] { x.Nombre, x.Stock, x.Minimo }));
-        Tabla("Turnos", new[] { "Estado", "Cantidad" }, m.Turnos.Select(x => new object[] { x.Estado.ToString(), x.Cantidad }), 2);
+        Tabla("Turnos", new[] { "Estado", "Cantidad" }, m.Turnos.Select(x => new object[] { x.Estado.ToString(), x.Cantidad }));
         var tiempo = libro.Worksheets.Add("Tiempo de reparación");
         tiempo.Cell(1, 1).Value = "Indicador"; tiempo.Cell(1, 2).Value = "Valor";
         tiempo.Range(1, 1, 1, 2).Style.Font.Bold = true; tiempo.Range(1, 1, 1, 2).Style.Fill.BackgroundColor = XLColor.LightGray;

@@ -1,11 +1,15 @@
 @model IReadOnlyList<MecaniCar360.Models.ViewModels.AuditoriaConsultaViewModel>
-@if (Model.Count == 0) { <p>No hay registros para los filtros seleccionados.</p> }
+@if (Model.Count == 0) { <p class="mc-empty">No hay registros para los filtros seleccionados.</p> }
 else {
 <div class="table-responsive" role="region" aria-label="Eventos de auditoría" tabindex="0">
-<table class="table mc-table"><thead><tr><th scope="col">Fecha/hora</th><th scope="col">Usuario</th><th scope="col">Operación</th><th scope="col">Entidad</th><th scope="col">Resultado</th><th scope="col">Consulta</th></tr></thead>
+<table class="table mc-table mc-table--apilada"><thead class="mc-table-heading"><tr><th scope="col">Operación</th><th scope="col">Fecha y hora</th><th scope="col">Usuario</th><th scope="col">Entidad</th><th scope="col">Resultado</th><th scope="col"><span class="visually-hidden">Consulta</span></th></tr></thead>
 <tbody>@foreach (var r in Model) {
-<tr><td>@r.FechaPresentacion.ToString("dd/MM/yyyy HH:mm:ss") <small>@r.BaseFecha</small></td>
-<td>@(r.Actor ?? "Sin actor registrado") @r.UsuarioId</td><td>@r.Etiqueta <small class="d-block">@r.Modulo · @r.Accion</small></td>
-<td>@r.Entidad@(r.EntidadId.HasValue ? " #" + r.EntidadId : "")@if (r.PersonaNombreActual != null) { <small class="d-block text-muted">Nombre actual: @r.PersonaNombreActual</small> }</td><td>@(r.Resultado ?? "No informado")</td><td><a asp-controller="Auditoria" asp-action="Detalle" asp-route-id="@r.Id" aria-label="Ver detalle del evento @r.Id">Ver detalle</a></td></tr>
+<tr>
+<td data-label="Operación"><strong title="@r.Accion">@r.Etiqueta</strong><small class="d-block text-muted">@r.Modulo</small></td>
+<td data-label="Fecha y hora">@r.FechaPresentacion.ToString("dd/MM/yyyy HH:mm:ss")<small class="d-block text-muted">@r.BaseFecha</small></td>
+<td data-label="Usuario">@(r.Actor ?? "Sin actor registrado")@if (r.UsuarioId.HasValue) { <small class="d-block text-muted">ID @r.UsuarioId</small> }</td>
+<td data-label="Entidad">@r.Entidad@(r.EntidadId.HasValue ? " #" + r.EntidadId : "")@if (r.PersonaNombreActual != null) { <small class="d-block text-muted">Nombre actual: @r.PersonaNombreActual</small> }</td>
+<td data-label="Resultado"><span class="mc-status" data-resultado="@r.Resultado">@(r.Resultado == "Exito" ? "Éxito" : r.Resultado ?? "No informado")</span></td>
+<td><a asp-controller="Auditoria" asp-action="Detalle" asp-route-id="@r.Id" class="btn btn-secondary btn-sm" aria-label="Ver detalle del evento @r.Id">Ver detalle</a></td></tr>
 }</tbody></table></div>
 }
