@@ -51,7 +51,7 @@
 @if (Model.Meses.Count > 0)
 {
 <h3>Evolución por mes</h3>
-<div class="table-responsive" role="region" aria-label="Evolución por mes" tabindex="0"><table class="table mc-table"><thead class="mc-table-heading"><tr><th scope="col">Mes</th><th scope="col">Órdenes ingresadas</th><th scope="col">Facturado</th></tr></thead><tbody>
+<div class="table-responsive" role="region" aria-label="Evolución por mes" tabindex="0"><table class="table mc-table mc-table--breve"><thead class="mc-table-heading"><tr><th scope="col">Mes</th><th scope="col">Órdenes ingresadas</th><th scope="col">Facturado</th></tr></thead><tbody>
 @foreach (var x in Model.Meses) { <tr><td>@x.Mes.ToString("MMMM yyyy", es)</td><td>@x.Ordenes</td><td>@dinero(x.Facturado)</td></tr> }
 </tbody></table></div>
 <p class="text-muted small mt-2">Los meses de los extremos pueden estar incompletos si el período no los abarca.</p>

@@ -32,7 +32,7 @@
 <section class="card mb-4"><div class="card-body">
 <h2 class="h4">Órdenes de trabajo por mes</h2>
 <p class="text-muted">Últimos seis meses, según fecha de inicio registrada de la OT.</p>
-<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table">
+<div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0"><table class="table mc-table mc-table--breve">
 <thead class="mc-table-heading"><tr><th scope="col">Mes</th><th scope="col">Órdenes</th></tr></thead>
 <tbody>@foreach (var m in Model.Meses) { <tr><td>@m.Mes.ToString("MMMM yyyy", es)</td><td>@m.Cantidad</td></tr> }</tbody>
 </table></div>

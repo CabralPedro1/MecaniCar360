@@ -394,9 +394,6 @@
 }
 .mc-app main .mc-table .badge { border-radius: .65rem; }
 .mc-app main .mc-table .badge { font-size: .75rem; padding: .35rem .65rem; }
-.mc-app main .mc-table .badge.bg-success { background: #ddf7eb !important; color: #08674c; }
-.mc-app main .mc-table .badge.bg-danger { background: #ffeeec !important; color: #9e3f36; }
-.mc-app main .mc-table .badge.bg-secondary { background: #eff3f6 !important; color: #475769; }
 .mc-app main .nav-pills .nav-link { color: var(--mc-primary); }
 .mc-app main .nav-pills .nav-link.active { background: var(--mc-mint); color: var(--mc-primary); font-weight: 650; }
 
@@ -432,11 +429,13 @@
     box-shadow: none;
 }
 .mc-app main .btn:not(:disabled):is(:hover, :active, :focus-visible) { background: var(--mc-btn-fondo-activo); color: var(--mc-btn-texto); border-color: var(--mc-btn-borde-activo); }
+.mc-app main .btn { vertical-align: baseline; }
 .mc-app main .btn[hidden] { display: none !important; }
 
 /* Separaciones: botones, tablas, datos y títulos que las vistas ubican uno tras otro */
 .mc-app .mc-components > .mc-page-header + hr { display: none; }
-.mc-app .mc-components :is(form, section, div, td, fieldset):not(.mc-actions, .mc-toolbar, .btn-group, .d-flex, .d-grid, .row, .input-group, .mc-paginas) > .btn:has(+ .btn),
+.mc-app .mc-components > hr { height: 0; margin: .5rem 0; border: 0; }
+.mc-app .mc-components :is(form, section, div, td, li, p, fieldset):not(.mc-actions, .mc-toolbar, .btn-group, .d-flex, .d-grid, .row, .input-group, .mc-paginas) > .btn:has(+ .btn),
 .mc-app .mc-components > .btn:has(+ .btn) { margin-right: .5rem; margin-bottom: .5rem; }
 .mc-app .mc-components > .btn + .btn { margin-bottom: .5rem; }
 .mc-app .mc-components > :is(.table-responsive, .mc-table-tools) { margin-bottom: 1.25rem; }
@@ -509,6 +508,55 @@
 .mc-grafico-tip { position: fixed; z-index: 1080; pointer-events: none; max-width: 16rem; padding: .35rem .6rem; border-radius: .375rem; background: rgba(33, 37, 41, .92); color: #fff; font-size: .875rem; line-height: 1.3; box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .2); }
 @media (prefers-reduced-motion: reduce) { .mc-graf-item { transition: none; } .mc-torta-svg .mc-graf-item.mc-graf-sel { transform: none; } }
 
+/* Bloques que siguen a un botón, una tabla o un formulario */
+.mc-app main .btn.btn.btn:not(.mc-actions > *):has(+ :is(p, .mb-3, h1, h2, h3, h4, ul, label, .form-label, .table-responsive, .mc-table-tools, .mc-components, .mc-page-header)) { margin-bottom: 1rem; }
+.mc-app main .mc-components .btn + :is(form, .d-inline) > .btn:only-of-type, .mc-app main .mc-components p > .btn + .btn { margin-left: 0; }
+.mc-app main .mc-components .mc-actions > .btn { margin: 0 !important; }
+.mc-app .mc-components .mc-actions + .btn { margin-top: .75rem; }
+.mc-app .mc-components .table-responsive:not(:last-child):has(+ :is(p, h2, h3, h4, .btn, .mc-actions)) { margin-bottom: 1.25rem; }
+.mc-app .mc-components :is(form, .mc-actions):has(+ p) { margin-bottom: 1rem; }
+.mc-app .mc-components .card .mc-facts:has(+ p) { margin-bottom: 1rem; }
+.mc-app .mc-components .mc-form-panel > .field-validation-error, .mc-app .mc-components .mc-form-panel > span.text-danger { display: block; }
+.mc-app .mc-components .mc-form-panel > :is(.form-control, .form-select) + span + :is(.btn, .form-label) { margin-top: 1rem; }
+.mc-app .mc-components .mc-form-panel > .form-control + :is(.mt-2, span + .mt-2) { margin-top: 1rem !important; }
+.mc-app .mc-components li > .btn:has(+ form) { margin-right: .3rem; }
+/* Un formulario que solo contiene un botón no necesita panel. */
+.mc-app .mc-components .mc-form-panel:not(:has(input:not([type="hidden"]), select, textarea, table, p, label)) { display: inline-block; padding: 0; margin: 0; background: none; border: 0; box-shadow: none; }
+/* Campos y tablas que las vistas escriben sin clases */
+.mc-app .mc-components form :is(input:is([type="date"], [type="number"], [type="text"], [type="search"], [type="email"], [type="time"]), select, textarea):not([class]) {
+    min-height: 2.75rem;
+    padding: .5rem .75rem;
+    margin: .25rem .75rem .5rem .35rem;
+    background: white;
+    color: var(--mc-text);
+    border: 1px solid var(--mc-border);
+    border-radius: .65rem;
+}
+.mc-app .mc-components .table:not(.mc-table) { margin-bottom: 0; }
+.mc-app .mc-components .table:not(.mc-table) th { background: #f7fafc; color: #45586b; font-size: .85rem; }
+.mc-app .mc-components .table:not(.mc-table) > :not(caption) > * > * { padding: .8rem 1rem; vertical-align: middle; border-bottom-color: var(--mc-border); }
+
+/* Avisos, etiquetas y encabezados: tonos suaves de la aplicación en lugar de los de Bootstrap */
+.mc-app main .alert { border: 1px solid; border-radius: var(--mc-radius); }
+.mc-app main .alert-success { background: #e6f7ef; border-color: #b9e1d0; color: #08573f; }
+.mc-app main .alert-danger { background: #fff1ef; border-color: #f0c7c1; color: #8f3329; }
+.mc-app main .alert-warning { background: #fff7e6; border-color: #f0d9a8; color: #7a4703; }
+.mc-app main .alert-info { background: #edf4f7; border-color: #cddde5; color: #2b4a5c; }
+.mc-app main .badge { padding: .35rem .65rem; border-radius: .65rem; font-weight: 650; }
+.mc-app main .badge.bg-success { background: #ddf7eb !important; color: #08674c !important; }
+.mc-app main .badge.bg-danger { background: #ffeeec !important; color: #9e3f36 !important; }
+.mc-app main .badge.bg-warning { background: #ffefcf !important; color: #7a4703 !important; }
+.mc-app main .badge.bg-secondary { background: #e9eff3 !important; color: #475769 !important; }
+.mc-app main .badge:is(.bg-info, .bg-primary) { background: var(--mc-mint) !important; color: #00594e !important; }
+.mc-app main .text-success { color: #08674c !important; }
+.mc-app main .text-danger { color: #a3352b !important; }
+.mc-app main .card-header { padding: .9rem 1.25rem; background: #f7fafc; border-color: var(--mc-border); color: var(--mc-text); font-weight: 700; }
+.mc-app .mc-components .list-group { border-radius: var(--mc-radius); }
+.mc-app .mc-components .list-group-item { padding: 1rem 1.25rem; border-color: var(--mc-border); }
+.mc-app main code { color: inherit; }
+:where(.mc-app main) a { color: var(--mc-primary); }
+:where(.mc-app main) a:hover { color: var(--mc-primary-hover); }
+
 /* Reportes, Dashboard y Auditoría: cifras, gráficos de torta y filtros */
 .mc-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 1rem; margin: 0 0 1.5rem; }
 .mc-cifras > div { padding: 1.1rem 1.3rem; background: white; border: 1px solid var(--mc-border); border-radius: var(--mc-radius); }
@@ -534,6 +582,7 @@
 .mc-tortas .mc-table td:nth-child(2) { font-weight: 650; }
 .mc-tortas .mc-table td:nth-child(3) { color: var(--mc-muted); }
 .mc-app .mc-components .mc-tortas .mc-table tbody tr:last-child td { border-bottom: 0; }
+.mc-app main .mc-components .mc-table.mc-table--breve { min-width: 0; }
 .mc-app main .mc-seccion { margin-block: 2.25rem; }
 .mc-app main .mc-seccion > h2 { font-size: 1.35rem; margin-bottom: .5rem; }
 .mc-app main .mc-seccion > h3 { font-size: 1.0625rem; margin: 1.75rem 0 .5rem; }

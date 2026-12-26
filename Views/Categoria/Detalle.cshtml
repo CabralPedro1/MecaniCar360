@@ -23,7 +23,7 @@
 @if (Model.Repuestos.Any())
 {
     <h3 class="h5 mt-4">Repuestos de la categoría</h3>
-    <table class="table table-sm mc-table">
+    <div class="table-responsive" role="region" aria-label="Repuestos de la categoría" tabindex="0"><table class="table table-sm mc-table mc-table--breve">
         <thead class="mc-table-heading">
             <tr><th scope="col">SKU</th><th scope="col">Repuesto</th><th scope="col">Stock</th></tr>
         </thead>
@@ -33,7 +33,7 @@
                 <tr><td>@r.SKU</td><td>@r.Nombre</td><td>@r.StockActual</td></tr>
             }
         </tbody>
-    </table>
+    </table></div>
 }
 
 <a asp-action="Index" class="btn btn-secondary">Volver</a>
