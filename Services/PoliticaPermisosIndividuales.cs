@@ -70,6 +70,7 @@ public static class PoliticaPermisosIndividuales
         ["DIAGNOSTICO_VER"] = new(CategoriaPatente.Operativa, true, Array.Empty<string>(), null, Array.Empty<string>()),
         ["EVIDENCIA_CREAR"] = new(CategoriaPatente.Operativa, true, Array.Empty<string>(), null, Array.Empty<string>()),
         ["EVIDENCIA_VER"] = new(CategoriaPatente.Operativa, true, Array.Empty<string>(), null, Array.Empty<string>()),
+        ["FACTURA_ANULAR"] = new(CategoriaPatente.Reservada, false, Array.Empty<string>(), null, Array.Empty<string>()),
         ["FACTURA_CREAR"] = new(CategoriaPatente.Operativa, true, Array.Empty<string>(), null, Array.Empty<string>()),
         ["FACTURA_VER"] = new(CategoriaPatente.Operativa, true, Array.Empty<string>(), null, Array.Empty<string>()),
         ["GARANTIA_ANULAR"] = new(CategoriaPatente.Reservada, false, Array.Empty<string>(), null, Array.Empty<string>()),

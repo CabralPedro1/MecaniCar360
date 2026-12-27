@@ -146,6 +146,7 @@ namespace MecaniCar360.Services
                 Turno = turno,
                 AvisoHorario = FueraDeHorario(turno.FechaInicio, DateTime.Now, _minutosAnticipoIngreso),
                 Vehiculos = vehiculos,
+                Garantias = await new CoberturaGarantia(_context).VigentesAsync(vehiculos.Select(v => v.Id).ToList(), DateTime.Now),
                 VehiculoId = turno.VehiculoId.HasValue && vehiculos.Any(v => v.Id == turno.VehiculoId.Value)
                     ? turno.VehiculoId
                     : null,
@@ -287,6 +288,17 @@ namespace MecaniCar360.Services
                 if (FaltaAceptarServicio(turno, model.AceptaPrecioServicio))
                     return ServiceResult<OrdenTrabajo>.Error("Para ingresar el vehículo, el cliente debe aceptar el precio del servicio. Si no lo acepta, cancele el turno.");
 
+                GarantiaVigente? garantia = null;
+                if (model.GarantiaId.HasValue)
+                {
+                    garantia = (await new CoberturaGarantia(_context).VigentesAsync([vehiculo.Id], DateTime.Now))
+                        .FirstOrDefault(g => g.Id == model.GarantiaId.Value);
+                    if (garantia == null)
+                        return ServiceResult<OrdenTrabajo>.Error("La garantía elegida no está vigente o no corresponde al vehículo recibido.");
+                }
+                // El servicio pedido es justo lo que la garantía cubre: se atiende sin cargo.
+                var servicioCubierto = garantia != null && CoberturaGarantia.Cubre(garantia, turno.ServicioNombre);
+
                 var accesorios = model.AccesoriosSeleccionados.Aggregate(AccesoriosRecepcion.Ninguno, (actual, item) => actual | item);
                 var otrosSeleccionado = accesorios.HasFlag(AccesoriosRecepcion.Otros);
                 if (otrosSeleccionado != !string.IsNullOrWhiteSpace(model.OtrosAccesorios))
@@ -306,6 +318,7 @@ namespace MecaniCar360.Services
                     ClienteDniSnapshot = dniCliente.Trim(),
                     VehiculoPatenteSnapshot = vehiculo.Patente.Trim(),
                     VehiculoDescripcionSnapshot = MecaniCar360.Helpers.ReferenciaVehiculo.DescripcionRecepcion(vehiculo),
+                    GarantiaAplicadaId = garantia?.Id,
                     Kilometraje = model.Kilometraje!.Value,
                     NivelCombustible = model.NivelCombustible!.Value,
                     EstadoExterior = model.EstadoExterior!.Value,
@@ -337,6 +350,8 @@ namespace MecaniCar360.Services
                 turno.Estado =
                     EstadoTurno.Finalizado;
                 vehiculo.Kilometraje = model.Kilometraje.Value;
+                var precioReservado = turno.ServicioPrecio;
+                if (servicioCubierto) turno.ServicioPrecio = 0m;
 
                 _context.TurnoEstados.Add(
                     new TurnoEstadoHistorial
@@ -434,7 +449,8 @@ namespace MecaniCar360.Services
                 // =====================================
 
                 _auditoria.RegistrarOperacion("INGRESO_VEHICULO_ORDEN_CREADA", "OrdenTrabajo", orden.Id, usuarioSolicitanteId,
-                    $"Ingreso #{ingreso.Id}; turno #{turno.Id} finalizado.");
+                    $"Ingreso #{ingreso.Id}; turno #{turno.Id} finalizado." + (garantia == null ? "" : $" Garantía #{garantia.Id} aplicada.") +
+                    (servicioCubierto ? FormattableString.Invariant($" Servicio sin cargo; precio reservado: {precioReservado:0.00}.") : ""));
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
 
@@ -442,7 +458,7 @@ namespace MecaniCar360.Services
                 return ServiceResult<OrdenTrabajo>.Ok(
                     orden,
                     "Ingreso del vehículo y orden de trabajo registrados correctamente." +
-                    (presupuesto != null ? " El presupuesto del servicio quedó aprobado." : ""));
+                    (presupuesto == null ? "" : servicioCubierto ? " El servicio está cubierto por la garantía: no se cobra." : " El presupuesto del servicio quedó aprobado."));
             }
             catch (DbUpdateException ex)
                 when (EsViolacionUnicidad(ex))

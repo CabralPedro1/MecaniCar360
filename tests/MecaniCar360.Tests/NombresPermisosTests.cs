@@ -11,7 +11,7 @@ public class NombresPermisosTests
     public void CadaPatenteClasificadaTieneDenominacionDescriptivaPropia()
     {
         var clasificadas = PoliticaPermisosIndividuales.Clasificadas.ToList();
-        Assert.Equal(85, clasificadas.Count);
+        Assert.Equal(86, clasificadas.Count);
         Assert.True(clasificadas.ToHashSet().SetEquals(NombresPermisos.Catalogadas), "El catálogo de denominaciones debe coincidir con las patentes clasificadas.");
         Assert.All(clasificadas, p => Assert.NotEqual(p, NombresPermisos.Nombre(p)));
         Assert.Equal(clasificadas.Count, clasificadas.Select(NombresPermisos.Nombre).Distinct().Count());

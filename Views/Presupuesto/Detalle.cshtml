@@ -6,6 +6,7 @@
     ViewData["Title"] = "Presupuesto";
     string? Entrada(string campo) => ViewData["OperacionRechazada"] as string == "AgregarItem" ? ViewData.ModelState[campo]?.AttemptedValue : null;
     var repuestos = ViewData["Repuestos"] as IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem> ?? Enumerable.Empty<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>();
+    var cobertura = ViewData["Cobertura"] as MecaniCar360.Services.GarantiaVigente;
     var usuarioId = int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     var activa = !Model.OrdenTrabajo.FechaFin.HasValue && Model.OrdenTrabajo.Factura == null &&
         Model.OrdenTrabajo.EstadoActual is EstadoOrden.Diagnostico or EstadoOrden.EsperandoAprobacion or
@@ -43,6 +44,14 @@
             @foreach (var repuesto in repuestos)
             { <option value="@repuesto.Value" selected="@(Entrada("repuestoId") == repuesto.Value)">@repuesto.Text</option> }
         </select>@Html.ValidationMessage("repuestoId", null, new { @class = "text-danger" })</div>
+        @if (cobertura is { Items.Count: > 0 })
+        {
+            <div class="col-md-6"><label class="form-label" for="presupuesto-garantia">Garantía #@cobertura.Id</label><select name="garantiaItemId" id="presupuesto-garantia" class="form-select" data-precio="presupuesto-precioUnitario">
+                <option value="">No está cubierto: se cobra</option>
+                @foreach (var cubierto in cobertura.Items)
+                { <option value="@cubierto.GarantiaItemId" selected="@(Entrada("garantiaItemId") == cubierto.GarantiaItemId.ToString())">Sin cargo, por: @cubierto.Descripcion</option> }
+            </select>@Html.ValidationMessage("garantiaItemId", null, new { @class = "text-danger" })</div>
+        }
         <div class="col-md-2"><button class="btn btn-primary mt-4">Agregar</button></div>
     </form>
 }
@@ -116,3 +125,4 @@
 </div>
 
 <script src="~/js/buscar-compatibles.js" asp-append-version="true" defer></script>
+<script src="~/js/garantia-presupuesto.js" asp-append-version="true" defer></script>

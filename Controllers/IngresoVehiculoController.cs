@@ -129,6 +129,7 @@ namespace MecaniCar360.Controllers
                     model.Turno = form.Data.Turno;
                     model.AvisoHorario = form.Data.AvisoHorario;
                     model.Vehiculos = form.Data.Vehiculos;
+                    model.Garantias = form.Data.Garantias;
                 }
                 return View(model);
             }
@@ -148,6 +149,7 @@ namespace MecaniCar360.Controllers
                     model.Turno = form.Data.Turno;
                     model.AvisoHorario = form.Data.AvisoHorario;
                     model.Vehiculos = form.Data.Vehiculos;
+                    model.Garantias = form.Data.Garantias;
                 }
                 return View(model);
             }

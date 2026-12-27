@@ -160,8 +160,10 @@ namespace MecaniCar360.Services
             item.Descripcion == turno.ServicioNombre && item.PrecioUnitario == turno.ServicioPrecio;
 
         public async Task<ServiceResult<PresupuestoOperacion>> AgregarItemAsync(int presupuestoId, int usuarioSolicitanteId,
-            string descripcion, int cantidad, decimal precioUnitario, int? repuestoId = null)
+            string descripcion, int cantidad, decimal precioUnitario, int? repuestoId = null, int? garantiaItemId = null)
         {
+            // Lo cubierto por la garantía no se cobra, cualquiera sea el precio enviado.
+            if (garantiaItemId.HasValue) precioUnitario = 0m;
             if (string.IsNullOrWhiteSpace(descripcion) || cantidad <= 0 || precioUnitario < 0 ||
                 precioUnitario > 9999999999999999.99m || decimal.Round(precioUnitario, 2) != precioUnitario)
                 return ServiceResult<PresupuestoOperacion>.Error("Ingrese descripción, cantidad positiva y precio válido con hasta dos decimales.");
@@ -169,17 +171,28 @@ namespace MecaniCar360.Services
             {
                 if (repuestoId.HasValue && !await _context.Repuestos.AnyAsync(r => r.Id == repuestoId.Value && r.Activo))
                     return ServiceResult.Error("Repuesto no encontrado o inactivo.");
+                var concepto = descripcion.Trim();
+                if (garantiaItemId.HasValue)
+                {
+                    var cobertura = await CoberturaAsync(presupuesto.OrdenTrabajoId);
+                    if (cobertura == null || cobertura.Items.All(i => i.GarantiaItemId != garantiaItemId.Value))
+                        return ServiceResult.Error("Ese ítem no está cubierto por la garantía con la que ingresó el vehículo.");
+                    concepto = CoberturaGarantia.Concepto(concepto, cobertura.Id);
+                }
                 var subtotal = cantidad * precioUnitario;
                 if (presupuesto.CalcularTotal() + subtotal > 9999999999999999.99m)
                     return ServiceResult.Error("El total excede el importe admitido.");
                 presupuesto.Items.Add(new PresupuestoItem
                 {
-                    Descripcion = descripcion.Trim(), Cantidad = cantidad,
+                    Descripcion = concepto, Cantidad = cantidad,
                     PrecioUnitario = precioUnitario, RepuestoId = repuestoId
                 });
                 return ServiceResult.Ok();
             });
         }
+
+        /// Garantía con la que ingresó el vehículo y lo que cubre; null si es un trabajo común.
+        public Task<GarantiaVigente?> CoberturaAsync(int ordenId) => new CoberturaGarantia(_context).DeLaOrdenAsync(ordenId);
 
         public Task<ServiceResult<PresupuestoOperacion>> EliminarItemAsync(int presupuestoId, int itemId, int usuarioSolicitanteId) =>
             EditarAsync(presupuestoId, usuarioSolicitanteId, presupuesto =>

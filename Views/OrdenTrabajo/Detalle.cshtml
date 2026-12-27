@@ -333,6 +333,10 @@
                     <button type="submit" class="btn btn-outline-primary">Guardar costo</button>
                 </form>
             }
+            @if (Model.IngresoVehiculo.GarantiaAplicadaId is { } garantiaAplicada)
+            {
+                <p class="alert alert-info">Ingresó por la garantía #@garantiaAplicada: lo cubierto se presupuesta sin cargo.</p>
+            }
             @if (Model.Cierre != null)
             {
                 <p><strong>Cierre anticipado:</strong> @(Model.Cierre.Resultado == ResultadoCierreOrden.ReparacionCancelada ? "reparación cancelada" : Model.Cierre.Resultado == ResultadoCierreOrden.PresupuestoInicialRechazado ? "cerrada con presupuesto rechazado" : "cerrada sin reparación")
@@ -347,7 +351,7 @@
                 Model.EstadoActual == EstadoOrden.Finalizado)
             {
                 <p>La orden finalizada se factura desde la última versión aprobada; la cerrada anticipadamente, desde su registro de cierre. La orden con presupuesto rechazado debe cerrarse antes de facturar: se cobra el diagnóstico y el material declarado como utilizado.</p>
-                <form asp-controller="Factura" asp-action="Emitir" method="post" class="row g-2 align-items-end" data-confirmar="¿Emitir la factura?" data-confirmar-detalle="Una vez emitida no se puede modificar ni anular. Revise el descuento." data-confirmar-campos="tipoDescuento descuentoValor" data-confirmar-tipo="principal">
+                <form asp-controller="Factura" asp-action="Emitir" method="post" class="row g-2 align-items-end" data-confirmar="¿Emitir la factura?" data-confirmar-detalle="Una vez emitida no se puede modificar: un error sólo lo corrige un administrador, anulándola antes de entregar el vehículo." data-confirmar-campos="tipoDescuento descuentoValor" data-confirmar-tipo="principal">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="ordenTrabajoId" value="@Model.Id" />
 

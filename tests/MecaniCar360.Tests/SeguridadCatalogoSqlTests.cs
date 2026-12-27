@@ -947,7 +947,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
               UNION ALL SELECT h.Id FROM Familias h JOIN r ON h.FamiliaPadreId=r.Id WHERE h.Activo=1)
             SELECT p.Nombre AS Value FROM Patentes p WHERE p.Activo=1 AND p.Id NOT IN
               (SELECT fp.PatenteId FROM r JOIN FamiliaPatentes fp ON fp.FamiliaId=r.Id)").ToListAsync();
-        var esperadas = new[] { "AUDITORIA_VER", "DASHBOARD_VER", "GARANTIA_ANULAR", "NEGOCIO_CONFIGURAR",
+        var esperadas = new[] { "AUDITORIA_VER", "DASHBOARD_VER", "FACTURA_ANULAR", "GARANTIA_ANULAR", "NEGOCIO_CONFIGURAR",
             "ORDEN_ASIGNAR_MECANICO", "REPORTES_VER", "ROL_CREAR", "ROL_DESACTIVAR", "ROL_MODIFICAR", "ROL_VER", "SEGURIDAD_ADMINISTRAR", "USUARIO_PERMISOS_ADMINISTRAR" };
         output.WriteLine("Sólo ADMIN: " + string.Join(", ", soloAdmin.OrderBy(x => x)));
         Assert.Equal(esperadas.OrderBy(x => x), soloAdmin.OrderBy(x => x));

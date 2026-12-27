@@ -85,7 +85,7 @@ public class ControlHistorialMigracionesSqlTests
             using (var db = Ctx(cs)) { db.Database.Migrate(); }
             using (var db = Ctx(cs)) { var r = ControlHistorialMigraciones.Evaluar(db); Assert.Equal(EstadoHistorialMigraciones.Consolidada, r.Estado); Assert.True(r.PuedeMigrar); ControlHistorialMigraciones.ExigirCompatible(db); }
             // Un segundo arranque no tiene migraciones pendientes ni intenta recrear el esquema.
-            using (var db = Ctx(cs)) { Assert.Empty(db.Database.GetPendingMigrations()); Assert.Single(db.Database.GetAppliedMigrations()); }
+            using (var db = Ctx(cs)) { Assert.Empty(db.Database.GetPendingMigrations()); Assert.Equal(db.Database.GetMigrations(), db.Database.GetAppliedMigrations()); }
         }, "");
     }
 

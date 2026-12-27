@@ -40,7 +40,7 @@ public class ConfirmacionesYAvisosTests
     [InlineData("Presupuesto/Propio", "Aprobar", "Rechazar")]
     [InlineData("OrdenTrabajo/Detalle", "Entregar", "Emitir")]
     [InlineData("OrdenTrabajo/Cerrar", "Cerrar")]
-    [InlineData("Factura/Detalle", "Entregar")]
+    [InlineData("Factura/Detalle", "Entregar", "Anular", "AnularPago")]
     [InlineData("Factura/RegistrarPago", "RegistrarPago")]
     [InlineData("OrdenCompra/Detalle", "QuitarItem", "Confirmar", "Anular")]
     [InlineData("Garantia/Detalle", "Anular")]

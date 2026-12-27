@@ -44,6 +44,10 @@ namespace MecaniCar360.Models
 
         public bool DatosVerificadosConCliente { get; set; }
 
+        /// Garantía que el cliente reclama en este ingreso; sus ítems vigentes no se cobran.
+        public int? GarantiaAplicadaId { get; set; }
+        public Garantia? GarantiaAplicada { get; set; }
+
         public OrdenTrabajo? OrdenTrabajo { get; set; }
 
         public DateTime FechaIngreso { get; set; }
