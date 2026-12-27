@@ -134,6 +134,7 @@ namespace MecaniCar360.Data
         public DbSet<Factura> Facturas { get; set; }
         public DbSet<FacturaItem> FacturaItems { get; set; }
         public DbSet<Pago> Pagos { get; set; }
+        public DbSet<RecordatorioCliente> RecordatoriosCliente { get; set; }
         public DbSet<AnulacionCobro> AnulacionesCobro { get; set; }
 
         // =============================
@@ -488,11 +489,17 @@ namespace MecaniCar360.Data
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_Cupo", "[CupoDiario] >= 0");
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_Tolerancia", "[ToleranciaMinutos] BETWEEN 0 AND 1440");
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_DiasMaximos", "[DiasMaximosReserva] BETWEEN 1 AND 365");
+                    t.HasCheckConstraint("CK_ConfiguracionRecepcion_MesesSinVolver", "[MesesSinVolver] BETWEEN 0 AND 24");
                 });
                 e.Property(x => x.Id).ValueGeneratedNever();
                 e.Property(x => x.ZonaHoraria).HasMaxLength(100).IsRequired();
-                e.HasData(new ConfiguracionRecepcion { Id = 1, CupoDiario = 24, ToleranciaMinutos = 30, DiasMaximosReserva = 30,
+                e.HasData(new ConfiguracionRecepcion { Id = 1, CupoDiario = 24, ToleranciaMinutos = 30, DiasMaximosReserva = 30, MesesSinVolver = 6,
                     ZonaHoraria = "Argentina Standard Time" });
+            });
+            modelBuilder.Entity<RecordatorioCliente>(e =>
+            {
+                e.ToTable("RecordatoriosCliente");
+                e.HasIndex(r => new { r.Tipo, r.RecursoId, r.Referencia, r.Numero }).IsUnique();
             });
             modelBuilder.Entity<CupoRecepcionFecha>(e =>
             {

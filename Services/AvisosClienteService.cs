@@ -38,6 +38,27 @@ public class AvisosClienteService(MecaniCarContext db, EmailService correo, ICon
         return (o.Persona, Retiro(ordenId, o.Patente, reparado));
     });
 
+    public Task<ResultadoAviso> RecordatorioTurnoAsync(int turnoId, ReglasLlegada reglas) => EnviarAsync($"turno {turnoId}", async () =>
+    {
+        var t = await TurnoAsync(turnoId);
+        return (t.Persona, Recordatorio(t.Que, t.Fecha, reglas));
+    });
+
+    public Task<ResultadoAviso> VolverAlTallerAsync(int personaId, DateTime ultimaVisita) => EnviarAsync($"cliente {personaId}", async () =>
+        (await db.Personas.AsNoTracking().Where(p => p.Id == personaId)
+            .Select(p => new Destinatario(p.Nombre, p.Email, p.Activo)).SingleAsync(), Regreso(ultimaVisita)));
+
+    public static Correo Recordatorio(string que, DateTime fecha, ReglasLlegada reglas) => new(
+        $"Recordatorio: su turno es el {fecha:dd/MM/yyyy HH:mm} — MecaniCar360", "Lo esperamos mañana",
+        [$"Le recordamos su turno ({que}):"], $"{fecha:dd/MM/yyyy} a las {fecha:HH:mm}", reglas.Aviso(),
+        "Si no puede venir, cámbielo o cancélelo desde Mis turnos para liberar el horario.");
+
+    public static Correo Regreso(DateTime ultimaVisita) => new(
+        "¿Es hora de un control para su vehículo? — MecaniCar360", "Hace tiempo que no lo vemos",
+        [$"Su última visita al taller fue el {ultimaVisita:dd/MM/yyyy}. Un control a tiempo suele evitar reparaciones más caras.",
+         "Puede ver los servicios disponibles y sacar un turno desde el portal."],
+        Pie: "Es un recordatorio automático. Si ya hizo el control, no hace falta que haga nada.");
+
     public static Correo Reprogramacion(string que, DateTime anterior, DateTime nueva, ReglasLlegada reglas) => new(
         $"Su turno cambió al {nueva:dd/MM/yyyy HH:mm} — MecaniCar360", "Su turno fue reprogramado",
         [$"Cambió la fecha de su turno ({que}). Antes era el {anterior:dd/MM/yyyy} a las {anterior:HH:mm}. La nueva fecha es:"],
