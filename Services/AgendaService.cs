@@ -6,6 +6,18 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MecaniCar360.Services
 {
+    public sealed record ReglasLlegada(int AnticipoMinutos, int ToleranciaMinutos)
+    {
+        /// Texto para quien reserva: qué pasa si llega antes o después de la hora.
+        public string Aviso() =>
+            (AnticipoMinutos > 0 ? $"Puede ingresar el vehículo desde {Minutos(AnticipoMinutos)} antes de la hora elegida. "
+                : "Puede ingresar el vehículo desde la hora elegida. ") +
+            (ToleranciaMinutos > 0 ? $"Lo esperamos hasta {Minutos(ToleranciaMinutos)} después: pasado ese tiempo pierde el turno y tendrá que solicitar otro."
+                : "Si llega tarde pierde el turno y tendrá que solicitar otro.");
+
+        private static string Minutos(int cantidad) => cantidad == 1 ? "1 minuto" : $"{cantidad} minutos";
+    }
+
     public class AgendaService
     {
         private readonly MecaniCarContext _context;
@@ -30,6 +42,8 @@ namespace MecaniCar360.Services
         internal Task<(int Cupo, int Ocupados)> DiaAsync(DateTime fecha) => new RecepcionAgendaService(_context, _permisos).DiaAsync(fecha);
         internal async Task<DateTime> FechaMaximaReservaAsync() => RecepcionAgendaService.FechaMaxima(DateTime.Today,
             (await new RecepcionAgendaService(_context, _permisos).ConfiguracionAsync()).DiasMaximosReserva);
+        internal async Task<ReglasLlegada> ReglasLlegadaAsync() => new(IngresoVehiculoService.MinutosAnticipo(_configuration),
+            (await new RecepcionAgendaService(_context, _permisos).ConfiguracionAsync()).ToleranciaMinutos);
         internal Task<ServiceResult> ValidarAtencionInmediataAsync(DateTime fecha) => ValidarDisponibilidadAsync(fecha, null, true);
 
         // =====================================

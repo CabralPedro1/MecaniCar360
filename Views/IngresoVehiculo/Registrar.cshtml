@@ -54,6 +54,16 @@
             <a asp-controller="Vehiculo" asp-action="Editar" asp-route-id="@v.Id" asp-route-personaId="@turno.ClienteId" asp-route-returnUrl="@retorno" class="btn btn-warning">Editar @v.Patente</a>
         }
     }
+    @if (Model.Garantias.Count > 0) {
+        <div class="mb-3" id="bloque-garantia"><label class="form-label" asp-for="GarantiaId">¿Vuelve por una garantía?</label>
+            <select asp-for="GarantiaId" class="form-select">
+                <option value="">No, es un trabajo nuevo</option>
+                @foreach (var g in Model.Garantias) {
+                    <option value="@g.Id" data-vehiculo="@g.VehiculoId">Garantía #@g.Id (orden #@g.OrdenTrabajoId): @string.Join(", ", g.Items.Select(i => $"{i.Descripcion} hasta el {i.Hasta:dd/MM/yyyy}"))</option>
+                }
+            </select><span asp-validation-for="GarantiaId" class="text-danger"></span>
+            <p class="text-muted mb-0">Lo cubierto no se cobra. Lo que no cubra se presupuesta aparte.</p></div>
+    }
     <div class="mb-3"><label class="form-label" asp-for="Kilometraje">Kilometraje al ingreso</label><input asp-for="Kilometraje" class="form-control" min="0" required /><span asp-validation-for="Kilometraje" class="text-danger"></span><p id="km-conocido" role="status" class="form-text"></p></div>
     <div class="form-check"><input asp-for="ConfirmarKilometrajeMenor" class="form-check-input" /><label class="form-label" asp-for="ConfirmarKilometrajeMenor">Revisé y confirmo que el kilometraje ingresado es menor al conocido.</label></div>
     <div class="mb-3"><label class="form-label" asp-for="NivelCombustible">Combustible</label><select asp-for="NivelCombustible" class="form-select" required>
@@ -100,6 +110,17 @@
         const anterior = vehiculo.selectedOptions[0]?.dataset.km;
         aviso.textContent = anterior ? 'Último kilometraje conocido: ' + anterior + (km.value && Number(km.value) < Number(anterior) ? '. Advertencia: confirme expresamente la diferencia.' : '') : 'Sin kilometraje previo registrado.';
     }
+    // Sólo se ofrecen las garantías del vehículo recibido.
+    const garantia = document.getElementById('GarantiaId');
+    const opciones = garantia ? [...garantia.options] : [];
+    function filtrarGarantias() {
+        if (!garantia) return;
+        const elegida = garantia.value;
+        garantia.replaceChildren(...opciones.filter(o => !o.value || o.dataset.vehiculo === vehiculo.value));
+        garantia.value = [...garantia.options].some(o => o.value === elegida) ? elegida : '';
+        document.getElementById('bloque-garantia').hidden = garantia.options.length === 1;
+    }
+    vehiculo.addEventListener('change', filtrarGarantias); filtrarGarantias();
     vehiculo.addEventListener('change', mostrar); km.addEventListener('input', mostrar); mostrar();
 })();
 </script>

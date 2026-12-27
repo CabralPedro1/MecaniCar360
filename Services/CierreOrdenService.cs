@@ -23,10 +23,13 @@ namespace MecaniCar360.Services
         private readonly NotificacionService _notificaciones;
         private readonly StockService _stock;
         private readonly OrdenStateService _estados;
+        private readonly AvisosClienteService? _avisos;
 
         public CierreOrdenService(MecaniCarContext context, PermisoService permisos, AuditoriaService auditoria,
-            NotificacionService notificaciones, StockService stock, OrdenStateService estados)
+            NotificacionService notificaciones, StockService stock, OrdenStateService estados,
+            AvisosClienteService? avisos = null)
         {
+            _avisos = avisos;
             _context = context;
             _permisos = permisos;
             _auditoria = auditoria;
@@ -173,9 +176,10 @@ namespace MecaniCar360.Services
                 await _notificaciones.ClienteAsync(orden.Id, "Orden de trabajo cerrada", TipoRecursoNotificacion.OrdenPropia, orden.Id);
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
-                return ServiceResult.Ok(cierre.Resultado == ResultadoCierreOrden.ReparacionCancelada
+                return ServiceResult.Ok((cierre.Resultado == ResultadoCierreOrden.ReparacionCancelada
                     ? "Reparación cancelada. Emita la factura con lo realizado y utilizado."
-                    : "Orden cerrada sin reparación. Emita la factura con lo realizado y utilizado.");
+                    : "Orden cerrada sin reparación. Emita la factura con lo realizado y utilizado.") +
+                    AvisosClienteService.ParaElEmpleado(_avisos == null ? null : await _avisos.VehiculoParaRetirarAsync(orden.Id, false)));
             }
             catch (Exception ex) when (EsConflicto(ex))
             {

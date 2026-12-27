@@ -854,6 +854,11 @@ namespace MecaniCar360.Data
                 context,
                 "FACTURA_CREAR");
 
+            // Sin familia: sólo ADMIN anula facturas y pagos.
+            CrearPatente(
+                context,
+                "FACTURA_ANULAR");
+
 
             // -------------------------------------
             // PAGOS

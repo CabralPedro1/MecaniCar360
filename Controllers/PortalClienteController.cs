@@ -137,6 +137,7 @@ public sealed class PortalClienteController(
     public async Task<IActionResult> Turno(int id)
     {
         var r = await turnos.ObtenerTurnoPropioAsync(Actor, id);
+        ViewBag.FechaMaxima = await turnos.FechaMaximaReservaAsync();
         return r.Exitoso ? View(r.Data) : NotFound();
     }
 
@@ -175,6 +176,7 @@ public sealed class PortalClienteController(
         var r = await vehiculos.ObtenerVehiculosPropiosAsync(Actor);
         if (!r.Exitoso) return false;
         ViewBag.Servicios = await turnos.ObtenerServiciosOfrecidosAsync();
+        ViewBag.Llegada = await turnos.ReglasLlegadaAsync();
         ViewBag.FechaMaxima = await turnos.FechaMaximaReservaAsync();
         ViewBag.Vehiculos = new SelectList(r.Data!.Select(v => new
         { v.Id, Nombre = $"{v.Patente} — {v.MarcaVisible} {v.ModeloVisible}" }), "Id", "Nombre", model.VehiculoId);
@@ -187,6 +189,19 @@ public sealed class PortalClienteController(
         if (!ModelState.IsValid) return BadRequest();
         var r = await turnos.CancelarPropioAsync(id, Actor, motivo);
         TempData[r.Exitoso ? "Ok" : "Error"] = r.Mensaje;
+        return RedirectToAction(nameof(Turno), new { id });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Permiso("CLIENTE_TURNO_CANCELAR"), Permiso("CLIENTE_TURNO_CREAR")]
+    public async Task<IActionResult> ReprogramarTurno(int id, DateTime nuevaFechaInicio)
+    {
+        if (!ModelState.IsValid || nuevaFechaInicio == default)
+            TempData["Error"] = "Seleccione una fecha y un horario válidos.";
+        else
+        {
+            var r = await turnos.ReprogramarPropioAsync(id, nuevaFechaInicio, Actor);
+            TempData[r.Exitoso ? "Ok" : "Error"] = r.Mensaje;
+        }
         return RedirectToAction(nameof(Turno), new { id });
     }
 

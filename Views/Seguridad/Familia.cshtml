@@ -15,7 +15,7 @@
 <li>@p.Nombre — @p.Descripcion
 @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
 {
-<form asp-action="Patente" method="post" class="d-inline">@Html.AntiForgeryToken()<input type="hidden" name="familiaId" value="@f.Id" /><input type="hidden" name="patenteId" value="@p.Id" /><input type="hidden" name="agregar" value="false" /><button class="btn btn-sm btn-outline-danger">Quitar</button></form>
+<form asp-action="Patente" method="post" class="d-inline" data-confirmar="¿Quitar este permiso de la familia?" data-confirmar-detalle="Las personas cuyo rol usa esta familia pueden perder ese acceso.">@Html.AntiForgeryToken()<input type="hidden" name="familiaId" value="@f.Id" /><input type="hidden" name="patenteId" value="@p.Id" /><input type="hidden" name="agregar" value="false" /><button class="btn btn-sm btn-outline-danger">Quitar</button></form>
 }</li>
 }</ul>
 @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
@@ -27,7 +27,7 @@
 <li><a asp-action="Familia" asp-route-id="@h.Id">@h.Nombre</a>
 @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
 {
-<form asp-action="Hija" method="post" class="d-inline">@Html.AntiForgeryToken()<input type="hidden" name="familiaId" value="@f.Id" /><input type="hidden" name="hijaId" value="@h.Id" /><input type="hidden" name="agregar" value="false" /><button class="btn btn-sm btn-outline-danger">Quitar</button></form>
+<form asp-action="Hija" method="post" class="d-inline" data-confirmar="¿Quitar esta familia incluida?" data-confirmar-detalle="Las personas cuyo rol usa esta familia pueden perder sus permisos.">@Html.AntiForgeryToken()<input type="hidden" name="familiaId" value="@f.Id" /><input type="hidden" name="hijaId" value="@h.Id" /><input type="hidden" name="agregar" value="false" /><button class="btn btn-sm btn-outline-danger">Quitar</button></form>
 }</li>
 }</ul>
 @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)

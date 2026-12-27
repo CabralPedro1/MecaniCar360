@@ -571,12 +571,12 @@ namespace MecaniCar360.Services
             => _emailService.EnviarPlantillaAsync(email, "Credenciales temporales MecaniCar360", MecaniCar360.Helpers.PlantillaCorreo.Construir(
                 "Tu cuenta de MecaniCar360 está lista", nombre,
                 ["Se creó tu cuenta de acceso a MecaniCar360.", "Tu usuario es: " + username, "Tu contraseña temporal es:"],
-                IngresoBoton(), destacado: password, vencimiento: "Vas a tener que cambiar la contraseña temporal en tu primer ingreso.",
+                IngresoBoton(_configuration), destacado: password, vencimiento: "Vas a tener que cambiar la contraseña temporal en tu primer ingreso.",
                 avisos: ["No compartas estas credenciales. Si no esperabas este correo, avisá a tu administrador."]));
 
-        private MecaniCar360.Helpers.PlantillaCorreo.Boton? IngresoBoton()
+        internal static MecaniCar360.Helpers.PlantillaCorreo.Boton? IngresoBoton(IConfiguration configuracion)
         {
-            if (!Uri.TryCreate(_configuration["Invitaciones:UrlBase"], UriKind.Absolute, out var origen) ||
+            if (!Uri.TryCreate(configuracion["Invitaciones:UrlBase"], UriKind.Absolute, out var origen) ||
                 (origen.Scheme != Uri.UriSchemeHttps && origen.Scheme != Uri.UriSchemeHttp) ||
                 !string.IsNullOrEmpty(origen.UserInfo) || !string.IsNullOrEmpty(origen.Query) ||
                 !string.IsNullOrEmpty(origen.Fragment))

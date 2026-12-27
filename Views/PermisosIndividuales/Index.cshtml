@@ -85,7 +85,7 @@ else
 {
 <details class="card card-body mt-4">
     <summary>Volver a los permisos de su rol (@Model.TotalExcepciones @(Model.TotalExcepciones == 1 ? "cambio" : "cambios"))</summary>
-    <form asp-action="Restablecer" method="post" class="mt-3">
+    <form asp-action="Restablecer" method="post" class="mt-3" data-confirmar="¿Quitar todos los cambios de @Model.Nombre?" data-confirmar-detalle="Vuelve a tener solo los permisos de su rol.">
         <input type="hidden" name="id" value="@Model.PersonaId" /><input type="hidden" name="huella" value="@Model.Huella" />
         <label for="motivoReset" class="form-label">Motivo (10 a 250 caracteres)</label>
         <textarea id="motivoReset" name="motivo" class="form-control" minlength="10" maxlength="250" required></textarea>

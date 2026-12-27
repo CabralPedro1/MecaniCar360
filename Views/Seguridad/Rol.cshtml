@@ -8,7 +8,7 @@
 <li><a asp-action="Familia" asp-route-id="@f.Id">@f.Nombre</a>
 @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)
 {
-<form asp-action="FamiliaRol" method="post" class="d-inline">@Html.AntiForgeryToken()<input type="hidden" name="rolId" value="@rol.Id" /><input type="hidden" name="familiaId" value="@f.Id" /><input type="hidden" name="agregar" value="false" /><button class="btn btn-sm btn-outline-danger">Quitar</button></form>
+<form asp-action="FamiliaRol" method="post" class="d-inline" data-confirmar="¿Quitar esta familia del rol?" data-confirmar-detalle="Las personas con este rol pueden perder esos permisos.">@Html.AntiForgeryToken()<input type="hidden" name="rolId" value="@rol.Id" /><input type="hidden" name="familiaId" value="@f.Id" /><input type="hidden" name="agregar" value="false" /><button class="btn btn-sm btn-outline-danger">Quitar</button></form>
 }</li>
 }</ul>
 @if (MecaniCar360.Services.PoliticaSeguridadEstructural.PermiteModificar)

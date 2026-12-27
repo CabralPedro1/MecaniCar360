@@ -30,8 +30,11 @@
     <dd>@Model.Total.ToString("C2")</dd>
     <dt>Pagado</dt>
     <dd>@pagado.ToString("C2")</dd>
-    <dt>Saldo</dt>
-    <dd>@((Model.Total - pagado).ToString("C2"))</dd>
+    @if (Model.Estado != MecaniCar360.Models.Enums.EstadoFactura.Anulada)
+    {
+        <dt>Saldo</dt>
+        <dd>@((Model.Total - pagado).ToString("C2"))</dd>
+    }
 </dl>
 <partial name="_TablaPagos" model="Model" />
 @if (propia || await Permisos.TienePermisoAsync(usuarioId, "FACTURA_VER"))
