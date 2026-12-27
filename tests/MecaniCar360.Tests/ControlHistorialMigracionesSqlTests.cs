@@ -13,7 +13,7 @@ public class ControlHistorialMigracionesSqlTests
     private static SqlConnectionStringBuilder Base()
     {
         var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("MC360_SEG_CONNECTION"));
-        Assert.True(cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO" && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_") && cs.IntegratedSecurity);
+        Assert.True(ServidorSqlDePrueba.Permitido(cs.DataSource) && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_") && cs.IntegratedSecurity);
         return cs;
     }
 

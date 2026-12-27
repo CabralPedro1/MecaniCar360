@@ -44,7 +44,7 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
         var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("MC360_TEST_CONNECTION"));
         // La prueba escribe y limpia datos de fixture: sólo una base descartable MecaniCar360_Concurrency_<GUID>
         // en la instancia local autorizada. Nunca MecaniCar360 ni MecaniCar360_Documentacion.
-        Assert.True(cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO" && cs.IntegratedSecurity
+        Assert.True(ServidorSqlDePrueba.Permitido(cs.DataSource) && cs.IntegratedSecurity
             && System.Text.RegularExpressions.Regex.IsMatch(cs.InitialCatalog, "^MecaniCar360_Concurrency_[0-9a-f]{32}$")
             && !cs.InitialCatalog.Equals("MecaniCar360", StringComparison.OrdinalIgnoreCase)
             && !cs.InitialCatalog.Equals("MecaniCar360_Documentacion", StringComparison.OrdinalIgnoreCase),

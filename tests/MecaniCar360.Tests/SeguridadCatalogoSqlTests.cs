@@ -113,7 +113,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         public static Entorno Crear()
         {
             var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("MC360_SEG_CONNECTION"));
-            Assert.True(cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO" && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_")
+            Assert.True(ServidorSqlDePrueba.Permitido(cs.DataSource) && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_")
                 && cs.IntegratedSecurity, "Sólo una base aislada MecaniCar360_Concurrency_<GUID> está permitida.");
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {

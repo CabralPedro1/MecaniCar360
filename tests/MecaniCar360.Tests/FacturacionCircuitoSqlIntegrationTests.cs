@@ -51,7 +51,7 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
             "la conexion indica servidor, base y autenticacion integrada");
         Check(!cs.InitialCatalog.Equals("MecaniCar360", StringComparison.OrdinalIgnoreCase)
             && !cs.InitialCatalog.Equals("MecaniCar360_Documentacion", StringComparison.OrdinalIgnoreCase)
-            && cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO"
+            && ServidorSqlDePrueba.Permitido(cs.DataSource)
             && System.Text.RegularExpressions.Regex.IsMatch(cs.InitialCatalog, "^MecaniCar360_Concurrency_[0-9a-f]{32}$"),
             "la base es descartable (MecaniCar360_Concurrency_<GUID>) y no es la de desarrollo ni la de documentación: el circuito escribe y borra");
 
@@ -110,8 +110,11 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
             // --- escenario 1: factura cobrada, con vuelto ---------------------------
             var cobrada = await RecorrerAsync(app, opciones, marca, adminId, mecanicoId, clienteId, clienteUsuarioId,
                 sufijo: "COB", tipoDescuento: TipoDescuento.SinDescuento, descuentoValor: 0m);
+            cobrada = await AnularYReemitirAsync(app, opciones, cobrada, adminId);
             await CobrarAsync(app, opciones, cobrada.FacturaId, adminId);
             await EntregarYGarantizarAsync(app, opciones, cobrada, adminId, "cobrada");
+            await VolverPorGarantiaAsync(app, opciones, cobrada, adminId, mecanicoId, clienteId, clienteUsuarioId);
+            await RecordatoriosAsync(app, opciones, clienteId);
 
             // --- escenario 2: bonificada al 100 % -----------------------------------
             var bonificada = await RecorrerAsync(app, opciones, marca, adminId, mecanicoId, clienteId, clienteUsuarioId,
@@ -451,6 +454,139 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
     }
 
     // =====================================================================
+    // ANULACIONES, GARANTIA USADA Y RECORDATORIOS
+    // =====================================================================
+
+    private async Task<Recorrido> AnularYReemitirAsync(WebApplication app, DbContextOptions<MecaniCarContext> opciones,
+        Recorrido recorrido, int adminId)
+    {
+        var (orden, facturaId) = (recorrido.OrdenId, recorrido.FacturaId);
+        var pago = await Usar<FacturaService, ServiceResult<Factura>>(app,
+            s => s.RegistrarPagoAsync(facturaId, recorrido.Total, MetodoPago.Transferencia, adminId, recorrido.Total, 0m), adminId);
+        Check(pago.Exitoso, $"[anular] pago cargado con el medio equivocado: {pago.Mensaje}");
+        int pagoId;
+        await using (var db = new MecaniCarContext(opciones))
+            pagoId = await db.Pagos.AsNoTracking().Where(p => p.FacturaId == facturaId).Select(p => p.Id).SingleAsync();
+
+        var conPagos = await Usar<FacturaService, ServiceResult>(app, s => s.AnularFacturaAsync(facturaId, "Factura con pagos", adminId), adminId);
+        Check(!conPagos.Exitoso, $"[anular] una factura con pagos no se anula: {conPagos.Mensaje}");
+        var sinMotivo = await Usar<FacturaService, ServiceResult>(app, s => s.AnularPagoAsync(facturaId, pagoId, " ", adminId), adminId);
+        Check(!sinMotivo.Exitoso, $"[anular] sin motivo no se anula: {sinMotivo.Mensaje}");
+
+        var anulado = await Usar<FacturaService, ServiceResult>(app, s => s.AnularPagoAsync(facturaId, pagoId, "Era en efectivo", adminId), adminId);
+        Check(anulado.Exitoso, $"[anular] pago anulado: {anulado.Mensaje}");
+        await using (var db = new MecaniCarContext(opciones))
+        {
+            Check((await db.Facturas.AsNoTracking().SingleAsync(f => f.Id == facturaId)).Estado == EstadoFactura.Emitida, "[anular] la factura vuelve a tener saldo");
+            Check((await db.Pagos.AsNoTracking().SingleAsync(p => p.Id == pagoId)).Estado == EstadoPago.Anulado, "[anular] el pago se conserva como anulado");
+        }
+        var repetido = await Usar<FacturaService, ServiceResult>(app, s => s.AnularPagoAsync(facturaId, pagoId, "Otra vez", adminId), adminId);
+        Check(!repetido.Exitoso, $"[anular] un pago no se anula dos veces: {repetido.Mensaje}");
+
+        var factura = await Usar<FacturaService, ServiceResult>(app, s => s.AnularFacturaAsync(facturaId, "Faltaba el descuento", adminId), adminId);
+        Check(factura.Exitoso, $"[anular] factura anulada: {factura.Mensaje}");
+        await using (var db = new MecaniCarContext(opciones))
+        {
+            Check(!await db.Facturas.AnyAsync(f => f.OrdenTrabajoId == orden), "[anular] la orden queda sin factura vigente");
+            Check(await db.Facturas.IgnoreQueryFilters().AnyAsync(f => f.Id == facturaId && f.Estado == EstadoFactura.Anulada), "[anular] la factura anulada se conserva");
+            Check(await db.AnulacionesCobro.IgnoreQueryFilters().CountAsync(a => a.FacturaId == facturaId) == 2, "[anular] quedan los dos motivos registrados");
+        }
+        var consulta = await Usar<FacturaService, ServiceResult<Factura>>(app, s => s.ObtenerPorIdAsync(facturaId, adminId), adminId);
+        Check(consulta.Exitoso && consulta.Data!.Anulaciones.Count == 2, "[anular] y se puede consultar con sus motivos");
+        var cobroTardio = await Usar<FacturaService, ServiceResult<Factura>>(app,
+            s => s.RegistrarPagoAsync(facturaId, 100m, MetodoPago.Efectivo, adminId, recorrido.Total, 0m), adminId);
+        Check(!cobroTardio.Exitoso, $"[anular] una factura anulada no admite pagos: {cobroTardio.Mensaje}");
+
+        var nueva = await Usar<FacturaService, ServiceResult<Factura>>(app, s => s.EmitirAsync(orden, adminId), adminId);
+        Check(nueva.Exitoso && nueva.Data!.Id != facturaId, $"[anular] la orden se vuelve a facturar: {nueva.Mensaje}");
+        return recorrido with { FacturaId = nueva.Data!.Id };
+    }
+
+    private async Task VolverPorGarantiaAsync(WebApplication app, DbContextOptions<MecaniCarContext> opciones, Recorrido anterior,
+        int adminId, int mecanicoId, int clienteId, int clienteUsuarioId)
+    {
+        var entregada = await Usar<FacturaService, ServiceResult>(app, s => s.AnularFacturaAsync(anterior.FacturaId, "Ya entregado", adminId), adminId);
+        Check(!entregada.Exitoso, $"[garantia] con el vehiculo entregado no se anula la factura: {entregada.Mensaje}");
+
+        if (DateTime.Now.TimeOfDay >= new TimeSpan(23, 58, 45))
+            await Task.Delay(DateTime.Today.AddDays(1).AddSeconds(2) - DateTime.Now);
+        var alta = await Usar<TurnoService, ServiceResult>(app, s => s.CrearAsync(clienteId, anterior.VehiculoId,
+            TipoTurno.Diagnostico, null, "Vuelve por garantia", adminId, null, true), adminId);
+        Check(alta.Exitoso, $"[garantia] turno del mismo vehiculo: {alta.Mensaje}");
+        int turnoId, garantiaId, itemId;
+        await using (var db = new MecaniCarContext(opciones))
+        {
+            turnoId = await db.Turnos.AsNoTracking().Where(t => t.VehiculoId == anterior.VehiculoId).OrderByDescending(t => t.Id).Select(t => t.Id).FirstAsync();
+            garantiaId = await db.Garantias.AsNoTracking().Where(g => g.OrdenTrabajoId == anterior.OrdenId).Select(g => g.Id).SingleAsync();
+            itemId = await db.GarantiaItems.AsNoTracking().Where(i => i.GarantiaId == garantiaId).OrderBy(i => i.Id).Select(i => i.Id).FirstAsync();
+        }
+        var pantalla = await Usar<IngresoVehiculoService, ServiceResult<RegistrarIngresoViewModel>>(app, s => s.PrepararRegistroAsync(turnoId, adminId), adminId);
+        Check(pantalla.Exitoso && pantalla.Data!.Garantias.Any(g => g.Id == garantiaId && g.Items.Count == 2), "[garantia] la recepcion ofrece la garantia vigente");
+
+        RegistrarIngresoViewModel Datos(int garantia) => new()
+        {
+            TurnoId = turnoId, VehiculoId = anterior.VehiculoId, Kilometraje = 121_000, GarantiaId = garantia,
+            NivelCombustible = MecaniCar360.Models.Enums.NivelCombustible.Medio, EstadoExterior = EstadoExteriorRecepcion.SinDanosVisiblesDeclarados,
+            VerificadoConCliente = true
+        };
+        var ajena = await Usar<IngresoVehiculoService, ServiceResult<OrdenTrabajo>>(app, s => s.RegistrarIngresoYCrearOrdenAsync(Datos(garantiaId + 100_000), adminId), adminId);
+        Check(!ajena.Exitoso, $"[garantia] una garantia ajena se rechaza: {ajena.Mensaje}");
+        var ingreso = await Usar<IngresoVehiculoService, ServiceResult<OrdenTrabajo>>(app, s => s.RegistrarIngresoYCrearOrdenAsync(Datos(garantiaId), adminId), adminId);
+        Check(ingreso.Exitoso, $"[garantia] ingreso con la garantia: {ingreso.Mensaje}");
+        var ordenId = ingreso.Data!.Id;
+        Check((await Usar<OrdenTrabajoService, ServiceResult>(app, s => s.AsignarMecanicoAsync(ordenId, mecanicoId, adminId), adminId)).Exitoso, "[garantia] mecanico asignado");
+        Check((await Usar<DiagnosticoService, ServiceResult>(app, s => s.IniciarAsync(ordenId, adminId), adminId)).Exitoso, "[garantia] diagnostico iniciado");
+        Check((await Usar<DiagnosticoService, ServiceResult>(app, s => s.GuardarAsync(ordenId, adminId, "Misma falla.", null), adminId)).Exitoso, "[garantia] diagnostico registrado");
+
+        Check((await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app, s => s.CrearAsync(ordenId, adminId), adminId)).Exitoso, "[garantia] presupuesto creado");
+        int presupuestoId;
+        await using (var db = new MecaniCarContext(opciones))
+            presupuestoId = await db.Presupuestos.AsNoTracking().Where(p => p.OrdenTrabajoId == ordenId).Select(p => p.Id).SingleAsync();
+        var noCubierto = await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app,
+            s => s.AgregarItemAsync(presupuestoId, adminId, "Otro trabajo", 1, 0m, null, itemId + 100_000), adminId);
+        Check(!noCubierto.Exitoso, $"[garantia] un item no cubierto no va sin cargo: {noCubierto.Mensaje}");
+        var cubierto = await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app,
+            s => s.AgregarItemAsync(presupuestoId, adminId, "Rehacer la reparacion", 1, 5_000m, null, itemId), adminId);
+        Check(cubierto.Exitoso, $"[garantia] item cubierto agregado: {cubierto.Mensaje}");
+        Check((await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app, s => s.EnviarAprobacionAsync(presupuestoId, adminId, null), adminId)).Exitoso, "[garantia] presupuesto enviado");
+        int versionId;
+        await using (var db = new MecaniCarContext(opciones))
+        {
+            var version = await db.PresupuestoVersiones.AsNoTracking().SingleAsync(v => v.PresupuestoId == presupuestoId);
+            Check(version.Total == 0m, "[garantia] el precio enviado se ignora: el total es 0");
+            versionId = version.Id;
+        }
+        Check((await Usar<PresupuestoService, ServiceResult<PresupuestoOperacion>>(app, s => s.AprobarAsync(versionId, clienteUsuarioId), clienteUsuarioId)).Exitoso, "[garantia] el cliente lo aprueba");
+        Check((await Usar<OrdenTrabajoService, ServiceResult>(app, s => s.IniciarReparacionAsync(ordenId, adminId), adminId)).Exitoso, "[garantia] reparacion iniciada");
+        Check((await Usar<OrdenTrabajoService, ServiceResult>(app, s => s.FinalizarAsync(ordenId, adminId, 1), adminId)).Exitoso, "[garantia] orden finalizada");
+        var factura = await Usar<FacturaService, ServiceResult<Factura>>(app, s => s.EmitirAsync(ordenId, adminId), adminId);
+        Check(factura.Exitoso && factura.Data!.Total == 0m && factura.Data.Estado == EstadoFactura.Pagada, $"[garantia] factura en 0, ya saldada: {factura.Mensaje}");
+        var entrega = await Usar<OrdenTrabajoService, ServiceResult>(app, s => s.EntregarAsync(ordenId, adminId), adminId);
+        Check(entrega.Exitoso, $"[garantia] vehiculo entregado sin cobrar: {entrega.Mensaje}");
+    }
+
+    private async Task RecordatoriosAsync(WebApplication app, DbContextOptions<MecaniCarContext> opciones, int clienteId)
+    {
+        async Task<int> Avisos()
+        {
+            await using var db = new MecaniCarContext(opciones);
+            return await db.RecordatoriosCliente.CountAsync(r => r.Tipo == TipoRecordatorio.VolverAlTaller && r.RecursoId == clienteId);
+        }
+        async Task Revisar(DateTime cuando) => await Usar<RecordatoriosService, bool>(app, async s => { await s.EnviarPendientesAsync(cuando); return true; });
+
+        var base10 = DateTime.Today.AddHours(10);
+        await Revisar(base10.AddMonths(5));
+        Check(await Avisos() == 0, "[recordatorio] antes de los seis meses no se avisa");
+        await Revisar(base10.AddMonths(7));
+        await Revisar(base10.AddMonths(7).AddDays(3));
+        Check(await Avisos() == 1, "[recordatorio] a los seis meses sale un solo aviso aunque se revise de nuevo");
+        await Revisar(base10.AddMonths(13));
+        Check(await Avisos() == 2, "[recordatorio] a los doce meses, el segundo");
+        await using var final = new MecaniCarContext(opciones);
+        Check(await final.Notificaciones.CountAsync(n => n.PersonaId == clienteId && n.TipoRecurso == TipoRecursoNotificacion.NuevoTurno) == 2, "[recordatorio] y quedan en el portal");
+    }
+
+    // =====================================================================
     // RECHAZOS: las validaciones nuevas, contra la base real
     // =====================================================================
 
@@ -532,7 +668,7 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
         var turnos = await db.Turnos.Where(t => personas.Contains(t.ClienteId)).Select(t => t.Id).ToListAsync();
         var ordenes = await db.OrdenesTrabajo.Where(o => turnos.Contains(o.IngresoVehiculo.TurnoId))
             .Select(o => o.Id).ToListAsync();
-        var facturas = await db.Facturas.Where(f => ordenes.Contains(f.OrdenTrabajoId)).Select(f => f.Id).ToListAsync();
+        var facturas = await db.Facturas.IgnoreQueryFilters().Where(f => ordenes.Contains(f.OrdenTrabajoId)).Select(f => f.Id).ToListAsync();
         var presupuestos = await db.Presupuestos.Where(p => ordenes.Contains(p.OrdenTrabajoId)).Select(p => p.Id).ToListAsync();
         var versiones = await db.PresupuestoVersiones.Where(v => presupuestos.Contains(v.PresupuestoId)).Select(v => v.Id).ToListAsync();
         var garantias = await db.Garantias.Where(g => ordenes.Contains(g.OrdenTrabajoId)).Select(g => g.Id).ToListAsync();
@@ -547,11 +683,16 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
             await db.SaveChangesAsync();
         }
 
+        foreach (var ingreso in await db.IngresosVehiculo.Where(i => ingresos.Contains(i.Id) && i.GarantiaAplicadaId != null).ToListAsync())
+            ingreso.GarantiaAplicadaId = null;
+        await db.SaveChangesAsync();
+        await Borrar(db.AnulacionesCobro.IgnoreQueryFilters().Where(a => facturas.Contains(a.FacturaId)));
+        await Borrar(db.RecordatoriosCliente.Where(r => r.Tipo == TipoRecordatorio.VolverAlTaller && personas.Contains(r.RecursoId)));
         await Borrar(db.GarantiaItems.Where(i => garantias.Contains(i.GarantiaId)));
         await Borrar(db.Garantias.Where(g => garantias.Contains(g.Id)));
         await Borrar(db.Pagos.Where(p => facturas.Contains(p.FacturaId)));
         await Borrar(db.FacturaItems.Where(i => facturas.Contains(i.FacturaId)));
-        await Borrar(db.Facturas.Where(f => facturas.Contains(f.Id)));
+        await Borrar(db.Facturas.IgnoreQueryFilters().Where(f => facturas.Contains(f.Id)));
         await Borrar(db.PresupuestoVersionEvidencias.Where(e => versiones.Contains(e.PresupuestoVersionId)));
         await Borrar(db.PresupuestoVersionItems.Where(i => versiones.Contains(i.PresupuestoVersionId)));
         await Borrar(db.PresupuestoVersiones.Where(v => versiones.Contains(v.Id)));

@@ -1,5 +1,5 @@
 # Compila y ejecuta las pruebas que no necesitan SQL Server.
-# La integración SQL, la concurrencia y el E2E del circuito exigen una base aislada y se ejecutan aparte.
+# pruebas-sql usa el LocalDB descartable del ejecutor. La concurrencia con dos identidades y el E2E siguen aparte.
 name: Pruebas
 
 on:
@@ -56,3 +56,42 @@ jobs:
           # Sólo para los procesos de este paso: dos pruebas ejecutan scripts .ps1 del repositorio.
           PSExecutionPolicyPreference: Bypass
         run: node --test "config-tests/*.test.mjs"
+
+  pruebas-sql:
+    name: pruebas-sql
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Iniciar SQL Server LocalDB
+        run: |
+          if (-not (Get-Command sqllocaldb -ErrorAction SilentlyContinue)) {
+            $exe = Get-ChildItem "$env:ProgramFiles\Microsoft SQL Server\*\Tools\Binn\SqlLocalDB.exe" -ErrorAction SilentlyContinue | Select-Object -Last 1
+            if (-not $exe) { throw 'El ejecutor no incluye LocalDB.' }
+            $env:PATH += ";$($exe.DirectoryName)"
+          }
+          sqllocaldb start MSSQLLocalDB
+          sqllocaldb info MSSQLLocalDB
+          # Cada grupo usa su propia base: los datos de uno no condicionan a los otros.
+          foreach ($nombre in 'MC360_SEG_CONNECTION', 'MC360_CIRCUITO_CONNECTION', 'MC360_TEST_CONNECTION') {
+            $cs = "Server=(localdb)\MSSQLLocalDB;Database=MecaniCar360_Concurrency_$([guid]::NewGuid().ToString('N'));Integrated Security=True;TrustServerCertificate=True"
+            "$nombre=$cs" >> $env:GITHUB_ENV
+            $todas = if ($todas) { "$todas|$cs" } else { $cs }
+          }
+          "MC360_PREPARAR_CONEXIONES=$todas" >> $env:GITHUB_ENV
+          "MC360_CIRCUITO=1" >> $env:GITHUB_ENV
+          "MC360_INTEGRATION_12C1=1" >> $env:GITHUB_ENV
+
+      - name: Compilar
+        run: dotnet build tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --configuration CierreB -p:UseAppHost=false
+
+      - name: Crear las bases con el arranque de la aplicación
+        run: dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --no-build --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName~PreparacionSqlTests'
+
+      - name: Pruebas SQL
+        run: dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --no-build --configuration CierreB -p:UseAppHost=false --filter '(FullyQualifiedName~SqlTests|FullyQualifiedName~SqlIntegrationTests)&FullyQualifiedName!~PreparacionSqlTests' -- xUnit.MaxParallelThreads=1

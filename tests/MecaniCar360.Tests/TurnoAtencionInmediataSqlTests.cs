@@ -41,7 +41,7 @@ public sealed class TurnoAtencionInmediataSqlTests
         public static async Task<Entorno> CrearAsync(Dictionary<string, string?>? taller = null)
         {
             var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("MC360_SEG_CONNECTION"));
-            Assert.True(cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO" && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_")
+            Assert.True(ServidorSqlDePrueba.Permitido(cs.DataSource) && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_")
                 && cs.IntegratedSecurity, "Sólo una base aislada MecaniCar360_Concurrency_<GUID> está permitida.");
             var valores = new Dictionary<string, string?>
             {
