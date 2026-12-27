@@ -37,6 +37,16 @@ jobs:
 
       - name: Pruebas .NET sin SQL
         run: dotnet test tests/MecaniCar360.Tests/MecaniCar360.Tests.csproj --no-build --configuration CierreB -p:UseAppHost=false --filter 'FullyQualifiedName!~SqlTests&FullyQualifiedName!~SqlIntegrationTests'
+        env:
+          MC360_PDF_COMPROBANTES: ${{ runner.temp }}
+
+      # Datos ficticios: permite ver el diseño de los comprobantes sin instalar nada.
+      - name: Guardar comprobantes de ejemplo
+        uses: actions/upload-artifact@v4
+        with:
+          name: comprobantes-de-ejemplo
+          path: ${{ runner.temp }}/*.pdf
+          retention-days: 14
 
       - name: Pruebas de JavaScript
         run: node --test "tests/browser/*.test.cjs"
