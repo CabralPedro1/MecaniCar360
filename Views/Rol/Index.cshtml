@@ -132,12 +132,11 @@
     <form asp-action="CambiarEstado"
                                   asp-route-id="@rol.Id"
                                   method="post"
-                                  class="d-inline">
+                                  class="d-inline" data-confirmar="@(rol.Activo ? $"¿Desactivar el rol {rol.Nombre}?" : null)" data-confirmar-detalle="Las personas que lo tienen pierden sus permisos. Puede volver a activarse cuando quiera.">
 
                                 @Html.AntiForgeryToken()
 
-                                <button class="btn @(rol.Activo ? "btn-danger" : "btn-success") btn-sm"
-                                        onclick="return confirm('¿Desea @(rol.Activo ? "desactivar" : "activar") este rol?')">
+                                <button class="btn @(rol.Activo ? "btn-danger" : "btn-success") btn-sm">
 
                                     @(rol.Activo ? "Desactivar" : "Activar")
 

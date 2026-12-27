@@ -18,7 +18,7 @@
     @if (modificar)
     {
         @if (Model.Activo) { <a asp-action="Editar" asp-route-id="@Model.Id" class="btn btn-warning">Editar</a> }
-        <form asp-action="CambiarEstado" method="post" class="d-inline">
+        <form asp-action="CambiarEstado" method="post" class="d-inline" data-confirmar="@(Model.Activo ? $"¿Desactivar la marca {Model.Nombre}?" : null)" data-confirmar-detalle="Deja de ofrecerse al registrar vehículos. Puede volver a activarse cuando quiera.">
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.Id" />
             <button type="submit" class="btn btn-outline-secondary">@(Model.Activo ? "Desactivar" : "Activar")</button>

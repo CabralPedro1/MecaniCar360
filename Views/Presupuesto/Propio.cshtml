@@ -35,7 +35,7 @@
 {
     @if (await Permisos.TienePermisoAsync(usuarioId, "CLIENTE_PRESUPUESTO_APROBAR"))
     {
-        <form asp-action="Aprobar" method="post" class="mb-3">
+        <form asp-action="Aprobar" method="post" class="mb-3" data-confirmar="¿Aprobar el presupuesto por $ @Model.Total.ToString("N2")?" data-confirmar-detalle="Autoriza al taller a realizar estos trabajos. La decisión no se puede cambiar." data-confirmar-boton="Aprobar presupuesto" data-confirmar-tipo="principal">
             @Html.AntiForgeryToken()
         <input type="hidden" name="ordenTrabajoId" value="@Model.Presupuesto.OrdenTrabajoId" />
             <input type="hidden" name="presupuestoVersionId" value="@Model.Id" />
@@ -44,7 +44,7 @@
     }
     @if (await Permisos.TienePermisoAsync(usuarioId, "CLIENTE_PRESUPUESTO_RECHAZAR"))
     {
-        <form asp-action="Rechazar" method="post" class="mc-form-panel">
+        <form asp-action="Rechazar" method="post" class="mc-form-panel" data-confirmar="¿Rechazar el presupuesto?" data-confirmar-detalle="El taller no realizará estos trabajos. La decisión no se puede cambiar." data-confirmar-boton="Rechazar presupuesto">
             @Html.AntiForgeryToken()
         <input type="hidden" name="ordenTrabajoId" value="@Model.Presupuesto.OrdenTrabajoId" />
             <input type="hidden" name="presupuestoVersionId" value="@Model.Id" />

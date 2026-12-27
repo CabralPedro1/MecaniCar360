@@ -78,6 +78,9 @@ namespace MecaniCar360.Models
 
         public List<Pago> Pagos { get; set; }
             = new();
+
+        public List<AnulacionCobro> Anulaciones { get; set; }
+            = new();
     }
 
 

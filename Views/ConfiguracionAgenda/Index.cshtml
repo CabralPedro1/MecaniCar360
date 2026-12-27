@@ -17,6 +17,8 @@
 <label asp-for="CupoDiario" class="form-label">Cupo diario predeterminado</label><input asp-for="CupoDiario" class="form-control" min="0" /><span asp-validation-for="CupoDiario"></span>
 <label asp-for="ToleranciaMinutos" class="form-label">Tolerancia de ausencia (minutos)</label><input asp-for="ToleranciaMinutos" class="form-control" min="0" max="1440" /><span asp-validation-for="ToleranciaMinutos"></span>
 <label asp-for="DiasMaximosReserva" class="form-label">Anticipación máxima para reservar (días)</label><input asp-for="DiasMaximosReserva" class="form-control" min="1" max="365" /><span asp-validation-for="DiasMaximosReserva"></span>
+<label asp-for="MesesSinVolver" class="form-label">Invitar a volver después de (meses sin visitas)</label><input asp-for="MesesSinVolver" class="form-control" min="0" max="24" /><span asp-validation-for="MesesSinVolver"></span>
+<p>Se avisa por correo y en el portal cada vez que se cumple ese plazo, hasta @MecaniCar360.Services.RecordatoriosService.MaximoAvisos veces. La cuenta vuelve a cero cuando el cliente trae un vehículo. Con 0 no se envía.</p>
 <p>Los cambios se aplican a las reservas existentes sin cancelarlas. Reducir la tolerancia puede marcar ausentes los turnos ya vencidos en la próxima revisión.</p>
 <button class="btn btn-primary" type="submit">Guardar configuración</button>
 </form>
@@ -32,7 +34,7 @@
 </form>
 <div class="table-responsive"><table class="table"><thead><tr><th>Fecha</th><th>Cupo</th><th>Acción</th></tr></thead><tbody>
 @foreach (var e in Model.Excepciones) {
-<tr><td>@e.Fecha.ToString("dd/MM/yyyy")</td><td>@e.Cupo</td><td><form asp-action="Excepcion" method="post">@Html.AntiForgeryToken()<input type="hidden" name="fecha" value="@e.Fecha.ToString("yyyy-MM-dd")" /><input type="hidden" name="eliminar" value="true" /><button class="btn btn-outline-secondary">Volver al predeterminado</button></form></td></tr>
+<tr><td>@e.Fecha.ToString("dd/MM/yyyy")</td><td>@e.Cupo</td><td><form asp-action="Excepcion" method="post" data-confirmar="¿Quitar el cupo especial del @e.Fecha.ToString("dd/MM/yyyy")?" data-confirmar-detalle="Ese día vuelve a usar el cupo predeterminado." data-confirmar-boton="Quitar cupo especial">@Html.AntiForgeryToken()<input type="hidden" name="fecha" value="@e.Fecha.ToString("yyyy-MM-dd")" /><input type="hidden" name="eliminar" value="true" /><button class="btn btn-outline-secondary">Volver al predeterminado</button></form></td></tr>
 }
 </tbody></table></div>
 <a asp-controller="Turno" asp-action="Agenda" class="btn btn-secondary">Volver a agenda</a>

@@ -134,6 +134,8 @@ namespace MecaniCar360.Data
         public DbSet<Factura> Facturas { get; set; }
         public DbSet<FacturaItem> FacturaItems { get; set; }
         public DbSet<Pago> Pagos { get; set; }
+        public DbSet<RecordatorioCliente> RecordatoriosCliente { get; set; }
+        public DbSet<AnulacionCobro> AnulacionesCobro { get; set; }
 
         // =============================
         // STOCK
@@ -487,11 +489,17 @@ namespace MecaniCar360.Data
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_Cupo", "[CupoDiario] >= 0");
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_Tolerancia", "[ToleranciaMinutos] BETWEEN 0 AND 1440");
                     t.HasCheckConstraint("CK_ConfiguracionRecepcion_DiasMaximos", "[DiasMaximosReserva] BETWEEN 1 AND 365");
+                    t.HasCheckConstraint("CK_ConfiguracionRecepcion_MesesSinVolver", "[MesesSinVolver] BETWEEN 0 AND 24");
                 });
                 e.Property(x => x.Id).ValueGeneratedNever();
                 e.Property(x => x.ZonaHoraria).HasMaxLength(100).IsRequired();
-                e.HasData(new ConfiguracionRecepcion { Id = 1, CupoDiario = 24, ToleranciaMinutos = 30, DiasMaximosReserva = 30,
+                e.HasData(new ConfiguracionRecepcion { Id = 1, CupoDiario = 24, ToleranciaMinutos = 30, DiasMaximosReserva = 30, MesesSinVolver = 6,
                     ZonaHoraria = "Argentina Standard Time" });
+            });
+            modelBuilder.Entity<RecordatorioCliente>(e =>
+            {
+                e.ToTable("RecordatoriosCliente");
+                e.HasIndex(r => new { r.Tipo, r.RecursoId, r.Referencia, r.Numero }).IsUnique();
             });
             modelBuilder.Entity<CupoRecepcionFecha>(e =>
             {
@@ -570,6 +578,12 @@ namespace MecaniCar360.Data
                 .HasOne(i => i.RegistradoPorUsuario)
                 .WithMany()
                 .HasForeignKey(i => i.RegistradoPorUsuarioId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<IngresoVehiculo>()
+                .HasOne(i => i.GarantiaAplicada)
+                .WithMany()
+                .HasForeignKey(i => i.GarantiaAplicadaId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<IngresoVehiculo>()
@@ -761,6 +775,23 @@ namespace MecaniCar360.Data
                 .WithOne(o => o.Factura)
                 .HasForeignKey<Factura>(f => f.OrdenTrabajoId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // Una sola factura vigente por orden: la anulada se conserva y libera el lugar.
+            // El filtro la oculta de toda consulta que no la pida expresamente (IgnoreQueryFilters).
+            modelBuilder.Entity<Factura>()
+                .HasIndex(f => f.OrdenTrabajoId)
+                .IsUnique()
+                .HasFilter("[Estado] <> 2");
+            modelBuilder.Entity<Factura>().HasQueryFilter(f => f.Estado != Models.Enums.EstadoFactura.Anulada);
+
+            modelBuilder.Entity<AnulacionCobro>(e =>
+            {
+                e.ToTable("AnulacionesCobro");
+                e.Property(a => a.Motivo).HasMaxLength(500).IsRequired();
+                e.HasOne(a => a.Factura).WithMany(f => f.Anulaciones).HasForeignKey(a => a.FacturaId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(a => a.Pago).WithMany().HasForeignKey(a => a.PagoId).OnDelete(DeleteBehavior.Restrict);
+                e.HasOne(a => a.Usuario).WithMany().HasForeignKey(a => a.UsuarioId).OnDelete(DeleteBehavior.Restrict);
+            });
 
             modelBuilder.Entity<Factura>()
                 .HasIndex(f => f.NumeroFactura)

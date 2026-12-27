@@ -35,6 +35,7 @@ public static class NombresPermisos
         ["DIAGNOSTICO_VER"] = "Consultar diagnósticos",
         ["EVIDENCIA_CREAR"] = "Cargar evidencias",
         ["EVIDENCIA_VER"] = "Consultar evidencias",
+        ["FACTURA_ANULAR"] = "Anular facturas y pagos",
         ["FACTURA_CREAR"] = "Emitir facturas",
         ["FACTURA_VER"] = "Consultar facturas",
         ["GARANTIA_ANULAR"] = "Anular garantías",

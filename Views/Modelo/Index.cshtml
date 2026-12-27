@@ -31,7 +31,7 @@ else
                         @if (modificar)
                         {
                             @if (item.Activo) { <a asp-action="Editar" asp-route-id="@item.Id" class="btn btn-sm btn-warning">Editar</a> }
-                            <form asp-action="CambiarEstado" method="post" class="d-inline">
+                            <form asp-action="CambiarEstado" method="post" class="d-inline" data-confirmar="@(item.Activo ? $"¿Desactivar el modelo {item.Nombre}?" : null)" data-confirmar-detalle="Deja de ofrecerse al registrar vehículos. Puede volver a activarse cuando quiera.">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@item.Id" />
                                 <button type="submit" class="btn btn-sm btn-outline-secondary">@(item.Activo ? "Desactivar" : "Activar")</button>

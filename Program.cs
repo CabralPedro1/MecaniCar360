@@ -239,6 +239,8 @@ builder.Services.AddScoped<AltaPersonalService>();
             builder.Services.AddScoped<AgendaService>();
             builder.Services.AddScoped<RecepcionAgendaService>();
             builder.Services.AddHostedService<AusenciasTurnosWorker>();
+            builder.Services.AddScoped<RecordatoriosService>();
+            builder.Services.AddHostedService<RecordatoriosWorker>();
             builder.Services.AddHostedService<AutorregistroMantenimientoWorker>();
             builder.Services.AddScoped<AuditoriaService>();
             builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
@@ -310,6 +312,8 @@ builder.Services.AddScoped<AltaPersonalService>();
 
             builder.Services.AddScoped<
                 EmailService>();
+
+            builder.Services.AddScoped<AvisosClienteService>();
 
             builder.Services.AddScoped<
                 NotificacionService>();

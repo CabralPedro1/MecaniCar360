@@ -65,11 +65,10 @@
                         }
                         @if (puedeCambiarEstado)
                         {
-                            <form asp-action="CambiarEstado" method="post" class="d-inline">
+                            <form asp-action="CambiarEstado" method="post" class="d-inline" data-confirmar="@(item.Activo ? $"¿Desactivar la categoría {item.Nombre}?" : null)" data-confirmar-detalle="Deja de ofrecerse al cargar repuestos. Puede volver a activarse cuando quiera.">
                                 @Html.AntiForgeryToken()
                                 <input type="hidden" name="id" value="@item.Id" />
-                                <button class="btn @(item.Activo ? "btn-danger" : "btn-success") btn-sm"
-                                        onclick="return confirm('¿Confirma @(item.Activo ? "desactivar" : "activar") la categoría?')">
+                                <button class="btn @(item.Activo ? "btn-danger" : "btn-success") btn-sm">
                                     @(item.Activo ? "Desactivar" : "Activar")
                                 </button>
                             </form>

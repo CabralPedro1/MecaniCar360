@@ -22,6 +22,42 @@ namespace MecaniCar360.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("MecaniCar360.Models.AnulacionCobro", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("FacturaId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Motivo")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("PagoId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacturaId");
+
+                    b.HasIndex("PagoId");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("AnulacionesCobro", (string)null);
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.Auditoria", b =>
                 {
                     b.Property<int>("Id")
@@ -412,6 +448,9 @@ namespace MecaniCar360.Migrations
                     b.Property<int>("DiasMaximosReserva")
                         .HasColumnType("int");
 
+                    b.Property<int>("MesesSinVolver")
+                        .HasColumnType("int");
+
                     b.Property<int>("ToleranciaMinutos")
                         .HasColumnType("int");
 
@@ -428,6 +467,8 @@ namespace MecaniCar360.Migrations
 
                             t.HasCheckConstraint("CK_ConfiguracionRecepcion_DiasMaximos", "[DiasMaximosReserva] BETWEEN 1 AND 365");
 
+                            t.HasCheckConstraint("CK_ConfiguracionRecepcion_MesesSinVolver", "[MesesSinVolver] BETWEEN 0 AND 24");
+
                             t.HasCheckConstraint("CK_ConfiguracionRecepcion_Tolerancia", "[ToleranciaMinutos] BETWEEN 0 AND 1440");
 
                             t.HasCheckConstraint("CK_ConfiguracionRecepcion_Unica", "[Id] = 1");
@@ -439,6 +480,7 @@ namespace MecaniCar360.Migrations
                             Id = 1,
                             CupoDiario = 24,
                             DiasMaximosReserva = 30,
+                            MesesSinVolver = 6,
                             ToleranciaMinutos = 30,
                             ZonaHoraria = "Argentina Standard Time"
                         });
@@ -759,7 +801,8 @@ namespace MecaniCar360.Migrations
                         .IsUnique();
 
                     b.HasIndex("OrdenTrabajoId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Estado] <> 2");
 
                     b.HasIndex("PresupuestoOrigenId");
 
@@ -969,6 +1012,9 @@ namespace MecaniCar360.Migrations
                         .HasColumnType("datetime2")
                         .HasDefaultValueSql("GETDATE()");
 
+                    b.Property<int?>("GarantiaAplicadaId")
+                        .HasColumnType("int");
+
                     b.Property<int>("Kilometraje")
                         .HasColumnType("int");
 
@@ -1006,6 +1052,8 @@ namespace MecaniCar360.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GarantiaAplicadaId");
 
                     b.HasIndex("RegistradoPorUsuarioId");
 
@@ -2078,6 +2126,37 @@ namespace MecaniCar360.Migrations
                     b.ToTable("ProveedorRepuestos");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.RecordatorioCliente", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RecursoId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Referencia")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Tipo", "RecursoId", "Referencia", "Numero")
+                        .IsUnique();
+
+                    b.ToTable("RecordatoriosCliente", (string)null);
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.Repuesto", b =>
                 {
                     b.Property<int>("Id")
@@ -2540,6 +2619,32 @@ namespace MecaniCar360.Migrations
                         });
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.AnulacionCobro", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Factura", "Factura")
+                        .WithMany("Anulaciones")
+                        .HasForeignKey("FacturaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("MecaniCar360.Models.Pago", "Pago")
+                        .WithMany()
+                        .HasForeignKey("PagoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Factura");
+
+                    b.Navigation("Pago");
+
+                    b.Navigation("Usuario");
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.Auditoria", b =>
                 {
                     b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
@@ -2864,6 +2969,11 @@ namespace MecaniCar360.Migrations
 
             modelBuilder.Entity("MecaniCar360.Models.IngresoVehiculo", b =>
                 {
+                    b.HasOne("MecaniCar360.Models.Garantia", "GarantiaAplicada")
+                        .WithMany()
+                        .HasForeignKey("GarantiaAplicadaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("MecaniCar360.Models.Usuario", "RegistradoPorUsuario")
                         .WithMany()
                         .HasForeignKey("RegistradoPorUsuarioId")
@@ -2881,6 +2991,8 @@ namespace MecaniCar360.Migrations
                         .HasForeignKey("VehiculoId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("GarantiaAplicada");
 
                     b.Navigation("RegistradoPorUsuario");
 
@@ -3483,6 +3595,8 @@ namespace MecaniCar360.Migrations
 
             modelBuilder.Entity("MecaniCar360.Models.Factura", b =>
                 {
+                    b.Navigation("Anulaciones");
+
                     b.Navigation("Items");
 
                     b.Navigation("Pagos");

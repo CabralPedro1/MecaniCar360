@@ -133,6 +133,27 @@ namespace MecaniCar360.Controllers
             return View(model);
         }
 
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Permiso("FACTURA_ANULAR")]
+        public async Task<IActionResult> Anular(int facturaId, string? motivo) =>
+            await AnularYVolver(facturaId, actor => _facturaService.AnularFacturaAsync(facturaId, motivo, actor));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Permiso("FACTURA_ANULAR")]
+        public async Task<IActionResult> AnularPago(int facturaId, int pagoId, string? motivo) =>
+            await AnularYVolver(facturaId, actor => _facturaService.AnularPagoAsync(facturaId, pagoId, motivo, actor));
+
+        private async Task<IActionResult> AnularYVolver(int facturaId, Func<int, Task<ServiceResult>> anular)
+        {
+            if (UsuarioId() is not int usuarioId) return Forbid();
+            if (!ModelState.IsValid) return BadRequest("Datos inválidos.");
+            var resultado = await anular(usuarioId);
+            TempData[resultado.Exitoso ? "Ok" : "Error"] = resultado.Mensaje;
+            return RedirectToAction(nameof(PorId), new { facturaId });
+        }
+
         private IActionResult Mostrar(ServiceResult<Factura> resultado, string vista) =>
             resultado.Exitoso && resultado.Data != null ? View(vista, resultado.Data) : NotFound();
 

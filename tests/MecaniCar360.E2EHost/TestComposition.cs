@@ -20,7 +20,7 @@ public static class TestComposition
         services.AddSingleton<CapturedEmail>();
         services.AddSingleton<EmailService>(sp => sp.GetRequiredService<CapturedEmail>());
         foreach (var d in services.Where(d => d.ServiceType == typeof(IHostedService) &&
-            d.ImplementationType == typeof(AusenciasTurnosWorker)).ToArray()) services.Remove(d);
+            (d.ImplementationType == typeof(AusenciasTurnosWorker) || d.ImplementationType == typeof(RecordatoriosWorker))).ToArray()) services.Remove(d);
         services.AddDataProtection().UseEphemeralDataProtectionProvider().SetApplicationName("MC360-E2E-" + run);
     }
 }

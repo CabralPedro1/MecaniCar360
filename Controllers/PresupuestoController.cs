@@ -36,6 +36,8 @@ namespace MecaniCar360.Controllers
             {
                 Value = r.Id.ToString(), Text = r.SKU + " — " + r.Nombre
             }).ToList() ?? new List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>();
+            if (resultado.Data.OrdenTrabajo.IngresoVehiculo.GarantiaAplicadaId.HasValue)
+                ViewData["Cobertura"] = await _service.CoberturaAsync(ordenTrabajoId);
             return View(resultado.Data);
         }
 
@@ -90,12 +92,12 @@ namespace MecaniCar360.Controllers
 
         [HttpPost, ValidateAntiForgeryToken, Permiso("PRESUPUESTO_MODIFICAR")]
         public async Task<IActionResult> AgregarItem(int presupuestoId, string descripcion,
-            int cantidad, decimal precioUnitario, int? repuestoId, int ordenTrabajoId = 0)
+            int cantidad, decimal precioUnitario, int? repuestoId, int ordenTrabajoId = 0, int? garantiaItemId = null)
         {
             if (!UsuarioId(out var usuario)) return Forbid();
             ViewData["OperacionRechazada"] = nameof(AgregarItem);
             if (!ModelState.IsValid) return await MostrarRechazo(ordenTrabajoId, presupuestoId, false);
-            var resultado = await _service.AgregarItemAsync(presupuestoId, usuario, descripcion, cantidad, precioUnitario, repuestoId);
+            var resultado = await _service.AgregarItemAsync(presupuestoId, usuario, descripcion, cantidad, precioUnitario, repuestoId, garantiaItemId);
             if (!resultado.Exitoso) return await MostrarRechazo(ordenTrabajoId, presupuestoId, false, resultado.Mensaje);
             return Resultado(resultado);
         }
