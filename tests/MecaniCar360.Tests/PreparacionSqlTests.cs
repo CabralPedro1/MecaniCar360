@@ -2,6 +2,8 @@ using MecaniCar360.Data;
 using MecaniCar360.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,12 +20,14 @@ public sealed class PrepararSqlFactAttribute : FactAttribute
     }
 }
 
-/// Crea las bases descartables igual que una instalación nueva: el arranque normal de la aplicación migra, siembra
-/// el catálogo y genera la línea base de integridad. Así también se prueba cada migración contra SQL Server.
+/// Crea las bases descartables en la versión anterior del esquema, con su línea base de integridad, y las actualiza
+/// con el arranque normal de la aplicación: es el mismo camino que recorre una base existente al instalar esta versión.
 public class PreparacionSqlTests
 {
+    private const string VersionAnterior = "20261226010000_AceptacionYAnticipacion";
+
     [PrepararSqlFact]
-    public async Task ArranqueNormal_CreaCadaBaseConEsquemaCatalogoEIntegridadValidos()
+    public async Task ArranqueNormal_ActualizaUnaBaseExistenteYConservaLaIntegridad()
     {
         foreach (var cadena in Environment.GetEnvironmentVariable("MC360_PREPARAR_CONEXIONES")!.Split('|', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -37,6 +41,14 @@ public class PreparacionSqlTests
                 await using var crear = master.CreateCommand();
                 crear.CommandText = $"CREATE DATABASE [{cs.InitialCatalog}]"; // Falla si ya existe: nunca reutiliza una base.
                 await crear.ExecuteNonQueryAsync();
+            }
+            var opciones = new DbContextOptionsBuilder<MecaniCarContext>().UseSqlServer(cs.ConnectionString).Options;
+            await using (var previa = new MecaniCarContext(opciones))
+            {
+                await previa.GetService<IMigrator>().MigrateAsync(VersionAnterior);
+                var respaldo = Path.Combine(Path.GetTempPath(), cs.InitialCatalog + ".bak");
+                await previa.Database.ExecuteSqlAsync($"DECLARE @base sysname = DB_NAME(); BACKUP DATABASE @base TO DISK = {respaldo} WITH CHECKSUM, INIT");
+                await new IntegridadService(previa).InicializarAsync(respaldo, true, true);
             }
             await using var app = MecaniCar360.Program.CrearAplicacion(
                 ["--environment", "Development", "--applicationName", "MecaniCar360", "--contentRoot", Raiz()],
