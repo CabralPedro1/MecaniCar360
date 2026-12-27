@@ -44,12 +44,13 @@ namespace MecaniCar360.Controllers
 
         [HttpGet]
         [Permiso("PERSONA_VER")]
-        public async Task<IActionResult> Clientes(string? busqueda)
+        public async Task<IActionResult> Clientes(string? busqueda, int pagina = 1)
         {
             var usuarioId = ObtenerUsuarioActualId();
             if (!usuarioId.HasValue) return Unauthorized();
-            var resultado = await _personaService.ObtenerClientesOperativosAsync(usuarioId.Value, busqueda);
+            var resultado = await _personaService.ObtenerClientesOperativosAsync(usuarioId.Value, busqueda, ModelState.IsValid ? pagina : 1);
             if (!resultado.Exitoso) return Forbid();
+            ViewData["Pagina"] = resultado.Data!.Pagina;
             return View(resultado.Data);
         }
 

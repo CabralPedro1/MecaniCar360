@@ -134,6 +134,7 @@ namespace MecaniCar360.Data
         public DbSet<Factura> Facturas { get; set; }
         public DbSet<FacturaItem> FacturaItems { get; set; }
         public DbSet<Pago> Pagos { get; set; }
+        public DbSet<CierreCaja> CierresCaja { get; set; }
         public DbSet<RecordatorioCliente> RecordatoriosCliente { get; set; }
         public DbSet<AnulacionCobro> AnulacionesCobro { get; set; }
 
@@ -495,6 +496,14 @@ namespace MecaniCar360.Data
                 e.Property(x => x.ZonaHoraria).HasMaxLength(100).IsRequired();
                 e.HasData(new ConfiguracionRecepcion { Id = 1, CupoDiario = 24, ToleranciaMinutos = 30, DiasMaximosReserva = 30, MesesSinVolver = 6,
                     ZonaHoraria = "Argentina Standard Time" });
+            });
+            modelBuilder.Entity<CierreCaja>(e =>
+            {
+                e.ToTable("CierresCaja");
+                foreach (var importe in new[] { nameof(CierreCaja.Efectivo), nameof(CierreCaja.TarjetaCredito), nameof(CierreCaja.TarjetaDebito),
+                             nameof(CierreCaja.Transferencia), nameof(CierreCaja.FondoInicial), nameof(CierreCaja.EfectivoContado) })
+                    e.Property<decimal>(importe).HasColumnType("decimal(18,2)");
+                e.HasOne(c => c.Usuario).WithMany().HasForeignKey(c => c.UsuarioId).OnDelete(DeleteBehavior.Restrict);
             });
             modelBuilder.Entity<RecordatorioCliente>(e =>
             {

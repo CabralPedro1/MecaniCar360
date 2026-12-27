@@ -113,6 +113,7 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
             cobrada = await AnularYReemitirAsync(app, opciones, cobrada, adminId);
             await CobrarAsync(app, opciones, cobrada.FacturaId, adminId);
             await EntregarYGarantizarAsync(app, opciones, cobrada, adminId, "cobrada");
+            await CajaYListadosAsync(app, opciones, cobrada, adminId, marca, correo);
             await VolverPorGarantiaAsync(app, opciones, cobrada, adminId, mecanicoId, clienteId, clienteUsuarioId);
             await RecordatoriosAsync(app, opciones, clienteId);
 
@@ -565,6 +566,45 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
         Check(entrega.Exitoso, $"[garantia] vehiculo entregado sin cobrar: {entrega.Mensaje}");
     }
 
+    private async Task CajaYListadosAsync(WebApplication app, DbContextOptions<MecaniCarContext> opciones, Recorrido recorrido,
+        int adminId, string marca, CorreoCapturado correo)
+    {
+        var caja = (await Usar<CajaService, ServiceResult<CajaViewModel>>(app, s => s.ConsultarAsync(adminId), adminId)).Data!;
+        Check(caja.Total == recorrido.Total && caja.Neto(MetodoPago.Efectivo) == recorrido.Total && caja.CantidadPagos == 1,
+            "[caja] cuenta el pago vigente y no el anulado del mismo periodo");
+        var cambio = await Usar<CajaService, ServiceResult>(app, s => s.CerrarAsync(adminId, 1_000m, 0m, caja.Total + 1m, null), adminId);
+        Check(!cambio.Exitoso, $"[caja] si los totales cambiaron no se cierra: {cambio.Mensaje}");
+        var sinExplicar = await Usar<CajaService, ServiceResult>(app, s => s.CerrarAsync(adminId, 1_000m, caja.Total, caja.Total, null), adminId);
+        Check(!sinExplicar.Exitoso, $"[caja] una diferencia exige explicacion: {sinExplicar.Mensaje}");
+        var cierre = await Usar<CajaService, ServiceResult>(app, s => s.CerrarAsync(adminId, 1_000m, caja.Total + 1_000m, caja.Total, null), adminId);
+        Check(cierre.Exitoso, $"[caja] cierre sin diferencias: {cierre.Mensaje}");
+        var despues = (await Usar<CajaService, ServiceResult<CajaViewModel>>(app, s => s.ConsultarAsync(adminId), adminId)).Data!;
+        Check(despues.Total == 0m && despues.FondoSugerido == 1_000m && despues.Cierres.Items[0].Diferencia == 0m, "[caja] el periodo siguiente empieza en cero");
+
+        string patente;
+        await using (var db = new MecaniCarContext(opciones))
+            patente = await db.Vehiculos.AsNoTracking().Where(v => v.Id == recorrido.VehiculoId).Select(v => v.Patente).SingleAsync();
+        var facturas = (await Usar<FacturaService, ServiceResult<Pagina<Factura>>>(app, s => s.ListarAsync(adminId, $"{marca} {patente}"), adminId)).Data!;
+        Check(facturas.Total == 2 && facturas.Items.Any(f => f.Estado == EstadoFactura.Anulada), "[listados] facturas por cliente y patente, incluida la anulada");
+        var ordenes = (await Usar<OrdenTrabajoService, ServiceResult<Pagina<OrdenTrabajo>>>(app, s => s.ObtenerPaginaAsync(adminId, patente, "cerradas", 9), adminId)).Data!;
+        Check(ordenes.Items.Single().Id == recorrido.OrdenId && ordenes.Numero == 1, "[listados] orden cerrada por patente; una pagina inexistente muestra la ultima");
+        Check((await Usar<OrdenTrabajoService, ServiceResult<Pagina<OrdenTrabajo>>>(app, s => s.ObtenerPaginaAsync(adminId, patente, "activas", 1), adminId)).Data!.Total == 0, "[listados] y no figura entre las activas");
+        var vehiculos = (await Usar<VehiculoService, ServiceResult<Pagina<Vehiculo>>>(app, s => s.ObtenerPaginaAsync(adminId, $"{patente} {marca}", 1), adminId)).Data!;
+        Check(vehiculos.Items.Single().Id == recorrido.VehiculoId, "[listados] vehiculo por patente y titular");
+        Check((await Usar<StockService, ServiceResult<Pagina<MovimientoStock>>>(app, s => s.ObtenerMovimientosAsync(adminId, "pastilla 12"), adminId)).Exitoso, "[listados] movimientos de stock");
+        var clientes = (await Usar<PersonaService, ServiceResult<ClientesOperativosViewModel>>(app, s => s.ObtenerClientesOperativosAsync(adminId, marca), adminId)).Data!;
+        Check(clientes.Clientes.Count == 1 && clientes.Pagina!.Total == 1, "[listados] cliente por apellido");
+
+        var pdf = await Usar<ComprobantesService, ServiceResult<ArchivoPdf>>(app, s => s.FacturaAsync(recorrido.FacturaId, adminId, false), adminId);
+        Check(pdf.Exitoso && pdf.Data!.Contenido.Length > 1000, "[pdf] factura generada");
+        var ajena = await Usar<ComprobantesService, ServiceResult<ArchivoPdf>>(app, s => s.FacturaAsync(recorrido.FacturaId + 100_000, adminId, true), adminId);
+        Check(!ajena.Exitoso, "[pdf] una factura que no se puede consultar tampoco se descarga");
+        var envio = await Usar<ComprobantesService, ServiceResult>(app, s => s.EnviarFacturaAsync(recorrido.FacturaId, adminId), adminId);
+        Check(envio.Exitoso && correo.Adjuntos.Contains($"factura-orden-{recorrido.OrdenId}.pdf"), $"[pdf] factura enviada con el adjunto: {envio.Mensaje}");
+        var presupuesto = await Usar<ComprobantesService, ServiceResult>(app, s => s.EnviarPresupuestoAsync(recorrido.OrdenId, adminId), adminId);
+        Check(presupuesto.Exitoso, $"[pdf] presupuesto enviado: {presupuesto.Mensaje}");
+    }
+
     private async Task RecordatoriosAsync(WebApplication app, DbContextOptions<MecaniCarContext> opciones, int clienteId)
     {
         async Task<int> Avisos()
@@ -723,6 +763,7 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
         await Borrar(db.InvitacionesCliente.Where(i => personas.Contains(i.PersonaId)));
         await Borrar(db.EnlacesPasswordCliente.Where(e => usuarios.Contains(e.UsuarioId)));
         await Borrar(db.PersonaRoles.Where(r => personas.Contains(r.PersonaId)));
+        await Borrar(db.CierresCaja.Where(c => usuarios.Contains(c.UsuarioId)));
         await Borrar(db.Usuarios.Where(u => usuarios.Contains(u.Id)));
         await Borrar(db.Personas.Where(p => personas.Contains(p.Id)));
 
@@ -776,8 +817,10 @@ public sealed class FacturacionCircuitoSqlIntegrationTests(ITestOutputHelper out
     private sealed class CorreoCapturado(IConfiguration config) : EmailService(config)
     {
         public System.Collections.Concurrent.ConcurrentDictionary<string, string> Tokens { get; } = new(StringComparer.OrdinalIgnoreCase);
+        public System.Collections.Concurrent.ConcurrentBag<string> Adjuntos { get; } = new();
         protected override Task EnviarMensajeAsync(SmtpClient smtp, MailMessage mail)
         {
+            foreach (var adjunto in mail.Attachments) Adjuntos.Add(adjunto.Name!);
             var token = Regex.Match(mail.Body, "Index#([^\"]+)");
             if (token.Success) Tokens[mail.To.Single().Address] = System.Net.WebUtility.HtmlDecode(token.Groups[1].Value);
             return Task.CompletedTask;

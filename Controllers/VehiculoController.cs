@@ -34,7 +34,7 @@ namespace MecaniCar360.Controllers
         // =====================================
 
         [Permiso("VEHICULO_VER")]
-        public async Task<IActionResult> Index([FromQuery] int? personaId = null)
+        public async Task<IActionResult> Index([FromQuery] int? personaId = null, string? busqueda = null, int pagina = 1)
         {
             var usuarioId = ObtenerUsuarioActualId();
 
@@ -55,11 +55,16 @@ namespace MecaniCar360.Controllers
                     return BadRequest("La persona indicada está inactiva.");
             }
 
-            var resultado = personaId.HasValue
-                ? await _dominioVehicularService.ObtenerVehiculosDePersonaAsync(personaId.Value, usuarioId.Value)
-                : await _vehiculoService.ObtenerTodosAsync(usuarioId.Value);
-
             ViewData["PersonaId"] = personaId;
+            if (!personaId.HasValue)
+            {
+                var lista = await _vehiculoService.ObtenerPaginaAsync(usuarioId.Value, busqueda, pagina);
+                if (lista.Exitoso) { ViewData["Pagina"] = lista.Data; return View(lista.Data!.Items); }
+                ViewData["Error"] = lista.Mensaje;
+                return View(new List<Vehiculo>());
+            }
+
+            var resultado = await _dominioVehicularService.ObtenerVehiculosDePersonaAsync(personaId.Value, usuarioId.Value);
             if (!resultado.Exitoso)
             {
                 ViewData["Error"] = resultado.Mensaje;

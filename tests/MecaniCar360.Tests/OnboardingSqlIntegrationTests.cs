@@ -482,8 +482,9 @@ public sealed class OnboardingSqlIntegrationTests(ITestOutputHelper output)
                         "HTTP pending client redirected to complete registration");
                     var completeForm = await Page(client, "/RegistroCompletoCliente/Index");
                     Check(!Regex.IsMatch(completeForm, "<li[^>]+style=", RegexOptions.IgnoreCase), "registration summary respects CSP");
-                    Check((await Post(client, "/RegistroCompletoCliente/Index", "", new())).StatusCode == HttpStatusCode.BadRequest,
-                        "complete registration requires antiforgery");
+                    var sinToken = await Post(client, "/RegistroCompletoCliente/Index", "", new());
+                    Check(sinToken.StatusCode == HttpStatusCode.BadRequest,
+                        "complete registration requires antiforgery, status=" + (int)sinToken.StatusCode);
                     var completed = await Post(client, "/RegistroCompletoCliente/Index", Anti(completeForm), new() {
                         ["Nombre"] = data.Nombre, ["Apellido"] = data.Apellido, ["Dni"] = data.Dni, ["Telefono"] = "1177777777",
                         ["Password"] = password, ["ConfirmarPassword"] = password, ["Email"] = "tampered@example.invalid" });

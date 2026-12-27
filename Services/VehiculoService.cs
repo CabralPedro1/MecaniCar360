@@ -1,3 +1,4 @@
+using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
@@ -24,26 +25,30 @@ namespace MecaniCar360.Services
         // CONSULTAS
         // =====================================
 
-        public async Task<ServiceResult<List<Vehiculo>>> ObtenerTodosAsync(
-            int usuarioSolicitanteId)
+        public async Task<ServiceResult<Pagina<Vehiculo>>> ObtenerPaginaAsync(
+            int usuarioSolicitanteId, string? busqueda, int pagina)
         {
             if (!await _permisoService.TienePermisoAsync(
                 usuarioSolicitanteId,
                 "VEHICULO_VER"))
             {
-                return ServiceResult<List<Vehiculo>>.Error(
+                return ServiceResult<Pagina<Vehiculo>>.Error(
                     "No posee permisos para consultar vehículos.");
             }
 
-            var vehiculos = await _context.Vehiculos
+            var consulta = _context.Vehiculos.AsNoTracking();
+            foreach (var palabra in Pagina<Vehiculo>.Palabras(busqueda))
+                consulta = consulta.Where(v => v.Patente.Contains(palabra) ||
+                    (v.MarcaManual ?? "").Contains(palabra) || (v.ModeloManual ?? "").Contains(palabra) ||
+                    (v.Marca != null && v.Marca.Nombre.Contains(palabra)) || (v.Modelo != null && v.Modelo.Nombre.Contains(palabra)) ||
+                    v.DominiosVehiculares.Any(d => d.FechaHasta == null &&
+                        ((d.Persona.Nombre ?? "").Contains(palabra) || (d.Persona.Apellido ?? "").Contains(palabra))));
+            return ServiceResult<Pagina<Vehiculo>>.Ok(await Pagina<Vehiculo>.CrearAsync(consulta
                 .Include(v => v.Marca)
                 .Include(v => v.Modelo)
                 .Include(v => v.DominiosVehiculares)
                     .ThenInclude(d => d.Persona)
-                .OrderBy(v => v.Patente)
-                .ToListAsync();
-
-            return ServiceResult<List<Vehiculo>>.Ok(vehiculos);
+                .OrderBy(v => v.Patente).ThenBy(v => v.Id), pagina, busqueda));
         }
 
         public async Task<ServiceResult<Vehiculo>> ObtenerPorIdAsync(

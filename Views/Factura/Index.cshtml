@@ -1,4 +1,4 @@
-﻿@model List<Factura>
+@model IReadOnlyList<Factura>
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisoService Permisos
 @{
@@ -15,14 +15,19 @@
         <a asp-controller="OrdenTrabajo" asp-action="Index" class="btn btn-outline-primary">Órdenes para facturar</a>
     }
 </div>
+@if (ViewData["Pagina"] is MecaniCar360.Models.ViewModels.IPagina pagina)
+{
+    ViewData["BuscarPor"] = "Buscar por número, orden, cliente o patente";
+    <partial name="_Buscador" model="pagina" />
+}
 @if (Model.Count == 0)
 {
-    <div class="alert alert-info mc-empty">No hay facturas emitidas.</div>
+    <div class="alert alert-info mc-empty">No hay facturas para mostrar.</div>
 }
 else
 {
     <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0">
-        <table class="table table-striped align-middle mc-table mc-table--apilada" data-mc-filtrable>
+        <table class="table table-striped align-middle mc-table mc-table--apilada">
             <thead class="mc-table-heading"><tr><th scope="col">Número</th><th scope="col">Orden</th><th scope="col">Cliente</th><th scope="col">Fecha</th><th scope="col" class="text-end">Total</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
             <tbody>
             @foreach (var factura in Model)
@@ -39,5 +44,5 @@ else
         </table>
     </div>
 }
-
+@if (ViewData["Pagina"] is MecaniCar360.Models.ViewModels.IPagina paginas) { <partial name="_Paginacion" model="paginas" /> }
 </div>

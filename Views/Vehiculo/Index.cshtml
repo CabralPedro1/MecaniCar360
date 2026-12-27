@@ -32,6 +32,11 @@ else if (crear && verPersona)
 {
     <a asp-controller="Persona" asp-action="Clientes" class="btn btn-primary mb-3">Seleccionar cliente para agregar vehículo</a>
 }
+@if (ViewData["Pagina"] is MecaniCar360.Models.ViewModels.IPagina pagina)
+{
+    ViewData["BuscarPor"] = "Buscar por patente, marca, modelo o titular";
+    <partial name="_Buscador" model="pagina" />
+}
 @if (!Model.Any() && ViewData["Error"] == null)
 {
     <div class="alert alert-info">No hay vehículos para mostrar.</div>
@@ -39,7 +44,7 @@ else if (crear && verPersona)
 else if (Model.Any())
 {
     <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0">
-        <table class="table table-striped mc-table" data-mc-filtrable>
+        <table class="table table-striped mc-table">
             <thead class="mc-table-heading"><tr><th scope="col">Patente</th><th scope="col">Marca</th><th scope="col">Modelo</th><th scope="col">Año</th><th scope="col">Estado</th><th scope="col">Titular actual</th><th scope="col">Acciones</th></tr></thead>
             <tbody>
             @foreach (var v in Model)
@@ -68,4 +73,5 @@ else if (Model.Any())
         </table>
     </div>
 }
+@if (ViewData["Pagina"] is MecaniCar360.Models.ViewModels.IPagina paginas) { <partial name="_Paginacion" model="paginas" /> }
 </div>

@@ -485,7 +485,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
             await db.SaveChangesAsync();
         }
         await Task.Run(() => { using var db = e.NuevoContexto(); InicializadorBD.InicializarSeguridad(db); });
-        Assert.Equal(86, await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes"));
+        Assert.Equal(85, await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes"));
         // Se deja la base como estaba para las demás pruebas.
         await using (var db = e.NuevoContexto())
         {

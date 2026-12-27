@@ -289,6 +289,52 @@ namespace MecaniCar360.Migrations
                     b.ToTable("Categorias");
                 });
 
+            modelBuilder.Entity("MecaniCar360.Models.CierreCaja", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("Desde")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Efectivo")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("EfectivoContado")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("FondoInicial")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("Hasta")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("TarjetaCredito")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TarjetaDebito")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Transferencia")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId");
+
+                    b.ToTable("CierresCaja", (string)null);
+                });
+
             modelBuilder.Entity("MecaniCar360.Models.CierreOrden", b =>
                 {
                     b.Property<int>("Id")
@@ -2694,6 +2740,17 @@ namespace MecaniCar360.Migrations
                 });
 
             modelBuilder.Entity("MecaniCar360.Models.CambioEmailCliente", b =>
+                {
+                    b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("MecaniCar360.Models.CierreCaja", b =>
                 {
                     b.HasOne("MecaniCar360.Models.Usuario", "Usuario")
                         .WithMany()

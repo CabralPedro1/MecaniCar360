@@ -51,6 +51,7 @@ public static class CatalogoAuditoria
         new("COSTO_DIAGNOSTICO_MODIFICADO", "Taller", "Costo diagnóstico modificado"),
         new("DIAGNOSTICO_INICIADO", "Taller", "Iniciar diagnóstico"),
         new("EVIDENCIA_CREADA", "Taller", "Evidencia creada"),
+        new("CAJA_CERRADA", "Facturacion", "Caja cerrada"),
         new("FACTURA_ANULADA", "Facturacion", "Factura anulada"),
         new("FACTURA_EMITIDA", "Facturacion", "Emitir factura"),
         new("FAMILIA_CREADA", "Administracion", "Familia creada"),

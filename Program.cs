@@ -314,6 +314,8 @@ builder.Services.AddScoped<AltaPersonalService>();
                 EmailService>();
 
             builder.Services.AddScoped<AvisosClienteService>();
+            builder.Services.AddScoped<ComprobantesService>();
+            builder.Services.AddScoped<CajaService>();
 
             builder.Services.AddScoped<
                 NotificacionService>();

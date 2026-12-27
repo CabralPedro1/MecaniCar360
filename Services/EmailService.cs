@@ -27,12 +27,16 @@ namespace MecaniCar360.Services
         internal Task EnviarPlantillaAsync(string destino, string asunto, MecaniCar360.Helpers.PlantillaCorreo.Mensaje mensaje)
             => EnviarNucleoAsync(destino, asunto, mensaje.Html, true, mensaje.Texto);
 
+        internal Task EnviarConAdjuntoAsync(string destino, string asunto, MecaniCar360.Helpers.PlantillaCorreo.Mensaje mensaje, string archivo, byte[] pdf)
+            => EnviarNucleoAsync(destino, asunto, mensaje.Html, true, mensaje.Texto, () => new Attachment(new MemoryStream(pdf), archivo, "application/pdf"));
+
         private async Task EnviarNucleoAsync(
             string destino,
             string asunto,
             string cuerpo,
             bool esHtml,
-            string? textoAlternativo)
+            string? textoAlternativo,
+            Func<Attachment>? adjunto = null)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(destino);
             ArgumentException.ThrowIfNullOrWhiteSpace(asunto);
@@ -74,6 +78,8 @@ namespace MecaniCar360.Services
             // El cuerpo sigue siendo el HTML; el texto plano viaja como vista alternativa (multipart/alternative).
             if (textoAlternativo != null)
                 mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(textoAlternativo, System.Text.Encoding.UTF8, "text/plain"));
+
+            if (adjunto != null) mail.Attachments.Add(adjunto()); // El mensaje lo libera al terminar.
 
             mail.To.Add(destino);
 

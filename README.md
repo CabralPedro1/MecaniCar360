@@ -1,6 +1,6 @@
 # MecaniCar360
 
-> **Estado de validación (16/12/2026, migración consolidada):** compilación sin errores; 1018 pruebas no SQL aprobadas, 61 omitidas por requerir opt-in, 0 fallos (incluye la comparación modelo/snapshot); suite SQL completa sobre bases descartables nuevas sin fallos (la integración `FacturacionCircuitoSql` requiere un administrador activo previo). No ejecutados: el arnés de concurrencia con identidad restringida y los recorridos en navegador. Detalle en [testing](docs/testing.md).
+> **Estado de validación:** se comprueba en cada PR y en `master` ([GitHub Actions](.github/workflows/pruebas.yml)), no con números escritos a mano. `pruebas` compila y corre las pruebas sin base, las de JavaScript y las de navegador con pantallas aisladas. `pruebas-sql` crea bases descartables en SQL Server LocalDB, las actualiza desde la versión anterior con el arranque real y recorre los circuitos completos. **Quedan afuera** el arnés de concurrencia con identidad restringida, el E2E con navegador sobre la aplicación desplegada y el envío por un servidor SMTP real.
 
 Proyecto académico de Ingeniería en Sistemas para la gestión de un taller mecánico. MecaniCar360 integra la atención al cliente, el trabajo técnico, los repuestos y el circuito administrativo en una aplicación web local.
 
@@ -12,7 +12,10 @@ Su objetivo es centralizar información que suele quedar dispersa entre reservas
 - **Vehículos y turnos:** marcas/modelos de catálogo o excepciones manuales por vehículo; titularidad, agenda y reservas automáticamente Confirmadas. Cupos diarios y por horario, excepciones por fecha, cancelación, reprogramación y ausencias automáticas. Estados de turno: Confirmado (inicial), Finalizado (recepcionado), Cancelado y ClienteAusente; no existe un estado Pendiente ni confirmación manual.
 - **Taller:** recepción, generación de órdenes de trabajo (OT), toma/asignación, diagnóstico e historial, evidencias, presupuestos versionados, aprobación/rechazo, reparación, semaforización informativa y entrega.
 - **Stock:** repuestos, proveedores, precios de compra, lotes, ingresos, salidas, ajustes y movimientos. El alta de repuesto no genera existencias iniciales. ADMIN mantiene los catálogos y las compatibilidades informativas por modelo; se admiten presupuestos manuales y mixtos.
-- **Administración y postventa:** facturas, pagos parciales/totales, garantías, calificaciones, notificaciones, auditoría, indicadores y reportes PDF. Los pagos son registros académicos, no una pasarela bancaria.
+- **Turnos y servicios:** catálogo de servicios con precio que el cliente acepta al reservar, plazo máximo de reserva, ingreso sólo en el horario del turno y cambio de turno desde el portal.
+- **Facturación y caja:** facturas y pagos parciales/totales, comprobantes en PDF (descarga o correo), anulación de facturas y pagos por ADMIN con motivo antes de la entrega, y cierre de caja con diferencia de efectivo. Los pagos son registros académicos, no una pasarela bancaria, y los comprobantes no son facturas fiscales.
+- **Postventa:** garantías por ítem que pueden aplicarse en un ingreso posterior para no cobrar lo cubierto, calificaciones, y avisos automáticos por correo y portal: cambio o cancelación del turno, recordatorio el día anterior, vehículo listo e invitación a volver tras varios meses sin visitas.
+- **Administración:** notificaciones, permisos individuales, auditoría, indicadores y reportes PDF, Excel y CSV.
 - **Portal CLIENTE:** datos, vehículos, turnos, órdenes, presupuestos, facturas y garantías propios.
 - **Operación técnica:** scripts de backup/restauración y herramienta de verificación/inicialización de integridad DVH/DVV.
 
@@ -36,7 +39,7 @@ La autorizacion se valida en servidor mediante patentes efectivas, estado de cue
 - **Entity Framework Core 8.0.2** y SQL Server.
 - Bootstrap y jQuery locales, JavaScript y CSS; validación jQuery Unobtrusive.
 - Cookies de autenticación, BCrypt.Net-Next 4.0.3, correo SMTP; Sin proveedor OAuth ni identidades externas en el modelo vigente.
-- PDFsharp 6.2.4 para reportes; xUnit 2.9.2 para pruebas.
+- PDFsharp 6.2.4 para reportes y comprobantes; xUnit 2.9.2 para pruebas.
 
 Las versiones de referencia están en [MecaniCar360.csproj](MecaniCar360.csproj) y en los proyectos de pruebas. Los controladores coordinan HTTP, los servicios contienen las operaciones de negocio y EF Core realiza la persistencia. Los cuatro patrones seleccionados para el requisito académico son Strategy, State, Composite y Observer. State modela los ocho estados de la orden de trabajo (`IEstadoOrden`, `EstadoOrdenBase` y un estado concreto por valor): cada estado define sus transiciones y capacidades, y los servicios conservan la autorización y las reglas económicas. Template Method aparece en el transporte de correo, pero no se contabiliza entre los cuatro. Facade, Memento y el Observer de notificaciones sin consumidor se retiraron; el Observer de correo funcional se conserva. No se requiere implementar Singleton GoF ni se alteraron los ciclos de vida de DI.
 
@@ -71,7 +74,7 @@ El modo de aceptación omite las migraciones, seeds y bootstrap automáticos del
 
 ### Preparación de base de datos
 
-El repositorio contiene la **migración consolidada** `20261217012633_InitialCreate` y las incrementales posteriores (`20261226003000_CatalogoServicios`: catálogo de servicios y servicio elegido en el turno; `20261226010000_AceptacionYAnticipacion`: aceptación del precio y plazo máximo de reserva; `20261227200000_AnulacionesYGarantiaAplicada`: anulación de facturas y pagos, y garantía aplicada al ingreso; `20261227210000_RecordatoriosAlCliente`: recordatorios automáticos), con su ModelSnapshot. Una instalación nueva crea el esquema completo con ellas y una base ya consolidada sólo aplica las que le faltan; el catálogo de seguridad lo siembra `InicializadorBD`, no la migración.
+El repositorio contiene la **migración consolidada** `20261217012633_InitialCreate` y las incrementales posteriores (`20261226003000_CatalogoServicios`: catálogo de servicios y servicio elegido en el turno; `20261226010000_AceptacionYAnticipacion`: aceptación del precio y plazo máximo de reserva; `20261227200000_AnulacionesYGarantiaAplicada`: anulación de facturas y pagos, y garantía aplicada al ingreso; `20261227210000_RecordatoriosAlCliente`: recordatorios automáticos; `20261227220000_CierresDeCaja`: cierres de caja), con su ModelSnapshot. Una instalación nueva crea el esquema completo con ellas y una base ya consolidada sólo aplica las que le faltan; el catálogo de seguridad lo siembra `InicializadorBD`, no la migración.
 
 Antes de `Database.Migrate()` el arranque ejecuta un control del historial de migraciones (`Data/ControlHistorialMigraciones.cs`; se omite con `Arranque:ModoAceptacion=true`). Una base nueva migra; una base con historial de la serie anterior (`20260910030447_InitialCreate`) o ajeno se rechaza con `BaseIncompatibleException` antes de migrar, sembrar o recalcular integridad, sin modificar nada. Para usar una base anterior o recuperar la versión histórica (35 migraciones y transiciones DVH/DVV): `git checkout respaldo/pre-consolidacion-migraciones`.
 
@@ -92,14 +95,14 @@ git diff --check
 
 El filtro excluye por convención de nombre: toda clase que abra SQL debe terminar en `SqlTests` o `SqlIntegrationTests`.
 
-La suite combina validaciones unitarias, contratos, marcado, HTTP en memoria y metadatos EF, incluida la comparación modelo/snapshot sin abrir SQL. No habilitar variables opt-in de integración ni ejecutar indiscriminadamente todos los proyectos.
+La suite combina validaciones unitarias, contratos, marcado, HTTP en memoria y metadatos EF, incluida la comparación modelo/snapshot sin abrir SQL. Las pruebas SQL locales son opcionales (variables en [operación local](docs/OPERACION-LOCAL-1.0.md)); GitHub las corre en cada PR sobre su propio LocalDB.
 
 - [Suite y política de pruebas](docs/testing.md).
 - [Harness de concurrencia SQL](tests/MecaniCar360.ConcurrencyTests/README.md): ejecutor y preparador independientes, fuera de la solución principal para evitar ejecuciones accidentales. Requiere base aislada y autorización específica.
 
 ## Estado de la versión 1.0
 
-El flujo principal y los módulos tienen implementación identificada. El catálogo documenta **65 casos de uso: 61 de aplicación y 4 técnicos**, no 65 casos validados integralmente. Continúan pendientes la aceptación funcional completa por perfiles y la comprobación visual en navegador.
+El circuito principal se prueba completo contra SQL Server en cada PR: presupuesto, reparación, factura, cobro, anulación y nueva emisión, cierre de caja, entrega, garantía y reingreso por garantía. El catálogo documenta **65 casos de uso: 61 de aplicación y 4 técnicos**, anteriores a las funciones de diciembre de 2026 (servicios, anulaciones, caja, comprobantes y recordatorios), que todavía no se incorporaron. Continúan pendientes la aceptación manual por perfiles y la comprobación visual en navegador.
 
 Los resultados SQL se registran por campaña y filtro en el [README del harness](tests/MecaniCar360.ConcurrencyTests/README.md). No extrapolar cierres parciales a los 28 escenarios originales ni repetir campañas con claim consumido. B1 permanece como limitación: las barreras coordinan llamadas, pero no acreditan observación de espera efectiva en SQL Server. El antecedente de advertencias y su actualización se explican en [ADVERTENCIAS-1.0.md](docs/ADVERTENCIAS-1.0.md).
 
@@ -125,8 +128,8 @@ git pull --ff-only origin master
 git switch -c feature/descripcion-breve
 ```
 
-Antes de solicitar revisión: inspeccionar el diff y archivos nuevos, comprobar exclusiones/secretos, ejecutar build CierreB y suite no SQL cuando haya código; para Markdown, validar enlaces y `git diff --check`. SQL/E2E requieren autorización y destinos aislados; no forman parte de un preflight automático de PR. Agregar archivos explícitos, sin artefactos ni evidencias privadas. Publicar la rama sólo con autorización y abrir un PR hacia `master` indicando problema, cambios, validaciones realmente ejecutadas y pendientes.
+Antes de solicitar revisión: inspeccionar el diff y archivos nuevos, comprobar exclusiones/secretos, ejecutar build CierreB y suite no SQL cuando haya código; para Markdown, validar enlaces y `git diff --check`. SQL/E2E requieren autorización y destinos aislados; el E2E y la concurrencia no forman parte de los checks automáticos de la PR. Agregar archivos explícitos, sin artefactos ni evidencias privadas. Publicar la rama sólo con autorización y abrir un PR hacia `master` indicando problema, cambios, validaciones realmente ejecutadas y pendientes.
 
-Un colaborador distinto del autor revisa y aprueba; resolver observaciones antes de integrar. Propuesta de protección de `master`: exigir PR, aprobación cruzada, resolución de conversaciones y checks disponibles; impedir force-push y borrado. **No se verificó ni configuró esa protección en GitHub**: un administrador del repositorio debe confirmarla. No suponer que existen checks CI por haber ejecutado pruebas localmente.
+Un colaborador distinto del autor revisa y aprueba; resolver observaciones antes de integrar. `master` está protegida: exige PR, una aprobación, conversaciones resueltas, rama actualizada y el check `pruebas`.
 
 Pruebas de navegador y su despliegue independiente: [E2E](tests/e2e/README.md). La aceptación manual sigue en su matriz; pruebas visuales sin referencias aprobadas no se consideran PASS.

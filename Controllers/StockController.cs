@@ -485,9 +485,9 @@ namespace MecaniCar360.Controllers
 
         [Permiso("STOCK_MOVIMIENTO_VER")]
         [Permiso("PROVEEDOR_VER")]
-        public async Task<IActionResult> Movimientos()
+        public async Task<IActionResult> Movimientos(string? busqueda = null, int pagina = 1)
         {
-            var resultado = await _service.ObtenerMovimientosAsync(SolicitanteId());
+            var resultado = await _service.ObtenerMovimientosAsync(SolicitanteId(), busqueda, ModelState.IsValid ? pagina : 1);
 
             if (!resultado.Exitoso)
             {
@@ -495,7 +495,8 @@ namespace MecaniCar360.Controllers
                 return View(new List<MovimientoStock>());
             }
 
-            return View(resultado.Data);
+            ViewData["Pagina"] = resultado.Data;
+            return View(resultado.Data!.Items);
         }
 
         // ======================================

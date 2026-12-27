@@ -2,7 +2,8 @@
 @using MecaniCar360.Models.ViewModels
 @{
     ViewData["Title"] = "Órdenes de trabajo";
-    var lista = new ListaOrdenesViewModel(Model, ViewData["VerDetalle"] is true, MostrarPersonas: true, FiltrarEstado: true);
+    var pagina = ViewData["Pagina"] as IPagina;
+    var lista = new ListaOrdenesViewModel(Model, ViewData["VerDetalle"] is true, MostrarPersonas: true, FiltrarEstado: true, BuscarEnPantalla: pagina == null);
 }
 <div class="mc-components">
     <header class="mc-page-header">
@@ -19,12 +20,25 @@
         }
     </header>
     <partial name="_Mensajes" />
+    @if (pagina != null)
+    {
+        ViewData["BuscarPor"] = "Buscar por patente, cliente o número de orden";
+        <partial name="_Buscador" model="pagina" />
+        <div class="mc-actions mb-3" role="group" aria-label="Estado de las órdenes">
+            @foreach (var (valor, texto) in new[] { ("", "Todas"), ("activas", "Activas"), ("cerradas", "Cerradas") })
+            {
+                var actual = (pagina.Filtro ?? "") == valor;
+                <a asp-action="Index" asp-route-filtro="@valor" asp-route-busqueda="@pagina.Busqueda" class="btn btn-sm @(actual ? "btn-primary" : "btn-outline-secondary")" aria-current="@(actual ? "true" : null)">@texto</a>
+            }
+        </div>
+    }
     @if (Model.Any())
     {
         <partial name="_ListaOrdenes" model="lista" />
+        @if (pagina != null) { <partial name="_Paginacion" model="pagina" /> }
     }
     else
     {
-        <p class="mc-empty">No hay órdenes de trabajo para mostrar.</p>
+        <p class="mc-empty">@(string.IsNullOrEmpty(pagina?.Busqueda) ? "No hay órdenes de trabajo para mostrar." : "Sin coincidencias. Probá con otra patente o número de orden.")</p>
     }
 </div>

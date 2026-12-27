@@ -90,6 +90,30 @@ namespace MecaniCar360.Controllers
             return Resultado(await _service.CrearAsync(ordenTrabajoId, usuario));
         }
 
+        [HttpGet, Permiso("PRESUPUESTO_VER")]
+        public Task<IActionResult> Pdf(int ordenTrabajoId, [FromServices] ComprobantesService comprobantes) => Descargar(ordenTrabajoId, comprobantes, false);
+
+        [HttpGet, Permiso("CLIENTE_PRESUPUESTO_VER")]
+        public Task<IActionResult> PdfPropio(int ordenTrabajoId, [FromServices] ComprobantesService comprobantes) => Descargar(ordenTrabajoId, comprobantes, true);
+
+        private async Task<IActionResult> Descargar(int ordenTrabajoId, ComprobantesService comprobantes, bool propio)
+        {
+            if (!UsuarioId(out var usuario)) return Forbid();
+            var r = await comprobantes.PresupuestoAsync(ordenTrabajoId, usuario, propio);
+            return r.Exitoso ? File(r.Data!.Contenido, "application/pdf", r.Data.Nombre) : ErrorOperacion(r.Mensaje, propio);
+        }
+
+        [HttpPost, ValidateAntiForgeryToken, Permiso("PRESUPUESTO_ENVIAR")]
+        public async Task<IActionResult> EnviarPorCorreo(int ordenTrabajoId, [FromServices] ComprobantesService comprobantes)
+        {
+            if (!UsuarioId(out var usuario)) return Forbid();
+            if (!ModelState.IsValid) return ErrorOperacion("Datos inválidos.");
+            var r = await comprobantes.EnviarPresupuestoAsync(ordenTrabajoId, usuario);
+            if (!r.Exitoso) return ErrorOperacion(r.Mensaje);
+            TempData["Ok"] = r.Mensaje;
+            return RedirectToAction(nameof(Detalle), new { ordenTrabajoId });
+        }
+
         [HttpPost, ValidateAntiForgeryToken, Permiso("PRESUPUESTO_MODIFICAR")]
         public async Task<IActionResult> AgregarItem(int presupuestoId, string descripcion,
             int cantidad, decimal precioUnitario, int? repuestoId, int ordenTrabajoId = 0, int? garantiaItemId = null)

@@ -1,3 +1,4 @@
+using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
@@ -83,6 +84,42 @@ namespace MecaniCar360.Services
 
             return ServiceResult<List<OrdenTrabajo>>.Ok(
                 ordenes);
+        }
+
+
+        /// Página del listado general, con el mismo alcance que ObtenerTodasAsync.
+        public async Task<ServiceResult<Pagina<OrdenTrabajo>>> ObtenerPaginaAsync(
+            int usuarioSolicitanteId, string? busqueda, string? filtro, int pagina)
+        {
+            var usuario = await ObtenerUsuarioAutorizadoAsync(usuarioSolicitanteId, "ORDEN_VER");
+            if (usuario == null)
+                return ServiceResult<Pagina<OrdenTrabajo>>.Error("Usuario inactivo o sin permisos para esta operación.");
+            var personaId = usuario.PersonaId;
+            var limitar = !await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) && await EsMecanicoActivoAsync(personaId);
+            filtro = filtro is "activas" or "cerradas" ? filtro : null;
+
+            var consulta = _context.OrdenesTrabajo.AsNoTracking().Where(o => !limitar || o.MecanicoId == personaId);
+            if (filtro != null)
+            {
+                var cerradas = filtro == "cerradas";
+                consulta = consulta.Where(o => (o.FechaFin != null || o.EstadoActual == EstadoOrden.Finalizado || o.EstadoActual == EstadoOrden.Entregado) == cerradas);
+            }
+            foreach (var palabra in Pagina<OrdenTrabajo>.Palabras(busqueda))
+            {
+                var numero = int.TryParse(palabra.TrimStart('#'), out var n) ? n : 0;
+                consulta = consulta.Where(o => o.Id == numero ||
+                    o.IngresoVehiculo.Vehiculo.Patente.Contains(palabra) ||
+                    (o.IngresoVehiculo.Turno.Cliente.Nombre ?? "").Contains(palabra) ||
+                    (o.IngresoVehiculo.Turno.Cliente.Apellido ?? "").Contains(palabra) ||
+                    (o.IngresoVehiculo.Vehiculo.Marca != null && o.IngresoVehiculo.Vehiculo.Marca.Nombre.Contains(palabra)) ||
+                    (o.IngresoVehiculo.Vehiculo.Modelo != null && o.IngresoVehiculo.Vehiculo.Modelo.Nombre.Contains(palabra)));
+            }
+            return ServiceResult<Pagina<OrdenTrabajo>>.Ok(await Pagina<OrdenTrabajo>.CrearAsync(consulta
+                .Include(o => o.HistorialEstados).Include(o => o.Mecanico)
+                .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Vehiculo).ThenInclude(v => v!.Marca)
+                .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Vehiculo).ThenInclude(v => v!.Modelo)
+                .Include(o => o.IngresoVehiculo).ThenInclude(i => i.Turno).ThenInclude(t => t.Cliente)
+                .OrderByDescending(o => o.FechaInicio).ThenByDescending(o => o.Id), pagina, busqueda, filtro));
         }
 
 

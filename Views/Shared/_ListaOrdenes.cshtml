@@ -1,6 +1,8 @@
 @model MecaniCar360.Models.ViewModels.ListaOrdenesViewModel
 @using MecaniCar360.Models.Enums
 <section class="card mc-orders" data-mc-list aria-label="Listado de órdenes">
+    @if (Model.BuscarEnPantalla)
+    {
     <div class="mc-filter-orders" hidden>
         @if (Model.FiltrarEstado)
         {
@@ -16,6 +18,7 @@
         </label>
         <output class="visually-hidden"></output>
     </div>
+    }
     @foreach (var orden in Model.Ordenes)
     {
         var cerrada = orden.FechaFin.HasValue || orden.EstadoActual is EstadoOrden.Finalizado or EstadoOrden.Entregado;

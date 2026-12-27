@@ -3,6 +3,7 @@ using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
+using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Patterns.Strategy;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
@@ -23,12 +24,20 @@ namespace MecaniCar360.Services
             _permisos = permisos;
         }
 
-        public async Task<ServiceResult<List<Factura>>> ListarAsync(int usuarioId)
+        public async Task<ServiceResult<Pagina<Factura>>> ListarAsync(int usuarioId, string? busqueda = null, int pagina = 1)
         {
             if (await UsuarioAsync(usuarioId, "FACTURA_VER") == null)
-                return ServiceResult<List<Factura>>.Error("No tiene permiso para consultar facturas.");
-            return ServiceResult<List<Factura>>.Ok(await Consulta(incluirAnuladas: true)
-                .OrderByDescending(f => f.FechaEmision).ThenByDescending(f => f.Id).ToListAsync());
+                return ServiceResult<Pagina<Factura>>.Error("No tiene permiso para consultar facturas.");
+            var consulta = Consulta(incluirAnuladas: true);
+            foreach (var palabra in Pagina<Factura>.Palabras(busqueda))
+            {
+                var orden = int.TryParse(palabra.TrimStart('#'), out var n) ? n : 0;
+                consulta = consulta.Where(f => f.OrdenTrabajoId == orden || f.NumeroFactura.Contains(palabra) ||
+                    f.OrdenTrabajo.IngresoVehiculo.ClienteNombreSnapshot.Contains(palabra) ||
+                    f.OrdenTrabajo.IngresoVehiculo.VehiculoPatenteSnapshot.Contains(palabra));
+            }
+            return ServiceResult<Pagina<Factura>>.Ok(await Pagina<Factura>.CrearAsync(
+                consulta.OrderByDescending(f => f.FechaEmision).ThenByDescending(f => f.Id), pagina, busqueda));
         }
 
         public async Task<ServiceResult<List<Factura>>> MisFacturasAsync(int usuarioId)

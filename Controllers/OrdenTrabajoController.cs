@@ -31,7 +31,7 @@ namespace MecaniCar360.Controllers
 
         [HttpGet]
         [Permiso("ORDEN_VER")]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? busqueda = null, string? filtro = null, int pagina = 1)
         {
             var usuarioSolicitanteId = ObtenerUsuarioId();
 
@@ -42,8 +42,8 @@ namespace MecaniCar360.Controllers
 
             var resultado =
                 await _ordenTrabajoService
-                    .ObtenerTodasAsync(
-                        usuarioSolicitanteId.Value);
+                    .ObtenerPaginaAsync(
+                        usuarioSolicitanteId.Value, busqueda, filtro, ModelState.IsValid ? pagina : 1);
 
             if (!resultado.Exitoso)
             {
@@ -57,7 +57,8 @@ namespace MecaniCar360.Controllers
 
             ViewData["VerDetalle"] = await _permisos.TienePermisoAsync(usuarioSolicitanteId.Value, "ORDEN_VER_DETALLE");
             await PrepararNavegacionAsync(usuarioSolicitanteId.Value);
-            return View(resultado.Data);
+            ViewData["Pagina"] = resultado.Data;
+            return View(resultado.Data!.Items);
         }
 
 

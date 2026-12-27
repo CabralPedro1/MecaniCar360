@@ -15,6 +15,7 @@ public class ClientesOperativosViewModel
 {
     public string? Busqueda { get; set; }
     public List<ClienteOperativoViewModel> Clientes { get; set; } = new();
+    public IPagina? Pagina { get; set; }
 }
 
 public class ClienteDetalleOperativoViewModel

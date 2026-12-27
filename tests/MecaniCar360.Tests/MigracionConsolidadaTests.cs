@@ -23,7 +23,8 @@ public class MigracionConsolidadaTests
             .OrderBy(id => id, StringComparer.Ordinal);
         // Toda migración posterior a la consolidada es incremental y debe declararse aquí.
         Assert.Equal(new[] { "20261217012633_InitialCreate", "20261226003000_CatalogoServicios", "20261226010000_AceptacionYAnticipacion",
-            "20261227200000_AnulacionesYGarantiaAplicada", "20261227210000_RecordatoriosAlCliente" }, ids);
+            "20261227200000_AnulacionesYGarantiaAplicada", "20261227210000_RecordatoriosAlCliente",
+            "20261227220000_CierresDeCaja" }, ids);
     }
 
     [Fact]

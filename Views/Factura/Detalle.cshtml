@@ -78,6 +78,15 @@
         <a asp-controller="PortalCliente" asp-action="Orden" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-outline-secondary">Ver mi orden</a>
     }
     <a asp-action="@(propia ? "MisFacturas" : "Index")" class="btn btn-secondary">Volver</a>
+    <a asp-action="@(propia ? "PdfPropio" : "Pdf")" asp-route-facturaId="@Model.Id" class="btn btn-outline-primary">Descargar PDF</a>
+    @if (!propia && !anulada && !string.IsNullOrWhiteSpace(turno.Cliente.Email))
+    {
+        <form asp-action="EnviarPorCorreo" method="post" data-confirmar="¿Enviar la factura al cliente?" data-confirmar-detalle="Se envía el PDF a @turno.Cliente.Email." data-confirmar-boton="Enviar" data-confirmar-tipo="principal">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="facturaId" value="@Model.Id" />
+            <button type="submit" class="btn btn-outline-primary">Enviar por correo</button>
+        </form>
+    }
     @if (verPagos)
     {
         <a asp-action="@(propia ? "PagosPropios" : "Pagos")" asp-route-facturaId="@Model.Id" class="btn btn-outline-primary">Historial de pagos</a>

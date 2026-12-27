@@ -7,4 +7,5 @@ public sealed record ListaOrdenesViewModel(
     bool MostrarPersonas = false,
     bool Asignar = false,
     bool Tomar = false,
-    bool FiltrarEstado = false);
+    bool FiltrarEstado = false,
+    bool BuscarEnPantalla = true);

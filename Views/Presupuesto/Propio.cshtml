@@ -10,6 +10,7 @@
 <header class="mc-page-header"><h1>Presupuesto — versión @Model.NumeroVersion</h1></header>
 <div class="mb-3 mc-actions">
     <a asp-controller="PortalCliente" asp-action="MisPresupuestos" class="btn btn-secondary">Volver a mis presupuestos</a>
+    <a asp-action="PdfPropio" asp-route-ordenTrabajoId="@Model.Presupuesto.OrdenTrabajoId" class="btn btn-outline-primary">Descargar PDF</a>
     @if (await Permisos.TienePermisoAsync(usuarioId, "CLIENTE_ORDEN_VER")) {
         <a asp-controller="PortalCliente" asp-action="Orden" asp-route-id="@Model.Presupuesto.OrdenTrabajoId" class="btn btn-outline-primary">Ver orden</a>
     }
