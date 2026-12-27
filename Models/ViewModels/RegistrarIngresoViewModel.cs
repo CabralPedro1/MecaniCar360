@@ -21,10 +21,13 @@ public sealed class RegistrarIngresoViewModel : IValidatableObject
     public bool ConfirmarKilometrajeMenor { get; set; }
     public bool AceptaPrecioServicio { get; set; }
 
+    public int? GarantiaId { get; set; }
+
     [BindNever, ValidateNever] public Turno? Turno { get; set; }
     /// Motivo por el que el turno no admite el ingreso en este momento.
     [BindNever, ValidateNever] public string? AvisoHorario { get; set; }
     [BindNever, ValidateNever] public List<Vehiculo> Vehiculos { get; set; } = new();
+    [BindNever, ValidateNever] public List<MecaniCar360.Services.GarantiaVigente> Garantias { get; set; } = new();
 
     public IEnumerable<ValidationResult> Validate(ValidationContext context)
     {

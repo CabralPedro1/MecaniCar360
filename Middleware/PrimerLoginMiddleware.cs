@@ -34,6 +34,14 @@ public sealed class PrimerLoginMiddleware
             await _next(context);
             return;
         }
+        // Ídem la página integrada de 400, 404, etc.: redirigir aquí reemplazaría el código de error original.
+        if (action?.ControllerTypeInfo.AsType() == typeof(HomeController) &&
+            action.ActionName == nameof(HomeController.Estado) &&
+            context.Features.Get<IStatusCodeReExecuteFeature>() != null)
+        {
+            await _next(context);
+            return;
+        }
 
         if (!int.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var usuarioId))
         {

@@ -19,11 +19,13 @@ namespace MecaniCar360.Controllers
         [HttpGet("/Factura")]
         [HttpGet("/Factura/Index")]
         [Permiso("FACTURA_VER")]
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> Index(string? busqueda = null, int pagina = 1)
         {
             if (UsuarioId() is not int usuarioId) return Forbid();
-            var resultado = await _facturaService.ListarAsync(usuarioId);
-            return resultado.Exitoso ? View(resultado.Data) : Forbid();
+            var resultado = await _facturaService.ListarAsync(usuarioId, busqueda, ModelState.IsValid ? pagina : 1);
+            if (!resultado.Exitoso) return Forbid();
+            ViewData["Pagina"] = resultado.Data;
+            return View(resultado.Data!.Items);
         }
 
         [HttpGet]
@@ -131,6 +133,48 @@ namespace MecaniCar360.Controllers
             // Mantener el saldo observado al enviar: un POST repetido no se vuelve a cobrar.
             // El enlace Actualizar permite revisar el saldo antes de un nuevo intento.
             return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Permiso("FACTURA_ANULAR")]
+        public async Task<IActionResult> Anular(int facturaId, string? motivo) =>
+            await EjecutarYVolver(facturaId, actor => _facturaService.AnularFacturaAsync(facturaId, motivo, actor));
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Permiso("FACTURA_ANULAR")]
+        public async Task<IActionResult> AnularPago(int facturaId, int pagoId, string? motivo) =>
+            await EjecutarYVolver(facturaId, actor => _facturaService.AnularPagoAsync(facturaId, pagoId, motivo, actor));
+
+        [HttpGet]
+        [Permiso("FACTURA_VER")]
+        public Task<IActionResult> Pdf(int facturaId, [FromServices] ComprobantesService comprobantes) => Descargar(facturaId, comprobantes, false);
+
+        [HttpGet]
+        [Permiso("CLIENTE_FACTURA_VER")]
+        public Task<IActionResult> PdfPropio(int facturaId, [FromServices] ComprobantesService comprobantes) => Descargar(facturaId, comprobantes, true);
+
+        private async Task<IActionResult> Descargar(int facturaId, ComprobantesService comprobantes, bool propia)
+        {
+            if (UsuarioId() is not int usuarioId) return Forbid();
+            var r = await comprobantes.FacturaAsync(facturaId, usuarioId, propia);
+            return r.Exitoso ? File(r.Data!.Contenido, "application/pdf", r.Data.Nombre) : NotFound();
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Permiso("FACTURA_VER")]
+        public async Task<IActionResult> EnviarPorCorreo(int facturaId, [FromServices] ComprobantesService comprobantes) =>
+            await EjecutarYVolver(facturaId, actor => comprobantes.EnviarFacturaAsync(facturaId, actor));
+
+        private async Task<IActionResult> EjecutarYVolver(int facturaId, Func<int, Task<ServiceResult>> operacion)
+        {
+            if (UsuarioId() is not int usuarioId) return Forbid();
+            if (!ModelState.IsValid) return BadRequest("Datos inválidos.");
+            var resultado = await operacion(usuarioId);
+            TempData[resultado.Exitoso ? "Ok" : "Error"] = resultado.Mensaje;
+            return RedirectToAction(nameof(PorId), new { facturaId });
         }
 
         private IActionResult Mostrar(ServiceResult<Factura> resultado, string vista) =>

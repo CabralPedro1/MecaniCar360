@@ -41,6 +41,7 @@
     await Agregar("Inventario", "Órdenes de compra", "OrdenCompra", "Index", "COMPRA_VER");
 
     if (await Tiene("FACTURA_VER")) enlaces.Add(("Facturación", "Facturas", "Factura", "Index"));
+    await Agregar("Facturación", "Cierre de caja", "Caja", "Index", "PAGO_VER");
     await Agregar("Facturación", "Garantías", "Garantia", "Index", "GARANTIA_VER");
 
     if (administrador && await Tiene("PERSONA_VER") && await Tiene("USUARIO_VER"))

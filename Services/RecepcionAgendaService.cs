@@ -72,13 +72,14 @@ public sealed class RecepcionAgendaService(MecaniCarContext db, PermisoService p
         }
         catch { if (tx != null) await tx.RollbackAsync(ct); db.ChangeTracker.Clear(); throw; }
     }
-    public async Task<ServiceResult> GuardarAsync(int actor, int cupo, int tolerancia, DateTime? fecha = null, bool eliminar = false, int? diasMaximos = null)
+    public async Task<ServiceResult> GuardarAsync(int actor, int cupo, int tolerancia, DateTime? fecha = null, bool eliminar = false, int? diasMaximos = null, int? mesesSinVolver = null)
     {
         if (!await permisos.EsAdministradorAsync(actor) || !await permisos.TienePermisoAsync(actor, "TURNO_MODIFICAR"))
             return ServiceResult.Error("Acceso reservado a ADMIN.");
         if (cupo < 0 || tolerancia < 0 || tolerancia > 1440 || fecha?.Date == DateTime.MaxValue.Date)
             return ServiceResult.Error("Revise cupo y tolerancia (0 a 1440 minutos).");
         if (diasMaximos is < 1 or > 365) return ServiceResult.Error("La anticipación máxima debe estar entre 1 y 365 días.");
+        if (mesesSinVolver is < 0 or > 24) return ServiceResult.Error("El recordatorio para volver debe estar entre 0 y 24 meses.");
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         try
         {
@@ -95,10 +96,10 @@ public sealed class RecepcionAgendaService(MecaniCarContext db, PermisoService p
                 else if (excepcion == null) db.CuposRecepcionFecha.Add(new CupoRecepcionFecha { Fecha = dia, Cupo = cupo });
                 else excepcion.Cupo = cupo;
             }
-            else { config.CupoDiario = cupo; config.ToleranciaMinutos = tolerancia; config.DiasMaximosReserva = diasMaximos ?? config.DiasMaximosReserva; }
+            else { config.CupoDiario = cupo; config.ToleranciaMinutos = tolerancia; config.DiasMaximosReserva = diasMaximos ?? config.DiasMaximosReserva; config.MesesSinVolver = mesesSinVolver ?? config.MesesSinVolver; }
             if (auditoria == null) throw new InvalidOperationException("Auditoría no disponible.");
             auditoria.RegistrarOperacion("AGENDA_CONFIGURADA", "ConfiguracionRecepcion", 1, actor,
-                fecha.HasValue ? $"Fecha {fecha:yyyy-MM-dd}; cupo {cupo}; eliminar excepción {eliminar}." : $"Cupo diario {cupo}; tolerancia {tolerancia} minutos; anticipación máxima {config.DiasMaximosReserva} días.");
+                fecha.HasValue ? $"Fecha {fecha:yyyy-MM-dd}; cupo {cupo}; eliminar excepción {eliminar}." : $"Cupo diario {cupo}; tolerancia {tolerancia} minutos; anticipación máxima {config.DiasMaximosReserva} días; recordatorio para volver: {(config.MesesSinVolver == 0 ? "desactivado" : $"{config.MesesSinVolver} meses")}.");
             await db.SaveChangesAsync();
             var resumenDia = fecha.HasValue ? await DiaAsync(fecha.Value) : (Cupo: 0, Ocupados: 0);
             var exceso = fecha.HasValue ? resumenDia.Ocupados > resumenDia.Cupo :
@@ -117,7 +118,7 @@ public sealed class RecepcionAgendaService(MecaniCarContext db, PermisoService p
         await ActualizarAusenciasAsync();
         var c = await ConfiguracionAsync(); var dia = await DiaAsync(fecha);
         var presentes = db.IngresosVehiculo.AsNoTracking().Where(i => i.FechaEgreso == null);
-        return new() { CupoDiario = c.CupoDiario, ToleranciaMinutos = c.ToleranciaMinutos, DiasMaximosReserva = c.DiasMaximosReserva, Fecha = fecha.Date,
+        return new() { CupoDiario = c.CupoDiario, ToleranciaMinutos = c.ToleranciaMinutos, DiasMaximosReserva = c.DiasMaximosReserva, MesesSinVolver = c.MesesSinVolver, Fecha = fecha.Date,
             CupoFecha = dia.Cupo, Ocupados = dia.Ocupados,
             Excepciones = await db.CuposRecepcionFecha.AsNoTracking().OrderBy(e => e.Fecha).ToListAsync(),
             Presentes = await presentes.CountAsync(),

@@ -28,7 +28,7 @@
 else
 {
     <div class="table-responsive" role="region" aria-label="Tabla desplazable" tabindex="0">
-        <table class="table table-striped mc-table" data-mc-filtrable data-mc-sin-busqueda>
+        <table class="table table-striped mc-table">
             <thead class="mc-table-heading"><tr><th scope="col">Nombre</th><th scope="col">Apellido</th><th scope="col">DNI</th><th scope="col">Estado</th><th scope="col">Ficha</th></tr></thead>
             <tbody>
             @foreach (var cliente in Model.Clientes)
@@ -44,4 +44,5 @@ else
         </table>
     </div>
 }
+@if (ViewData["Pagina"] is MecaniCar360.Models.ViewModels.IPagina paginas) { <partial name="_Paginacion" model="paginas" /> }
 </div>

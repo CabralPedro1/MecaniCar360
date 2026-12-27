@@ -13,7 +13,7 @@ public class ControlHistorialMigracionesSqlTests
     private static SqlConnectionStringBuilder Base()
     {
         var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("MC360_SEG_CONNECTION"));
-        Assert.True(cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO" && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_") && cs.IntegratedSecurity);
+        Assert.True(ServidorSqlDePrueba.Permitido(cs.DataSource) && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_") && cs.IntegratedSecurity);
         return cs;
     }
 
@@ -85,7 +85,7 @@ public class ControlHistorialMigracionesSqlTests
             using (var db = Ctx(cs)) { db.Database.Migrate(); }
             using (var db = Ctx(cs)) { var r = ControlHistorialMigraciones.Evaluar(db); Assert.Equal(EstadoHistorialMigraciones.Consolidada, r.Estado); Assert.True(r.PuedeMigrar); ControlHistorialMigraciones.ExigirCompatible(db); }
             // Un segundo arranque no tiene migraciones pendientes ni intenta recrear el esquema.
-            using (var db = Ctx(cs)) { Assert.Empty(db.Database.GetPendingMigrations()); Assert.Single(db.Database.GetAppliedMigrations()); }
+            using (var db = Ctx(cs)) { Assert.Empty(db.Database.GetPendingMigrations()); Assert.Equal(db.Database.GetMigrations(), db.Database.GetAppliedMigrations()); }
         }, "");
     }
 

@@ -3,13 +3,14 @@ using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
 using MecaniCar360.Models.Enums;
+using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Patterns.Strategy;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace MecaniCar360.Services
 {
-    public class FacturaService
+    public partial class FacturaService
     {
         private readonly MecaniCarContext _context;
         private readonly NotificacionService _notificaciones;
@@ -23,19 +24,27 @@ namespace MecaniCar360.Services
             _permisos = permisos;
         }
 
-        public async Task<ServiceResult<List<Factura>>> ListarAsync(int usuarioId)
+        public async Task<ServiceResult<Pagina<Factura>>> ListarAsync(int usuarioId, string? busqueda = null, int pagina = 1)
         {
             if (await UsuarioAsync(usuarioId, "FACTURA_VER") == null)
-                return ServiceResult<List<Factura>>.Error("No tiene permiso para consultar facturas.");
-            return ServiceResult<List<Factura>>.Ok(await Consulta()
-                .OrderByDescending(f => f.FechaEmision).ThenByDescending(f => f.Id).ToListAsync());
+                return ServiceResult<Pagina<Factura>>.Error("No tiene permiso para consultar facturas.");
+            var consulta = Consulta(incluirAnuladas: true);
+            foreach (var palabra in Pagina<Factura>.Palabras(busqueda))
+            {
+                var orden = int.TryParse(palabra.TrimStart('#'), out var n) ? n : 0;
+                consulta = consulta.Where(f => f.OrdenTrabajoId == orden || f.NumeroFactura.Contains(palabra) ||
+                    f.OrdenTrabajo.IngresoVehiculo.ClienteNombreSnapshot.Contains(palabra) ||
+                    f.OrdenTrabajo.IngresoVehiculo.VehiculoPatenteSnapshot.Contains(palabra));
+            }
+            return ServiceResult<Pagina<Factura>>.Ok(await Pagina<Factura>.CrearAsync(
+                consulta.OrderByDescending(f => f.FechaEmision).ThenByDescending(f => f.Id), pagina, busqueda));
         }
 
         public async Task<ServiceResult<List<Factura>>> MisFacturasAsync(int usuarioId)
         {
             var usuario = await UsuarioAsync(usuarioId, "CLIENTE_FACTURA_VER");
             if (usuario == null) return ServiceResult<List<Factura>>.Error("No tiene permiso para consultar sus facturas.");
-            return ServiceResult<List<Factura>>.Ok(await Consulta()
+            return ServiceResult<List<Factura>>.Ok(await Consulta(incluirAnuladas: true)
                 .Where(f => f.OrdenTrabajo.IngresoVehiculo.Turno.ClienteId == usuario.PersonaId)
                 .OrderByDescending(f => f.FechaEmision).ThenByDescending(f => f.Id).ToListAsync());
         }
@@ -44,10 +53,10 @@ namespace MecaniCar360.Services
             ConsultarAsync(Consulta().Where(f => f.OrdenTrabajoId == ordenTrabajoId), usuarioId, "FACTURA_VER");
 
         public Task<ServiceResult<Factura>> ObtenerPorIdAsync(int facturaId, int usuarioId) =>
-            ConsultarAsync(Consulta().Where(f => f.Id == facturaId), usuarioId, "FACTURA_VER");
+            ConsultarAsync(Consulta(incluirAnuladas: true).Where(f => f.Id == facturaId), usuarioId, "FACTURA_VER");
 
         public Task<ServiceResult<Factura>> ObtenerPropiaAsync(int facturaId, int usuarioId) =>
-            ConsultarAsync(Consulta().Where(f => f.Id == facturaId), usuarioId, "CLIENTE_FACTURA_VER", true);
+            ConsultarAsync(Consulta(incluirAnuladas: true).Where(f => f.Id == facturaId), usuarioId, "CLIENTE_FACTURA_VER", true);
 
         public Task<ServiceResult<Factura>> ObtenerPorOrdenPropiaAsync(int ordenTrabajoId, int usuarioId) =>
             ConsultarAsync(Consulta().Where(f => f.OrdenTrabajoId == ordenTrabajoId), usuarioId, "CLIENTE_FACTURA_VER", true);
@@ -56,7 +65,7 @@ namespace MecaniCar360.Services
             ConsultarAsync(Consulta().Where(f => f.Id == facturaId), usuarioId, "PAGO_REGISTRAR");
 
         public Task<ServiceResult<Factura>> ObtenerPagosAsync(int facturaId, int usuarioId) =>
-            ConsultarAsync(Consulta().Where(f => f.Id == facturaId), usuarioId, "PAGO_VER");
+            ConsultarAsync(Consulta(incluirAnuladas: true).Where(f => f.Id == facturaId), usuarioId, "PAGO_VER");
 
         private async Task<ServiceResult<Factura>> ConsultarAsync(IQueryable<Factura> consulta,
             int usuarioId, string patente, bool propia = false)
@@ -70,6 +79,8 @@ namespace MecaniCar360.Services
                 await _permisos.TienePermisoAsync(usuarioId, "PAGO_VER") ||
                 await _permisos.TienePermisoAsync(usuarioId, "PAGO_REGISTRAR"))
                 consulta = consulta.Include(f => f.Pagos).ThenInclude(p => p.RegistradoPorUsuario);
+            // El motivo de una anulación es interno: el cliente ve el estado, no la explicación del taller.
+            if (!propia) consulta = consulta.Include(f => f.Anulaciones).ThenInclude(a => a.Usuario);
             var factura = await consulta.Include(f => f.Items).FirstOrDefaultAsync();
             return factura == null ? ServiceResult<Factura>.Error("No tiene acceso a esta factura o no existe.")
                 : ServiceResult<Factura>.Ok(factura);
@@ -175,7 +186,9 @@ namespace MecaniCar360.Services
                     if (await _context.PresupuestoVersiones.AnyAsync(v => v.PresupuestoId == presupuesto.Id &&
                             v.NumeroVersion > version.NumeroVersion && v.Decision == EstadoPresupuestoVersion.Pendiente))
                         return ServiceResult<Factura>.Error("Hay una ampliación pendiente de decisión: resuélvala antes de facturar.");
-                    if (!ImporteValido(version.Total) || version.Items.Count == 0 ||
+                    // Un trabajo cubierto por garantía puede no dejar nada a cobrar; sin garantía, el total debe ser positivo.
+                    var enGarantia = await _context.IngresosVehiculo.AnyAsync(i => i.Id == orden.IngresoVehiculoId && i.GarantiaAplicadaId != null);
+                    if (!(ImporteValido(version.Total) || enGarantia && version.Total == 0m) || version.Items.Count == 0 ||
                         version.Items.Any(i => i.Cantidad <= 0 || i.PrecioUnitario < 0 ||
                             string.IsNullOrWhiteSpace(i.Descripcion)) ||
                         version.Items.Sum(i => i.Subtotal) != version.Total)
@@ -257,7 +270,8 @@ namespace MecaniCar360.Services
                     .FirstAsync();
                 var factura = await _context.Facturas.FromSqlInterpolated(
                     $"SELECT * FROM [Facturas] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {facturaId}")
-                    .FirstAsync();
+                    .FirstOrDefaultAsync();
+                if (factura == null) return ServiceResult<Factura>.Error("La factura fue anulada. No admite pagos.");
                 await _context.Entry(factura).ReloadAsync();
                 if (!Enum.IsDefined(factura.Estado))
                     return ServiceResult<Factura>.Error("La factura tiene un estado no admitido. Debe revisarse antes de registrar pagos.");
@@ -323,7 +337,9 @@ namespace MecaniCar360.Services
             Descripcion = DescripcionDiagnostico, Cantidad = 1, PrecioUnitario = costo
         };
 
-        private IQueryable<Factura> Consulta() => _context.Facturas.AsNoTracking()
+        // El contexto oculta las facturas anuladas (no cuentan para la orden, los saldos ni los reportes); sólo se piden para consultarlas.
+        private IQueryable<Factura> Consulta(bool incluirAnuladas = false) =>
+            (incluirAnuladas ? _context.Facturas.IgnoreQueryFilters() : _context.Facturas).AsNoTracking()
             .Include(f => f.OrdenTrabajo).ThenInclude(o => o.IngresoVehiculo).ThenInclude(i => i.Turno).ThenInclude(t => t.Cliente)
             .Include(f => f.OrdenTrabajo).ThenInclude(o => o.IngresoVehiculo!).ThenInclude(i => i.Vehiculo).ThenInclude(v => v!.Marca)
             .Include(f => f.OrdenTrabajo).ThenInclude(o => o.IngresoVehiculo!).ThenInclude(i => i.Vehiculo).ThenInclude(v => v!.Modelo);

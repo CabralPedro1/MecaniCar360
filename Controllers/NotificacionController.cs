@@ -53,6 +53,8 @@ public sealed class NotificacionController(NotificacionService notificaciones) :
                 RedirectToAction("Orden", "PortalCliente", new { id = n.RecursoId }),
             TipoRecursoNotificacion.FacturaPropia => RedirectToAction("DetallePropio", "Factura", new { facturaId = n.RecursoId }),
             TipoRecursoNotificacion.GarantiaPropia => RedirectToAction("DetallePropio", "Garantia", new { id = n.RecursoId }),
+            TipoRecursoNotificacion.TurnoPropio => RedirectToAction("Turno", "PortalCliente", new { id = n.RecursoId }),
+            TipoRecursoNotificacion.NuevoTurno => RedirectToAction("NuevoTurno", "PortalCliente"),
             TipoRecursoNotificacion.OrdenTrabajo => RedirectToAction("Detalle", "OrdenTrabajo", new { id = n.RecursoId }),
             TipoRecursoNotificacion.Turno => RedirectToAction("Detalle", "Turno", new { id = n.RecursoId }),
             TipoRecursoNotificacion.Repuesto => RedirectToAction("Detalle", "Stock", new { id = n.RecursoId }),

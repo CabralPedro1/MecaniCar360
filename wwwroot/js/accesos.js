@@ -93,6 +93,7 @@
     // El filtro es local: el término no viaja por URL ni se conserva entre sesiones.
     for (const list of document.querySelectorAll('[data-mc-list]')) {
         const bar = list.querySelector('.mc-filter-orders');
+        if (!bar) { openTarget(); continue; } // La búsqueda la resuelve el servidor.
         const field = bar.querySelector('input');
         const counter = bar.querySelector('output');
         const buttons = bar.querySelectorAll('button[data-filter]');

@@ -39,7 +39,7 @@ namespace MecaniCar360.Services
         }
 
         public async Task<ServiceResult<ClientesOperativosViewModel>> ObtenerClientesOperativosAsync(
-            int usuarioSolicitanteId, string? busqueda)
+            int usuarioSolicitanteId, string? busqueda, int pagina = 1)
         {
             if ((!await _permisoService.EsAdministradorAsync(usuarioSolicitanteId) && !await _permisoService.EsCajaAsync(usuarioSolicitanteId)) ||
                 !await _permisoService.TienePermisoAsync(usuarioSolicitanteId, "PERSONA_VER"))
@@ -53,12 +53,9 @@ namespace MecaniCar360.Services
                     ((p.Apellido ?? "") + " " + (p.Nombre ?? "")).Contains(texto) ||
                     (p.Dni ?? "").Contains(texto));
 
-            return ServiceResult<ClientesOperativosViewModel>.Ok(new ClientesOperativosViewModel
-            {
-                Busqueda = texto,
-                Clientes = await consulta.OrderBy(p => p.Apellido).ThenBy(p => p.Nombre).ThenBy(p => p.Id)
-                    .Select(p => new ClienteOperativoViewModel { Id = p.Id, Nombre = p.Nombre, Apellido = p.Apellido, Dni = p.Dni, Activo = p.Activo }).ToListAsync()
-            });
+            var lista = await Pagina<ClienteOperativoViewModel>.CrearAsync(consulta.OrderBy(p => p.Apellido).ThenBy(p => p.Nombre).ThenBy(p => p.Id)
+                    .Select(p => new ClienteOperativoViewModel { Id = p.Id, Nombre = p.Nombre, Apellido = p.Apellido, Dni = p.Dni, Activo = p.Activo }), pagina, texto);
+            return ServiceResult<ClientesOperativosViewModel>.Ok(new ClientesOperativosViewModel { Busqueda = texto, Clientes = lista.Items.ToList(), Pagina = lista });
         }
 
         public async Task<ServiceResult<ClienteDetalleOperativoViewModel>> ObtenerClienteOperativoAsync(

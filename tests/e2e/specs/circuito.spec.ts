@@ -32,7 +32,13 @@ test('reserva a entrega, servicio manual y aislamiento de propietario @circuito'
     await expect(page).not.toHaveURL(/Account\/Login/);
   }
   async function submit(page: Page, name: string) {
-    await Promise.all([page.waitForNavigation(), page.getByRole('button', { name, exact: true }).click()]);
+    const boton = page.getByRole('button', { name, exact: true });
+    // Las acciones críticas abren la ventana de confirmación antes de enviar.
+    const confirma = await boton.evaluate(b => Boolean(b.closest('form')?.dataset.confirmar));
+    await Promise.all([page.waitForNavigation(), (async () => {
+      await boton.click();
+      if (confirma) await page.getByRole('alertdialog').locator('button').last().click();
+    })()]);
   }
   async function state(page: Page, expected: string) {
     const status = page.locator('.mc-order-detail .mc-page-header [data-state]');

@@ -23,6 +23,7 @@
 <dt>Accesorios</dt><dd>@Model.Accesorios</dd>
 <dt>Otros</dt><dd>@(Model.OtrosAccesorios ?? "No declarados")</dd>
 <dt>Observaciones de recepción</dt><dd>@(Model.ObservacionesRecepcion ?? "Sin observaciones")</dd>
+@if (Model.GarantiaAplicadaId != null) { <dt>Garantía aplicada</dt><dd>#@Model.GarantiaAplicadaId</dd> }
 <dt>Modalidad</dt><dd>@(Model.ClienteEspera ? "Permanece esperando" : "Deja el vehículo")</dd>
 <dt>Verificado con cliente</dt><dd>@(Model.DatosVerificadosConCliente ? "Si" : "No")</dd>
 <dt>Operador</dt><dd>Usuario #@Model.RegistradoPorUsuarioId</dd>

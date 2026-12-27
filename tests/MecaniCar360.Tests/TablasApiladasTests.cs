@@ -16,6 +16,7 @@ public class TablasApiladasTests
 
     [Theory]
     [InlineData("Views/Factura/Index.cshtml")]
+    [InlineData("Views/Caja/Index.cshtml")]
     [InlineData("Views/Factura/MisFacturas.cshtml")]
     [InlineData("Views/Proveedor/Index.cshtml")]
     [InlineData("Views/Servicio/Index.cshtml")]

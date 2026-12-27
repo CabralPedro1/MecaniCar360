@@ -168,12 +168,11 @@
                                 <form asp-action="Desactivar"
                                       asp-route-id="@persona.Id"
                                       method="post"
-                                      class="d-inline">
+                                      class="d-inline" data-confirmar="¿Desactivar a @persona.Nombre @persona.Apellido?" data-confirmar-detalle="No podrá iniciar sesión ni usarse en operaciones nuevas. Puede volver a activarse cuando quiera.">
 
                                     @Html.AntiForgeryToken()
 
-                                    <button class="btn btn-danger btn-sm"
-                                            onclick="return confirm('¿Desea desactivar esta persona?')">
+                                    <button class="btn btn-danger btn-sm">
 
                                         Desactivar
 

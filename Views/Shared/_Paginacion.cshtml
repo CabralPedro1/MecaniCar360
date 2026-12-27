@@ -1,0 +1,19 @@
+@model MecaniCar360.Models.ViewModels.IPagina
+@{
+    // Conserva los demás filtros de la pantalla y cambia sólo la página.
+    string Ruta(int n)
+    {
+        var q = Context.Request.Query.Where(p => !string.Equals(p.Key, "pagina", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(p => p.Value.Select(v => new KeyValuePair<string, string?>(p.Key, v)))
+            .Append(new KeyValuePair<string, string?>("pagina", n.ToString()));
+        return Context.Request.Path + QueryString.Create(q);
+    }
+}
+@if (Model.Paginas > 1)
+{
+    <nav class="mc-actions my-3" aria-label="Páginas">
+        @if (Model.Numero > 1) { <a class="btn btn-sm btn-outline-secondary" href="@Ruta(Model.Numero - 1)">Anterior</a> }
+        <span>Página @Model.Numero de @Model.Paginas · @Model.Total registros</span>
+        @if (Model.Numero < Model.Paginas) { <a class="btn btn-sm btn-outline-secondary" href="@Ruta(Model.Numero + 1)">Siguiente</a> }
+    </nav>
+}

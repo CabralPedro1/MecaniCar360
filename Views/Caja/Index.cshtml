@@ -1,0 +1,60 @@
+@model MecaniCar360.Models.ViewModels.CajaViewModel
+@using MecaniCar360.Models.Enums
+@using System.Security.Claims
+@inject MecaniCar360.Services.PermisoService Permisos
+@{
+    ViewData["Title"] = "Cierre de caja";
+    int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor);
+    string Medio(MetodoPago m) => m switch { MetodoPago.TarjetaCredito => "Tarjeta de crédito", MetodoPago.TarjetaDebito => "Tarjeta de débito", _ => m.ToString() };
+    var efectivo = Model.Neto(MetodoPago.Efectivo);
+}
+<div class="mc-components">
+<header class="mc-page-header"><div><h1>Cierre de caja</h1><p>Cobros desde el @Model.Desde.ToString("dd/MM/yyyy HH:mm"): @Model.CantidadPagos pago(s).</p></div></header>
+<partial name="_Mensajes" />
+<div class="table-responsive" role="region" aria-label="Cobros por medio de pago" tabindex="0"><table class="table mc-table mc-table--apilada">
+    <thead class="mc-table-heading"><tr><th scope="col">Medio</th><th scope="col" class="text-end">Cobrado</th><th scope="col" class="text-end">Devuelto</th><th scope="col" class="text-end">Neto</th></tr></thead>
+    <tbody>
+    @foreach (var m in Model.Medios)
+    {
+        <tr><td data-label="Medio">@Medio(m.Medio)</td><td data-label="Cobrado" class="text-end">@m.Cobrado.ToString("C2")</td><td data-label="Devuelto" class="text-end">@m.Devuelto.ToString("C2")</td><td data-label="Neto" class="text-end">@m.Neto.ToString("C2")</td></tr>
+    }
+    </tbody>
+</table></div>
+<p class="fs-5"><strong>Total: @Model.Total.ToString("C2")</strong></p>
+<p class="text-muted">«Devuelto» son pagos de un cierre anterior que se anularon después.</p>
+@if (await Permisos.TienePermisoAsync(actor, "PAGO_REGISTRAR"))
+{
+    <h2>Cerrar la caja</h2>
+    <form asp-action="Cerrar" method="post" class="mc-form-panel mb-4" data-confirmar="¿Cerrar la caja?" data-confirmar-detalle="El cierre no se puede modificar. Lo que se cobre después entra en el próximo." data-confirmar-campos="fondo contado" data-confirmar-boton="Cerrar caja" data-confirmar-tipo="principal">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="totalVisto" value="@Model.Total.ToString("0.00")" />
+        <label for="fondo" class="form-label">Efectivo que ya había para dar vuelto</label>
+        <input id="fondo" name="fondoInicial" type="text" inputmode="decimal" value="@Model.FondoSugerido.ToString("0.00")" class="form-control mb-2" required />
+        <label for="contado" class="form-label">Efectivo contado</label>
+        <input id="contado" name="contado" type="text" inputmode="decimal" class="form-control mb-2" required />
+        <p id="caja-diferencia" class="text-muted" role="status" data-efectivo="@efectivo.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)">Debería haber el fondo más @efectivo.ToString("C2") cobrados en efectivo.</p>
+        <label for="observaciones" class="form-label">Observaciones (obligatorias si hay diferencia)</label>
+        <textarea id="observaciones" name="observaciones" maxlength="500" class="form-control mb-2"></textarea>
+        <button type="submit" class="btn btn-primary">Cerrar caja</button>
+    </form>
+}
+<h2>Cierres anteriores</h2>
+@if (Model.Cierres.Total == 0)
+{
+    <div class="alert alert-info mc-empty">Todavía no hay cierres.</div>
+}
+else
+{
+    <div class="table-responsive" role="region" aria-label="Cierres anteriores" tabindex="0"><table class="table table-striped mc-table mc-table--apilada">
+        <thead class="mc-table-heading"><tr><th scope="col">Cierre</th><th scope="col">Usuario</th><th scope="col" class="text-end">Efectivo</th><th scope="col" class="text-end">Tarjetas</th><th scope="col" class="text-end">Transferencia</th><th scope="col" class="text-end">Total</th><th scope="col" class="text-end">Diferencia</th><th scope="col">Observaciones</th></tr></thead>
+        <tbody>
+        @foreach (var c in Model.Cierres.Items)
+        {
+            <tr><td data-label="Cierre">@c.Hasta.ToString("dd/MM/yyyy HH:mm")</td><td data-label="Usuario">@c.Usuario.Username</td><td data-label="Efectivo" class="text-end">@c.Efectivo.ToString("C2")</td><td data-label="Tarjetas" class="text-end">@((c.TarjetaCredito + c.TarjetaDebito).ToString("C2"))</td><td data-label="Transferencia" class="text-end">@c.Transferencia.ToString("C2")</td><td data-label="Total" class="text-end">@c.Total.ToString("C2")</td><td data-label="Diferencia" class="text-end @(c.Diferencia == 0 ? "" : "text-danger")">@c.Diferencia.ToString("C2")</td><td data-label="Observaciones">@(c.Observaciones ?? "—")</td></tr>
+        }
+        </tbody>
+    </table></div>
+    <partial name="_Paginacion" model="Model.Cierres" />
+}
+</div>
+@section Scripts { <script src="~/js/caja.js" asp-append-version="true"></script> }

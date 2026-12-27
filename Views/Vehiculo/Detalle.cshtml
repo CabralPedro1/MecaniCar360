@@ -47,7 +47,7 @@
         {
             <a asp-action="Editar" asp-route-id="@Model.Id" asp-route-personaId="@personaId" class="btn btn-warning">Editar</a>
         }
-        <form asp-action="CambiarEstado" method="post" class="d-inline" onsubmit="return confirm('¿Confirma el cambio de estado del vehículo?');">
+        <form asp-action="CambiarEstado" method="post" class="d-inline" data-confirmar="@(Model.Activo ? $"¿Desactivar el vehículo {Model.Patente}?" : null)" data-confirmar-detalle="No se podrán sacar turnos ni registrar ingresos con él. Puede volver a activarse cuando quiera.">
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@Model.Id" />
             <input type="hidden" name="personaId" value="@(personaId ?? 0)" />

@@ -16,7 +16,7 @@
 <ul class="list-group my-3">
 @foreach (var c in Model.Compatibilidades) {
     <li class="list-group-item">@c.Nombre
-    <form asp-action="CambiarCompatibilidad" method="post" class="d-inline">
+    <form asp-action="CambiarCompatibilidad" method="post" class="d-inline" data-confirmar="¿Retirar la compatibilidad con @c.Nombre?">
         @Html.AntiForgeryToken()
         <input type="hidden" name="repuestoId" value="@Model.RepuestoId" />
         <input type="hidden" name="modeloId" value="@c.ModeloId" />

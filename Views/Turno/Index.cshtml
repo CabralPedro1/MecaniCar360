@@ -49,7 +49,8 @@
                                     <div class="card-body p-2">
 
                                         <strong>@(t.Vehiculo?.Patente ?? "Atención inmediata")</strong> · @t.FechaInicio.ToString("HH:mm")<br />
-                                        @t.Cliente.Apellido, @t.Cliente.Nombre
+                                        @t.Cliente.Apellido, @t.Cliente.Nombre<br />
+                                        @MecaniCar360.Helpers.PresentacionTurno.Trabajo(t.ServicioNombre, t.Tipo)
 
                                         <div><span class="mc-state">@MecaniCar360.Helpers.PresentacionTurno.Estado(t.Estado)</span></div>
                                         <div class="mt-2 mc-actions">

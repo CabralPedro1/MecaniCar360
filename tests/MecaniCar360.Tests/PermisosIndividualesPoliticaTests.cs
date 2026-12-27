@@ -28,7 +28,7 @@ public sealed class PermisosIndividualesPoliticaTests
     public void TodaPatenteDelCatalogoEstaClasificada_YNingunaClasificadaEsFantasma()
     {
         var catalogo = CatalogoSembrado();
-        Assert.Equal(85, catalogo.Count);
+        Assert.Equal(86, catalogo.Count);
         Assert.Equal(catalogo.OrderBy(x => x), PoliticaPermisosIndividuales.Clasificadas.OrderBy(x => x));
         Assert.DoesNotContain("STOCK_MOVIMIENTO", catalogo);
     }

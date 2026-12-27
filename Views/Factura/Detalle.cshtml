@@ -1,4 +1,4 @@
-﻿@model Factura
+@model Factura
 @using MecaniCar360.Models.Enums
 @using System.Security.Claims
 @inject MecaniCar360.Services.PermisoService Permisos
@@ -11,10 +11,15 @@
     var totalPagado = Model.Pagos.Where(p => p.Estado == EstadoPago.Pagado).Sum(p => p.Monto);
     var saldo = Model.Total - totalPagado;
     var turno = Model.OrdenTrabajo.IngresoVehiculo.Turno;
+    var anulada = Model.Estado == EstadoFactura.Anulada;
+    var puedeAnular = !propia && !anulada && Model.OrdenTrabajo.IngresoVehiculo.FechaEgreso == null &&
+        Model.OrdenTrabajo.EstadoActual != EstadoOrden.Entregado && await Permisos.TienePermisoAsync(usuarioId, "FACTURA_ANULAR");
+    var pagosVigentes = Model.Pagos.Where(p => p.Estado == EstadoPago.Pagado).OrderBy(p => p.FechaPago).ToList();
 }
 <div class="mc-components">
 <header class="mc-page-header"><h1>Detalle de factura</h1></header>
 <partial name="_Mensajes" />
+@if (anulada) { <p class="alert alert-warning">Esta factura está anulada: no se cobra ni cuenta en los reportes.</p> }
 <div class="card mb-3"><div class="card-body">
     <p class="text-break"><strong>Número:</strong> @Model.NumeroFactura</p>
     <p><strong>Emisión:</strong> @Model.FechaEmision.ToString("dd/MM/yyyy HH:mm") · <strong>Estado:</strong> @Model.Estado</p>
@@ -46,7 +51,7 @@
         <dt>Total</dt>
         <dd class="fs-5"><strong>@Model.Total.ToString("C2")</strong></dd>
     </dl>
-    @if (verPagos || cobrar)
+    @if (!anulada && (verPagos || cobrar))
     {
         <p><strong>Total pagado:</strong> @totalPagado.ToString("C2") · <strong>Saldo:</strong> @saldo.ToString("C2")</p>
     }
@@ -56,12 +61,32 @@
     <h3 class="h5">Pagos registrados</h3>
     <partial name="_TablaPagos" model="Model" />
 }
+@if (Model.Anulaciones.Count > 0)
+{
+    <h3 class="h5">Anulaciones</h3>
+    <ul>
+    @foreach (var a in Model.Anulaciones.OrderBy(a => a.Fecha))
+    {
+        var pagoAnulado = Model.Pagos.FirstOrDefault(p => p.Id == a.PagoId);
+        <li>@a.Fecha.ToString("dd/MM/yyyy HH:mm") · @(a.PagoId == null ? "Factura" : pagoAnulado == null ? "Pago" : $"Pago de {pagoAnulado.Monto:C2}") · @a.Usuario.Username · @a.Motivo</li>
+    }
+    </ul>
+}
 <div class="mc-actions mb-3">
     @if (propia && await Permisos.TienePermisoAsync(usuarioId, "CLIENTE_ORDEN_VER"))
     {
         <a asp-controller="PortalCliente" asp-action="Orden" asp-route-id="@Model.OrdenTrabajoId" class="btn btn-outline-secondary">Ver mi orden</a>
     }
     <a asp-action="@(propia ? "MisFacturas" : "Index")" class="btn btn-secondary">Volver</a>
+    <a asp-action="@(propia ? "PdfPropio" : "Pdf")" asp-route-facturaId="@Model.Id" class="btn btn-outline-primary">Descargar PDF</a>
+    @if (!propia && !anulada && !string.IsNullOrWhiteSpace(turno.Cliente.Email))
+    {
+        <form asp-action="EnviarPorCorreo" method="post" data-confirmar="¿Enviar la factura al cliente?" data-confirmar-detalle="Se envía el PDF a @turno.Cliente.Email." data-confirmar-boton="Enviar" data-confirmar-tipo="principal">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="facturaId" value="@Model.Id" />
+            <button type="submit" class="btn btn-outline-primary">Enviar por correo</button>
+        </form>
+    }
     @if (verPagos)
     {
         <a asp-action="@(propia ? "PagosPropios" : "Pagos")" asp-route-facturaId="@Model.Id" class="btn btn-outline-primary">Historial de pagos</a>
@@ -79,12 +104,41 @@
         Model.OrdenTrabajo.EstadoActual is EstadoOrden.Finalizado or EstadoOrden.Rechazado &&
         Model.OrdenTrabajo.IngresoVehiculo.FechaEgreso == null)
     {
-        <form asp-controller="OrdenTrabajo" asp-action="Entregar" method="post">
+        <form asp-controller="OrdenTrabajo" asp-action="Entregar" method="post" data-confirmar="¿Entregar el vehículo?" data-confirmar-detalle="Se registra el egreso y la orden queda cerrada. No se puede deshacer." data-confirmar-tipo="principal">
             @Html.AntiForgeryToken()
             <input type="hidden" name="ordenTrabajoId" value="@Model.OrdenTrabajoId" />
             <button class="btn btn-dark" type="submit">Entregar vehículo</button>
         </form>
     }
 </div>
-
+@if (puedeAnular)
+{
+    <h3 class="h5">Corregir un error de carga</h3>
+    if (pagosVigentes.Count > 0)
+    {
+        <form asp-action="AnularPago" method="post" class="mc-form-panel mb-3" data-confirmar="¿Anular el pago?" data-confirmar-detalle="Deja de contar como cobrado y la factura vuelve a tener saldo. No se puede deshacer." data-confirmar-campos="pago-anular motivo-anular" data-confirmar-boton="Anular pago">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="facturaId" value="@Model.Id" />
+            <label for="pago-anular" class="form-label">Pago</label>
+            <select id="pago-anular" name="pagoId" class="form-select mb-2" required>
+                @if (pagosVigentes.Count > 1) { <option value="">Seleccione el pago</option> }
+                @foreach (var p in pagosVigentes) { <option value="@p.Id">@p.FechaPago.ToString("dd/MM/yyyy HH:mm") · @p.Monto.ToString("C2") · @p.MetodoPago</option> }
+            </select>
+            <label for="motivo-anular" class="form-label">Motivo</label>
+            <input id="motivo-anular" name="motivo" class="form-control mb-2" minlength="5" maxlength="500" required />
+            <p class="text-muted">Para anular la factura completa, anule antes todos sus pagos.</p>
+            <button type="submit" class="btn btn-outline-danger">Anular pago</button>
+        </form>
+    }
+    else
+    {
+        <form asp-action="Anular" method="post" class="mc-form-panel mb-3" data-confirmar="¿Anular la factura?" data-confirmar-detalle="La orden queda sin facturar y puede emitirse otra. No se puede deshacer." data-confirmar-campos="motivo-anular" data-confirmar-boton="Anular factura">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="facturaId" value="@Model.Id" />
+            <label for="motivo-anular" class="form-label">Motivo</label>
+            <input id="motivo-anular" name="motivo" class="form-control mb-2" minlength="5" maxlength="500" required />
+            <button type="submit" class="btn btn-outline-danger">Anular factura</button>
+        </form>
+    }
+}
 </div>

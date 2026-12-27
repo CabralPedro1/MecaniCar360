@@ -29,6 +29,6 @@ namespace MecaniCar360.Models
     {
         OrdenPropia = 1, PresupuestoPropio = 2, FacturaPropia = 3,
         GarantiaPropia = 4, OrdenTrabajo = 5, Turno = 6, Repuesto = 7,
-        SolicitudCalificacion = 8
+        SolicitudCalificacion = 8, TurnoPropio = 9, NuevoTurno = 10
     }
 }

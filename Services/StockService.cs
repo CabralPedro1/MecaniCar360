@@ -1,3 +1,4 @@
+using MecaniCar360.Models.ViewModels;
 using MecaniCar360.Data;
 using MecaniCar360.Models;
 using MecaniCar360.Models.DTOs;
@@ -50,21 +51,27 @@ namespace MecaniCar360.Services
             return ServiceResult<Repuesto>.Ok(repuesto);
         }
 
-        public async Task<ServiceResult<List<MovimientoStock>>> ObtenerMovimientosAsync(int usuarioSolicitanteId)
+        public async Task<ServiceResult<Pagina<MovimientoStock>>> ObtenerMovimientosAsync(int usuarioSolicitanteId, string? busqueda = null, int pagina = 1)
         {
-            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MOVIMIENTO_VER") || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "PROVEEDOR_VER")) return ServiceResult<List<MovimientoStock>>.Error("Acceso denegado.");
+            if (!await UsuarioAutorizadoAsync(usuarioSolicitanteId, "STOCK_MOVIMIENTO_VER") || !await UsuarioAutorizadoAsync(usuarioSolicitanteId, "PROVEEDOR_VER")) return ServiceResult<Pagina<MovimientoStock>>.Error("Acceso denegado.");
 
-            var movimientos = await _context.MovimientosStock
+            var consulta = _context.MovimientosStock.AsNoTracking();
+            foreach (var palabra in Pagina<MovimientoStock>.Palabras(busqueda))
+            {
+                var orden = int.TryParse(palabra.TrimStart('#'), out var n) ? n : 0;
+                consulta = consulta.Where(m => m.OrdenTrabajoId == orden || m.Repuesto.Nombre.Contains(palabra) || m.Repuesto.SKU.Contains(palabra) ||
+                    (m.ProveedorRepuesto != null && m.ProveedorRepuesto.Proveedor.Nombre.Contains(palabra)) || (m.Observaciones ?? "").Contains(palabra));
+            }
+            var movimientos = await Pagina<MovimientoStock>.CrearAsync(consulta
                 .Include(m => m.Repuesto)
                 .Include(m => m.ProveedorRepuesto)
                     // Navegacion opcional traducida por EF; no se evalua sobre objetos en memoria.
                     .ThenInclude(pr => pr!.Proveedor)
                 .Include(m => m.RealizadoPorUsuario)
                     .ThenInclude(u => u.Persona)
-                .OrderByDescending(m => m.Fecha)
-                .ToListAsync();
+                .OrderByDescending(m => m.Fecha).ThenByDescending(m => m.Id), pagina, busqueda);
 
-            return ServiceResult<List<MovimientoStock>>.Ok(movimientos);
+            return ServiceResult<Pagina<MovimientoStock>>.Ok(movimientos);
         }
 
         public async Task<ServiceResult<List<ProveedorRepuesto>>> ObtenerProveedoresDeRepuestoAsync(int repuestoId, int usuarioSolicitanteId)

@@ -113,7 +113,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         public static Entorno Crear()
         {
             var cs = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable("MC360_SEG_CONNECTION"));
-            Assert.True(cs.DataSource == @"BOOK-JKTL5UI49E\CABRALPEDRO" && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_")
+            Assert.True(ServidorSqlDePrueba.Permitido(cs.DataSource) && cs.InitialCatalog.StartsWith("MecaniCar360_Concurrency_")
                 && cs.IntegratedSecurity, "Sólo una base aislada MecaniCar360_Concurrency_<GUID> está permitida.");
             var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -267,7 +267,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         await using var e = Entorno.Crear();
         Assert.Equal(5, await e.Escalar<int>("SELECT COUNT(*) FROM Roles"));
         Assert.Equal(36, await e.Escalar<int>("SELECT COUNT(*) FROM Familias"));
-        Assert.Equal(85, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
+        Assert.Equal(86, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
         Assert.Equal(0, await e.Escalar<int>($"SELECT COUNT(*) FROM Patentes WHERE Nombre IN ({string.Join(",", Retiradas.Select(r => "'" + r + "'"))})"));
         Assert.Equal(0, await e.Escalar<int>("SELECT COUNT(*) FROM Familias WHERE Nombre IN ('ALERTAS','ENTREGA')"));
         output.WriteLine($"Catálogo: roles=5 familias=36 patentes=85 familiaPatentes={await e.Escalar<int>("SELECT COUNT(*) FROM FamiliaPatentes")} rolFamilias={await e.Escalar<int>("SELECT COUNT(*) FROM RolFamilias")}");
@@ -446,7 +446,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
             output.WriteLine($"{rol}: {antes[rol].Count} -> {despues.Count} permisos; retiradas efectivas: {string.Join(",", antes[rol].Intersect(Retiradas))}");
         }
         Assert.Equal(36, await e.Escalar<int>("SELECT COUNT(*) FROM Familias"));
-        Assert.Equal(85, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
+        Assert.Equal(86, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
         Assert.Equal(0, await e.Escalar<int>("SELECT COUNT(*) FROM Familias WHERE Nombre IN ('ALERTAS','ENTREGA')"));
         Assert.Empty(await e.ErroresIntegridad());
         await using (var db = e.NuevoContexto()) Assert.Empty(InicializadorBD.DiagnosticarCatalogo(db));
@@ -947,7 +947,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
               UNION ALL SELECT h.Id FROM Familias h JOIN r ON h.FamiliaPadreId=r.Id WHERE h.Activo=1)
             SELECT p.Nombre AS Value FROM Patentes p WHERE p.Activo=1 AND p.Id NOT IN
               (SELECT fp.PatenteId FROM r JOIN FamiliaPatentes fp ON fp.FamiliaId=r.Id)").ToListAsync();
-        var esperadas = new[] { "AUDITORIA_VER", "DASHBOARD_VER", "GARANTIA_ANULAR", "NEGOCIO_CONFIGURAR",
+        var esperadas = new[] { "AUDITORIA_VER", "DASHBOARD_VER", "FACTURA_ANULAR", "GARANTIA_ANULAR", "NEGOCIO_CONFIGURAR",
             "ORDEN_ASIGNAR_MECANICO", "REPORTES_VER", "ROL_CREAR", "ROL_DESACTIVAR", "ROL_MODIFICAR", "ROL_VER", "SEGURIDAD_ADMINISTRAR", "USUARIO_PERMISOS_ADMINISTRAR" };
         output.WriteLine("Sólo ADMIN: " + string.Join(", ", soloAdmin.OrderBy(x => x)));
         Assert.Equal(esperadas.OrderBy(x => x), soloAdmin.OrderBy(x => x));
@@ -1064,7 +1064,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
         var q = await e.Usar(admin, sp => sp.GetRequiredService<ConsultaPermisosService>().ConsultarAsync(admin, personaMec));
         Assert.True(q.Exitoso);
         Assert.Equal(5, q.Data!.Roles.Count);
-        Assert.Equal(85, q.Data.Roles.Single(x => x.Rol == "ADMIN").Patentes.Count);
+        Assert.Equal(86, q.Data.Roles.Single(x => x.Rol == "ADMIN").Patentes.Count);
         Assert.Equal(28, q.Data.Roles.Single(x => x.Rol == "CAJA").Patentes.Count);
         Assert.False((await e.Usar(caja, sp => sp.GetRequiredService<ConsultaPermisosService>().ConsultarAsync(caja, null))).Exitoso);
     }
@@ -1429,7 +1429,7 @@ public sealed class SeguridadCatalogoSqlTests(ITestOutputHelper output)
 
         Assert.Equal(1, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes WHERE Nombre='ORDEN_CERRAR'"));
         Assert.Equal(0, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes WHERE Nombre='TURNO_CONFIRMAR'"));
-        Assert.Equal(85, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
+        Assert.Equal(86, await e.Escalar<int>("SELECT COUNT(*) FROM Patentes"));
         await using (var db = e.NuevoContexto())
         {
             var permisos = new PermisoService(db);

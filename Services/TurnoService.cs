@@ -14,13 +14,16 @@ namespace MecaniCar360.Services
         private readonly AgendaService _agendaService;
         private readonly PermisoService _permisoService;
         private readonly DominioVehicularService _dominioVehicularService;
+        private readonly AvisosClienteService? _avisos;
 
         public TurnoService(
             MecaniCarContext context,
             AgendaService agendaService,
             PermisoService permisoService,
-            DominioVehicularService dominioVehicularService, AuditoriaService auditoria, NotificacionService notificaciones)
+            DominioVehicularService dominioVehicularService, AuditoriaService auditoria, NotificacionService notificaciones,
+            AvisosClienteService? avisos = null)
         {
+            _avisos = avisos;
             _context = context;
             _notificaciones = notificaciones;
             _auditoria = auditoria;
@@ -254,6 +257,9 @@ namespace MecaniCar360.Services
                 servicioId,
                 versionVista: null); // el cliente acepta el precio en la recepción
         }
+
+        /// Con cuánta anticipación puede ingresar el vehículo y cuánta demora se tolera, según la configuración vigente.
+        public Task<ReglasLlegada> ReglasLlegadaAsync() => _agendaService.ReglasLlegadaAsync();
 
         /// Último día que admite reservas.
         public Task<DateTime> FechaMaximaReservaAsync() => _agendaService.FechaMaximaReservaAsync();
@@ -507,7 +513,10 @@ namespace MecaniCar360.Services
                     "No posee permisos para cancelar turnos.");
             }
 
-            return await CancelarInternoAsync(turnoId, usuarioId, motivo);
+            var resultado = await CancelarInternoAsync(turnoId, usuarioId, motivo, avisarAlCliente: true);
+            if (resultado.Exitoso && _avisos != null)
+                resultado.Mensaje += AvisosClienteService.ParaElEmpleado(await _avisos.TurnoCanceladoAsync(turnoId));
+            return resultado;
         }
 
         public async Task<ServiceResult> CancelarPropioAsync(
@@ -546,7 +555,8 @@ namespace MecaniCar360.Services
         private async Task<ServiceResult> CancelarInternoAsync(
             int turnoId,
             int usuarioId,
-            string? motivo)
+            string? motivo,
+            bool avisarAlCliente = false)
         {
             await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             try
@@ -605,6 +615,7 @@ namespace MecaniCar360.Services
                     });
 
                 await _notificaciones.TurnoAsync(turno, turno.FechaInicio, false);
+                if (avisarAlCliente) await _notificaciones.TurnoClienteAsync(turno, turno.FechaInicio, false);
                 _auditoria.RegistrarOperacion("TURNO_CANCELADO", "Turno", turno.Id, usuarioId);
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
@@ -701,6 +712,42 @@ namespace MecaniCar360.Services
                     "No posee permisos para modificar turnos.");
             }
 
+            var (resultado, aviso) = await ReprogramarInternoAsync(turnoId, nuevaFechaInicio, usuarioId);
+            resultado.Mensaje += AvisosClienteService.ParaElEmpleado(aviso);
+            return resultado;
+        }
+
+        /// El cliente cambia su propio turno. Equivale a cancelarlo y sacar otro, sin perder el lugar si no hay cupo:
+        /// por eso exige los dos permisos y aplica las mismas validaciones de horario, cupo y anticipación.
+        public async Task<ServiceResult> ReprogramarPropioAsync(int turnoId, DateTime nuevaFechaInicio, int usuarioId)
+        {
+            if (!await _permisoService.TienePermisoAsync(usuarioId, "CLIENTE_TURNO_CANCELAR") ||
+                !await _permisoService.TienePermisoAsync(usuarioId, "CLIENTE_TURNO_CREAR"))
+                return ServiceResult.Error("No posee permisos para reprogramar sus turnos.");
+            var personaId = await _permisoService.ObtenerPersonaActivaIdAsync(usuarioId);
+            if (!personaId.HasValue) return ServiceResult.Error("Usuario no encontrado o inactivo.");
+            var turno = await ObtenerTurnoPropioInternoAsync(personaId.Value, turnoId);
+            if (turno == null) return ServiceResult.Error("Turno no encontrado.");
+            if (turno.FechaInicio == nuevaFechaInicio) return ServiceResult.Error("El turno ya está en ese horario. Elija otro.");
+
+            var (resultado, aviso) = await ReprogramarInternoAsync(turnoId, nuevaFechaInicio, usuarioId);
+            if (aviso == ResultadoAviso.Enviado) resultado.Mensaje += " Le enviamos la confirmación por correo.";
+            return resultado;
+        }
+
+        private async Task<(ServiceResult Resultado, ResultadoAviso? Aviso)> ReprogramarInternoAsync(
+            int turnoId, DateTime nuevaFechaInicio, int usuarioId)
+        {
+            DateTime? anterior = null;
+            var resultado = await GuardarReprogramacionAsync(turnoId, nuevaFechaInicio, usuarioId, fecha => anterior = fecha);
+            // El correo sale con la reprogramación ya confirmada y fuera de la transacción.
+            if (!resultado.Exitoso || _avisos == null || anterior is not { } antes || antes == nuevaFechaInicio) return (resultado, null);
+            return (resultado, await _avisos.TurnoReprogramadoAsync(turnoId, antes, await ReglasLlegadaAsync()));
+        }
+
+        private async Task<ServiceResult> GuardarReprogramacionAsync(
+            int turnoId, DateTime nuevaFechaInicio, int usuarioId, Action<DateTime> alGuardar)
+        {
             await using var tx = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             try
             {
@@ -778,9 +825,11 @@ namespace MecaniCar360.Services
                     });
 
                 await _notificaciones.TurnoAsync(turno, fechaAnterior, true);
+                await _notificaciones.TurnoClienteAsync(turno, fechaAnterior, true);
                 _auditoria.RegistrarOperacion("TURNO_REPROGRAMADO", "Turno", turno.Id, usuarioId);
                 await _context.SaveChangesAsync();
                 await tx.CommitAsync();
+                alGuardar(fechaAnterior);
 
                 return ServiceResult.Ok(
                     "Turno reprogramado correctamente.");

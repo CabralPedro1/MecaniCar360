@@ -39,20 +39,20 @@ else if (abierto && Model.FechaInicio.Date == DateTime.Today && await Permisos.T
 <dt>Creado</dt><dd>@Model.FechaCreacion.ToString("dd/MM/yyyy HH:mm")</dd>
 </dl></div></div>
 @if (abierto && Model.IngresoVehiculo == null && await Permisos.TienePermisoAsync(usuarioId, "TURNO_CANCELAR")) {
-<form asp-action="Cancelar" method="post" class="mb-3 mc-form-panel" onsubmit="return confirm('¿Cancelar turno?');">
+<form asp-action="Cancelar" method="post" class="mb-3 mc-form-panel" data-confirmar="¿Cancelar el turno del @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm")?" data-confirmar-detalle="El horario queda libre y el turno no se puede reactivar. Se le avisa al cliente en el portal y por correo.">
 @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
 <label class="form-label" for="motivo-cancelacion">Motivo de cancelación (opcional)</label><input id="motivo-cancelacion" name="motivo" value="@ViewData.ModelState["motivo"]?.AttemptedValue" class="form-control" />
 @Html.ValidationMessage("motivo", null, new { @class = "text-danger" })
 <button type="submit" class="btn btn-danger">Cancelar turno</button></form>
 }
 @if (modificar && Model.Estado == EstadoTurno.Confirmado && Model.FechaInicio <= DateTime.Now) {
-<form asp-action="ClienteAusente" method="post" class="mb-3 mc-form-panel" onsubmit="return confirm('¿Marcar cliente ausente?');">
+<form asp-action="ClienteAusente" method="post" class="mb-3 mc-form-panel" data-confirmar="¿Marcar al cliente como ausente?" data-confirmar-detalle="El turno no se puede reactivar. Si el cliente llega, habrá que cargar otro." data-confirmar-boton="Marcar ausente">
 @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
 <button type="submit" class="btn btn-warning">Cliente ausente</button></form>
 }
 @if (modificar && abierto && Model.IngresoVehiculo == null) {
 <h3>Reprogramar</h3>
-<form asp-action="Reprogramar" method="post" class="mb-3 mc-form-panel">
+<form asp-action="Reprogramar" method="post" class="mb-3 mc-form-panel" data-confirmar="¿Reprogramar el turno?" data-confirmar-detalle="Estaba previsto para el @Model.FechaInicio.ToString("dd/MM/yyyy HH:mm"). Se le avisa al cliente en el portal y por correo." data-confirmar-campos="fecha-turno horario-turno" data-confirmar-tipo="principal">
 @Html.AntiForgeryToken()<input type="hidden" name="id" value="@Model.Id" />
 <label class="form-label" for="fecha-turno">Nueva fecha</label><input id="fecha-turno" type="date" value="@fechaElegida.ToString("yyyy-MM-dd")" class="form-control" required />
 <label class="form-label" for="horario-turno">Nuevo horario</label><select id="horario-turno" name="nuevaFechaInicio" data-seleccionado="@seleccion" class="form-select" required><option value="">Seleccione horario</option></select>

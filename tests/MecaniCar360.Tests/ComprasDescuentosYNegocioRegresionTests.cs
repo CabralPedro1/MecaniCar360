@@ -28,13 +28,14 @@ namespace MecaniCar360.Tests;
 public class ComprasDescuentosYNegocioRegresionTests
 {
     [Fact]
-    public void EstadoFactura_ConservaValoresPersistidosYSoloAdmiteDosEstados()
+    public void EstadoFactura_ConservaValoresPersistidosYSoloAdmiteTresEstados()
     {
-        Assert.Equal(new[] { EstadoFactura.Emitida, EstadoFactura.Pagada }, Enum.GetValues<EstadoFactura>());
+        Assert.Equal(new[] { EstadoFactura.Emitida, EstadoFactura.Pagada, EstadoFactura.Anulada }, Enum.GetValues<EstadoFactura>());
         Assert.Equal(0, (int)EstadoFactura.Emitida);
         Assert.Equal(1, (int)EstadoFactura.Pagada);
         Assert.Equal(EstadoFactura.Emitida, new Factura().Estado);
-        Assert.False(Enum.IsDefined((EstadoFactura)2));
+        Assert.Equal(2, (int)EstadoFactura.Anulada);
+        Assert.False(Enum.IsDefined((EstadoFactura)3));
         Assert.False(Enum.IsDefined((EstadoFactura)(-1)));
         Assert.False(Enum.IsDefined((EstadoFactura)99));
     }
