@@ -43,10 +43,10 @@ namespace MecaniCar360.Services
             });
 
         /// Con pagos anulados la factura vuelve a "Emitida" salvo que lo que queda alcance el total.
-        internal static EstadoFactura EstadoSegunPagos(decimal total, IEnumerable<Pago> pagos) =>
+        public static EstadoFactura EstadoSegunPagos(decimal total, IEnumerable<Pago> pagos) =>
             pagos.Where(p => p.Estado == EstadoPago.Pagado).Sum(p => p.Monto) >= total ? EstadoFactura.Pagada : EstadoFactura.Emitida;
 
-        internal static string? MotivoInvalido(string? motivo) => motivo?.Trim().Length is >= 5 and <= 500
+        public static string? MotivoInvalido(string? motivo) => motivo?.Trim().Length is >= 5 and <= 500
             ? null : "Indique el motivo de la anulación (entre 5 y 500 caracteres).";
 
         private async Task RegistrarAnulacionAsync(Factura factura, int? pagoId, string motivo, int usuarioId)
