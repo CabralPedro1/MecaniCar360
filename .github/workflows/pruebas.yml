@@ -75,6 +75,9 @@ jobs:
             if (-not $exe) { throw 'El ejecutor no incluye LocalDB.' }
             $env:PATH += ";$($exe.DirectoryName)"
           }
+          # La agenda exige la hora argentina, y las transiciones dejan su respaldo en esta carpeta.
+          tzutil /s "Argentina Standard Time"
+          New-Item -ItemType Directory -Force C:\SQLData\Backup | Out-Null
           sqllocaldb start MSSQLLocalDB
           sqllocaldb info MSSQLLocalDB
           # Cada grupo usa su propia base: los datos de uno no condicionan a los otros.
